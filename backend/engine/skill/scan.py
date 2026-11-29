@@ -35,6 +35,7 @@ _SECTION_NAMES = {
     19: "Decorative formatting", 20: "Decorative headings", 21: "Curly quotes",
     22: "Chat residue", 23: "Source-limit disclaimers", 24: "Heading echoes",
     25: "Document narration", 26: "Repeated thread context",
+    27: "Flat generic AI register", 28: "Rhetoric and rhythm tells",
 }
 _MENTION = re.compile(
     r"(?:\b(?:phrase|word|term|expression|saying)\s*[\"'“‘]?\s*|"
@@ -277,6 +278,13 @@ def _word_allowed(text: str, match: re.Match[str], item: dict[str, Any]) -> bool
     guards = {str(value).lower() for value in item.get("guard", [])}
     nearby = set(re.findall(r"[a-z]+", before[-25:] + " " + after[:25]))
     if guards & nearby:
+        return False
+    # `key` -> `main` and similar substitutions must not break `key to X`, predication or articles.
+    from backend.engine.substitution_guard import frame_ok
+
+    if not frame_ok(item, word, before, after):
+        return False
+    if str(item.get("replacement", "")).lower() in guards:
         return False
     previous = re.findall(r"[a-z]+", before)
     following = re.findall(r"[a-z]+", after)

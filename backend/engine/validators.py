@@ -8,7 +8,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Any, Iterable
 
-from backend.engine import sentences
+from backend.engine import morphology, sentences
 from backend.engine.lexicon import (
     CONNECTIVES, COORDINATORS, HEDGES, NEGATIONS, PHRASE_EQUIVALENCE, PRONOUNS,
     DETERMINERS, SUBORDINATORS, guess, is_content,
@@ -32,9 +32,12 @@ _NAME_STOP = {
     "Here", "Honestly", "However", "I", "In", "It", "Its", "Let", "Look", "No", "Now",
     "Overall", "Quick", "Real", "She", "That", "The", "Their", "There", "These", "They",
     "This", "Those", "Through", "To", "Ultimately", "We", "When", "Where", "While",
-    "With", "Without", "You",
+    "With", "Without", "You", "Because", "Since", "Although", "Though",
+    "While", "When", "Where", "If", "Unless", "Until", "Before", "After",
 }
 _DOUBLE = re.compile(r"\b(\w+)\s+\1\b", re.IGNORECASE)
+_A_BEFORE_VOWEL = re.compile(r"\ba\s+(?!(?:use|uni|eu|one))[aeiou]", re.IGNORECASE)
+_AN_BEFORE_CONSONANT = re.compile(r"\ban\s+[bcdfghjklmnpqrstvwxyz]", re.IGNORECASE)
 _PASSIVE_VOICE = re.compile(
     r"\b(?:is|are|was|were|be|been|being)\s+(?:\w+(?:ed|en|wn|ught|de)\b|"
     r"built|sent|found|made|given|shown|chosen)\b",
@@ -160,10 +163,24 @@ def content_retention(
     """Fraction of source content words still present in the candidate."""
     source = _remove_exemptions(source, dropped_by_rule)
     src = [word for word in _words(_normalise(source)) if is_content(word)]
-    out = _counts(_words(_normalise(candidate)))
+    out_words = _counts(_words(_normalise(candidate)))
     if not src:
         return 1.0
-    kept = sum(min(count, out.get(word, 0)) for word, count in _counts(src).items())
+    # Inflected forms keep the same fact ("highlighting" -> "highlights").
+    out_families: set[str] = set()
+    for word in out_words:
+        out_families |= morphology.family(word)
+    kept = 0
+    for word, count in _counts(src).items():
+        same_fact = (
+            word in out_words
+            or bool(morphology.family(word) & out_words.keys())
+            or word in out_families
+        )
+        if same_fact:
+            kept += count
+        else:
+            kept += min(count, out_words.get(word, 0))
     return round(kept / len(src), 3)
 
 
@@ -183,6 +200,12 @@ def grammar_sanity(text: str) -> bool:
     if not _TERMINAL.search(value):
         return False
     if _DOUBLE.search(value):
+        return False
+    if _A_BEFORE_VOWEL.search(value) or _AN_BEFORE_CONSONANT.search(value):
+        return False
+    from backend.engine.substitution_guard import grammar_ok
+
+    if not grammar_ok(value):
         return False
     tokens = _words(value)
     if not tokens:

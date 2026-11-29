@@ -35,11 +35,14 @@ def test_unsafe_sentence_is_kept_unchanged() -> None:
     assert result["alignment"][0]["low_change"] is True
 
 
-def test_banned_word_in_source_is_replaced() -> None:
+def test_banned_word_is_flagged_not_weakened() -> None:
+    """Strength-shifting swaps are review-only; no `crucial` -> `key` downgrade."""
     result = humanizer.humanize("Ultimately, this is crucial for teams.")
     assert "ultimately" not in result["text"].lower()
-    assert "crucial" not in result["text"].lower()
-    assert "important" in result["text"].lower()
+    assert "crucial" in result["text"].lower()
+    assert "key" not in result["text"].lower()
+    assert "main" not in result["text"].lower()
+    assert any(item["snippet"].lower() == "crucial" for item in result["report"]["review"])
 
 
 def test_banned_word_inside_quote_is_kept() -> None:

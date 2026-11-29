@@ -121,55 +121,40 @@ export interface HumanizePayload {
   replace_dashes: boolean;
   straight_quotes: boolean;
   intensity?: string;
-  provider?: string;
-  mode?: "auto" | "online" | "offline";
-  offline_fallback?: boolean;
 }
 
 export interface HumanizeMeta {
-  mode: "online" | "offline";
-  provider: string;
-  model: string;
-  provider_order?: string[];
+  mode: "offline";
   rounds: number;
   rounds_requested?: number;
-  cache_hits?: number;
   kept_chunks?: number;
   density_before: number;
   density_after: number;
-  fallback_used: boolean;
+  fallback_used?: boolean;
   fallback_reason?: string;
-  examples_used?: number;
-  errors: { provider: string; error: string; status?: number | null }[];
-}
-
-export interface ProviderInfo {
-  id: string;
-  label: string;
-  note: string;
-  docs_url: string;
-  env_keys: string[];
-  protocol: string;
-  base_url: string;
-  default_model: string;
-  model: string;
-  configured: boolean;
-  key_source: string | null;
+  proxy_before?: unknown;
+  proxy_after?: unknown;
+  surviving_tells?: string[];
+  errors?: { provider?: string; error: string; status?: number | null }[];
+  noop_alarm?: boolean;
+  few_edits_safe?: boolean;
+  warning?: string;
+  noop_reasons?: string[];
 }
 
 export interface AppSettings {
-  enabled: boolean;
-  provider_order: string[];
-  models: Record<string, string>;
-  preferred_provider: string;
-  offline_fallback: boolean;
-  temperature: number;
-  max_tokens: number;
-  timeout_seconds: number;
-  target_density: number;
-  providers: ProviderInfo[];
+  mode: "basic" | "aggressive" | "enhanced" | "ninja";
+  tone: string;
+  variation_mode: "fixed" | "new";
+  seed: number;
+  target_score: number;
+  max_rounds: number;
+  skip_extra_rounds_if_clean: boolean;
+  keep_unchanged_percent: number;
+  locked_keywords: string[];
+  modes: string[];
+  tones: string[];
   config_path: string;
-  secrets_path: string;
 }
 
 export interface JobStatus {
@@ -200,6 +185,7 @@ export interface SkillSectionReport {
 }
 
 export interface SkillReviewItem {
+  id: string;
   section: number;
   name: string;
   snippet: string;
@@ -218,12 +204,39 @@ export interface SkillReport {
   reason: string;
 }
 
+export interface SkillAuditTell {
+  id: string;
+  section: number;
+  name: string;
+  snippet: string;
+  span: [number, number];
+}
+
+export interface SkillAuditSentence {
+  source_ids: number[];
+  source: string;
+  first: string;
+  final: string;
+  surviving_tells: SkillAuditTell[];
+}
+
+export interface SkillAudit {
+  first_rewrite: string;
+  final: string;
+  held: boolean;
+  next_round_targets: SkillAuditTell[];
+  next_round_sentences: number[];
+  second_round_changes: string[];
+  sentences: SkillAuditSentence[];
+}
+
 export interface HumanizeResult {
   rewritten: string;
   sentences: SentenceRecord[];
   diff: { segments: DiffSegment[]; changed: number; review: number };
   style_check: StyleCheck;
   report: SkillReport;
+  audit: SkillAudit;
   meta: HumanizeMeta;
   document_id: number;
   version_id: number;

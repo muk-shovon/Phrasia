@@ -29,7 +29,7 @@ def test_humanize_response_shape(client) -> None:
     assert response.status_code == 200
     body = response.json()
     assert set(body) == {
-        "rewritten", "sentences", "diff", "style_check", "report",
+        "rewritten", "sentences", "diff", "style_check", "report", "audit",
         "meta", "document_id", "version_id",
     }
     assert body["rewritten"]
@@ -45,8 +45,15 @@ def test_humanize_response_shape(client) -> None:
     report = body["report"]
     assert set(report) == {
         "found", "fixed", "survived", "sections", "review", "dropped_by_rule", "reason",
+        "cut_decisions",
     }
     assert report["found"] == report["fixed"] + report["survived"]
+    audit = body["audit"]
+    assert set(audit) == {
+        "first_rewrite", "final", "held", "next_round_targets",
+        "next_round_sentences", "second_round_changes", "sentences",
+    }
+    assert audit["final"] == body["rewritten"]
 
 
 def test_humanize_validation(client) -> None:

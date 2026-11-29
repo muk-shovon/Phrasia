@@ -19,7 +19,7 @@ CASES = [
     ("move-tail-to-front", " Funding fell, so the plan changed.", "Because funding fell, the plan changed.", "Funding fell."),
     ("split-bridge", "Funding fell, so the plan changed.", "Funding fell. That means the plan changed.", "Funding fell."),
     ("some-others-split", "Some employees may feel alone, while others need time.", "Some employees may feel alone. Others need time.", "Employees need time."),
-    ("merge-shared-subject", "Employees shared notes.", "Employees shared notes and employees planned." if False else "Employees shared notes and employees planned.", "Employees rested."),
+    ("merge-shared-subject", "Employees shared notes.", "Employees shared notes and planned.", "Employees rested."),
     # Grammatical voice is never converted: no active↔passive rule exists.
     ("noun-phrase-verb", "They make a decision today.", "They decide today.", "They eat lunch."),
     ("opener", "In order to finish, the team worked late.", "To finish, the team worked late.", "The team worked late."),
@@ -27,7 +27,7 @@ CASES = [
     ("contraction", "It is clear.", "It's clear.", "It is clear.", {"tone": "academic"}),
     ("phrase-swap", "They worked in order to finish.", "They rested."),
     ("skill-triad", "The plan covers speed, safety, and cost.", "The plan covers speed and cost."),
-    ("synonym", "This is important.", "This is key.", "This is fine.", {"seed": "abc"}),
+    ("synonym", "The plan is clear.", "The plan is plain.", "The plan is fine.", {"seed": "abc"}),
 ]
 
 

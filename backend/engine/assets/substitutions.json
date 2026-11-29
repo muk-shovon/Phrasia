@@ -1,0 +1,432 @@
+[
+  {
+    "word": "actually",
+    "replacement": "in fact",
+    "pos": "adverb",
+    "context": "word",
+    "risk": 1,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  },
+  {
+    "word": "additionally",
+    "replacement": "also",
+    "pos": "adverb",
+    "context": "word",
+    "risk": 1,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  },
+  {
+    "word": "align with",
+    "replacement": "match",
+    "pos": "verb",
+    "context": "word",
+    "risk": 1,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  },
+  {
+    "word": "bolstered",
+    "replacement": "supported",
+    "pos": "verb",
+    "context": "word",
+    "risk": 1,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  },
+  {
+    "word": "crucial",
+    "replacement": "key",
+    "pos": "adjective",
+    "context": "word",
+    "risk": 1,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  },
+  {
+    "word": "deep dive",
+    "replacement": "close look",
+    "pos": "noun",
+    "context": "word",
+    "risk": 1,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  },
+  {
+    "word": "delve",
+    "replacement": "look",
+    "pos": "verb",
+    "context": "word",
+    "risk": 1,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  },
+  {
+    "word": "enduring",
+    "replacement": "lasting",
+    "pos": "adjective",
+    "context": "word",
+    "risk": 1,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  },
+  {
+    "word": "enhance",
+    "replacement": "improve",
+    "pos": "verb",
+    "context": "word",
+    "risk": 1,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  },
+  {
+    "word": "garner",
+    "replacement": "get",
+    "pos": "verb",
+    "context": "word",
+    "risk": 1,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  },
+  {
+    "word": "gated",
+    "replacement": "restricted",
+    "pos": "adjective",
+    "context": "word",
+    "risk": 1,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  },
+  {
+    "word": "gating",
+    "replacement": "restricting",
+    "pos": "verb",
+    "context": "word",
+    "risk": 1,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  },
+  {
+    "word": "gate",
+    "replacement": "restrict",
+    "pos": "verb",
+    "context": "word",
+    "risk": 1,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  },
+  {
+    "word": "highlight",
+    "replacement": "show",
+    "pos": "verb",
+    "context": "word",
+    "risk": 1,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  },
+  {
+    "word": "interplay",
+    "replacement": "interaction",
+    "pos": "noun",
+    "context": "word",
+    "risk": 1,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  },
+  {
+    "word": "intricacies",
+    "replacement": "details",
+    "pos": "noun",
+    "context": "word",
+    "risk": 1,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  },
+  {
+    "word": "intricate",
+    "replacement": "complex",
+    "pos": "adjective",
+    "context": "word",
+    "risk": 1,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  },
+  {
+    "word": "landscape",
+    "replacement": "field",
+    "pos": "noun",
+    "context": "word",
+    "risk": 1,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  },
+  {
+    "word": "meticulously",
+    "replacement": "carefully",
+    "pos": "adverb",
+    "context": "word",
+    "risk": 1,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  },
+  {
+    "word": "meticulous",
+    "replacement": "careful",
+    "pos": "adjective",
+    "context": "word",
+    "risk": 1,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  },
+  {
+    "word": "pivotal",
+    "replacement": "important",
+    "pos": "adjective",
+    "context": "word",
+    "risk": 1,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  },
+  {
+    "word": "quietly",
+    "replacement": "steadily",
+    "pos": "adverb",
+    "context": "word",
+    "risk": 1,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  },
+  {
+    "word": "robust",
+    "replacement": "strong",
+    "pos": "adjective",
+    "context": "word",
+    "risk": 1,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  },
+  {
+    "word": "showcase",
+    "replacement": "show",
+    "pos": "verb",
+    "context": "word",
+    "risk": 1,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  },
+  {
+    "word": "tapestry",
+    "replacement": "mix",
+    "pos": "noun",
+    "context": "word",
+    "risk": 1,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  },
+  {
+    "word": "testament",
+    "replacement": "evidence",
+    "pos": "noun",
+    "context": "word",
+    "risk": 1,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  },
+  {
+    "word": "underscore",
+    "replacement": "show",
+    "pos": "verb",
+    "context": "word",
+    "risk": 1,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  },
+  {
+    "word": "valuable",
+    "replacement": "useful",
+    "pos": "adjective",
+    "context": "word",
+    "risk": 1,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  },
+  {
+    "word": "vibrant",
+    "replacement": "lively",
+    "pos": "adjective",
+    "context": "word",
+    "risk": 1,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  },
+  {
+    "word": "utilize",
+    "replacement": "use",
+    "pos": "any",
+    "context": "phrase",
+    "risk": 1,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  },
+  {
+    "word": "leverage",
+    "replacement": "use",
+    "pos": "any",
+    "context": "phrase",
+    "risk": 1,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  },
+  {
+    "word": "facilitate",
+    "replacement": "help",
+    "pos": "any",
+    "context": "phrase",
+    "risk": 1,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  },
+  {
+    "word": "demonstrate",
+    "replacement": "show",
+    "pos": "any",
+    "context": "phrase",
+    "risk": 1,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  },
+  {
+    "word": "commence",
+    "replacement": "start",
+    "pos": "any",
+    "context": "phrase",
+    "risk": 1,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  },
+  {
+    "word": "terminate",
+    "replacement": "end",
+    "pos": "any",
+    "context": "phrase",
+    "risk": 1,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  },
+  {
+    "word": "individuals",
+    "replacement": "people",
+    "pos": "any",
+    "context": "phrase",
+    "risk": 1,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  },
+  {
+    "word": "numerous",
+    "replacement": "many",
+    "pos": "any",
+    "context": "phrase",
+    "risk": 1,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  },
+  {
+    "word": "in order to",
+    "replacement": "to",
+    "pos": "any",
+    "context": "phrase",
+    "risk": 0,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  },
+  {
+    "word": "due to the fact that",
+    "replacement": "because",
+    "pos": "any",
+    "context": "phrase",
+    "risk": 0,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  },
+  {
+    "word": "at this point in time",
+    "replacement": "now",
+    "pos": "any",
+    "context": "phrase",
+    "risk": 0,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  },
+  {
+    "word": "serves as",
+    "replacement": "is",
+    "pos": "any",
+    "context": "phrase",
+    "risk": 0,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  },
+  {
+    "word": "stands as",
+    "replacement": "is",
+    "pos": "any",
+    "context": "phrase",
+    "risk": 0,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  },
+  {
+    "word": "functions as",
+    "replacement": "is",
+    "pos": "any",
+    "context": "phrase",
+    "risk": 0,
+    "meaning_equivalence": true,
+    "register": "any",
+    "frequency_delta": 0
+  }
+]

@@ -22,7 +22,7 @@ const ROUTES: Route[] = [
   { hash: "#/plagiarism", label: "Plagiarism",   helper: "Local reference check", icon: ICONS.plagiarism, page: renderPlagiarism },
   { hash: "#/detector",   label: "Style Signal", helper: "Pattern highlights",  icon: ICONS.detector,   page: renderDetector },
   { hash: "#/history",    label: "History",      helper: "Documents and versions", icon: ICONS.history,  page: renderHistory },
-  { hash: "#/settings",   label: "Settings",     helper: "Providers and keys", icon: ICONS.settings, page: renderSettings },
+  { hash: "#/settings",   label: "Settings",     helper: "Local humanizing", icon: ICONS.settings, page: renderSettings },
 ];
 
 const DEFAULT_HASH = "#/humanize";
@@ -98,7 +98,7 @@ function buildSidebar(activeHash: string): void {
 
   // Footer
   const footer = el("div", "sidebar-footer");
-  footer.append(el("div", "", "Online-first, local fallback."));
+  footer.append(el("div", "", "Local rule engine. No external API, network or model."));
   footer.append(el("div", "mt-1 text-[#88994f]/80", "Only the text you rewrite is sent."));
   sidebar.append(footer);
 }

@@ -60,3 +60,12 @@ async def detect_style(payload: TextRequest) -> dict[str, Any]:
     result = detector.analyze(payload.text)
     _record("detector", payload.text, result)
     return result
+
+
+@router.post("/score")
+async def proxy_score(payload: TextRequest) -> dict[str, Any]:
+    from backend.engine import proxy
+
+    result = proxy.score(payload.text)
+    _record("proxy_score", payload.text, result)
+    return result

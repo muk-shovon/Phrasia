@@ -30,36 +30,12 @@ interface IndexedReview extends SkillReviewItem { index: number }
 function appendReviewedText(
   parent: HTMLElement,
   text: string,
-  start: number,
-  reviews: IndexedReview[],
-  badged: Set<number>,
+  _start: number,
+  _reviews: IndexedReview[],
+  _badged: Set<number>,
 ): void {
-  if (!text) return;
-  const end = start + text.length;
-  const overlaps = reviews
-    .filter((item) => item.span[0] < end && item.span[1] > start)
-    .sort((a, b) => a.span[0] - b.span[0]);
-  if (!overlaps.length) { appendText(parent, text); return; }
-  let position = start;
-  for (const item of overlaps) {
-    const left = Math.max(position, start, item.span[0]);
-    const right = Math.min(end, item.span[1]);
-    if (left > position) appendText(parent, text.slice(position - start, left - start));
-    if (right <= left) continue;
-    const marked = el("span", "underline decoration-violet-500 decoration-dotted decoration-2 underline-offset-4");
-    if (!badged.has(item.index)) marked.id = `review-span-${item.index}`;
-    marked.dataset.review = String(item.index);
-    appendText(marked, text.slice(left - start, right - start));
-    if (!badged.has(item.index)) {
-      const tag = el("span", "ml-1 inline-block rounded bg-violet-100 px-1 py-0.5 text-[10px] font-semibold leading-none text-violet-700 align-middle", "review");
-      tag.style.textDecoration = "none";
-      marked.append(tag);
-      badged.add(item.index);
-    }
-    parent.append(marked);
-    position = right;
-  }
-  if (position < end) appendText(parent, text.slice(position - start));
+  // No review tag, no underline, no element inside a word or hyphenated word.
+  appendText(parent, text);
 }
 
 function renderSegment(
@@ -81,20 +57,29 @@ function renderSegment(
     outputCursor.value = start + displayed.length;
     return;
   }
-  const span = el("span", "text-indigo-600 font-medium");
-  if (segment.risk === "meaning") span.classList.add("underline", "decoration-amber-500", "decoration-solid", "underline-offset-2");
-  if (segment.risk === "number") span.classList.add("underline", "decoration-red-500", "decoration-solid", "underline-offset-2");
+  // Only changed text is highlighted yellow; unchanged text is plain. Nothing is inserted inside a word.
+  const span = el("span", "rounded bg-yellow-200 px-0.5 text-[var(--color-text)] hover:bg-yellow-300 cursor-pointer");
+  span.title = segment.original ? `Original: ${segment.original}` : "Changed";
+  span.dataset.original = segment.original || "";
+  span.dataset.rewritten = displayed;
+  span.role = "button";
+  span.tabIndex = 0;
   if (showOriginal && segment.original) {
-    const old = el("span", "text-[var(--color-text-subtle)] line-through mr-1 text-[0.85em]");
-    old.textContent = segment.original;
-    span.append(old);
+    span.title = `Original: ${segment.original} · Rewritten: ${displayed}`;
   }
   const neu = document.createElement("span");
   appendReviewedText(neu, displayed, start, reviews, badged);
   span.append(neu);
-  if (segment.risk === "meaning" || segment.risk === "number") {
-    span.append(el("span", segment.risk === "number" ? "text-red-600 ml-0.5" : "text-amber-600 ml-0.5", "!"));
-  }
+  // hover shows original; click toggles original text in place; revert also exists per sentence.
+  span.addEventListener("click", () => {
+    const original = span.dataset.original || "";
+    const rewritten = span.dataset.rewritten || "";
+    if (!original) return;
+    const showingOriginal = span.dataset.showingOriginal === "true";
+    span.dataset.showingOriginal = showingOriginal ? "false" : "true";
+    span.textContent = showingOriginal ? rewritten : original;
+    span.title = showingOriginal ? `Original: ${original}` : `Original: ${original} · Click to restore rewritten`;
+  });
   parent.append(span);
   outputCursor.value = start + displayed.length;
 }
@@ -123,32 +108,25 @@ function renderHighlighted(
   }
   if (current.length) groups.push(current);
   groups.forEach((group, index) => {
-    const unchanged = group.some((segment) => segment.low_change);
     const wrap = el("span", "inline whitespace-pre-wrap");
     group.forEach((segment, item) => {
       renderSegment(wrap, segment, showOriginal, output, outputCursor, reviews, badged);
       if (item < group.length - 1) appendText(wrap, " ");
     });
-    if (unchanged) wrap.append(el("span", "ml-1 text-[10px] text-[var(--color-text-subtle)] align-middle", "unchanged"));
     host.append(wrap);
     if (index < groups.length - 1) appendText(host, " ");
   });
 }
 
 function describeMeta(meta: HumanizeMeta): string {
-  if (meta.mode === "online") {
-    const provider = meta.provider || "hosted provider";
-    const model = meta.model ? ` (${meta.model})` : "";
-    const rounds = meta.rounds ? ` · ${meta.rounds} round${meta.rounds === 1 ? "" : "s"}` : "";
-    return `Hosted rewrite: ${provider}${model}${rounds}.`;
-  }
-  return "Local rule engine. No hosted provider was used.";
+  const rounds = meta.rounds ? ` · ${meta.rounds} round${meta.rounds === 1 ? "" : "s"}` : "";
+  return `Local rule engine. No external API, network or model${rounds}.`;
 }
 
 export async function renderHumanize(root: HTMLElement): Promise<void> {
   root.replaceChildren(pageHead(
     "Humanizer",
-    "Hosted rewriting first, then the local safety pass. The rule engine is the fallback.",
+    "Deterministic local rewriting. No external API, network or model.",
   ));
 
   const controls = card("mb-4 p-4 md:p-5");
@@ -164,18 +142,11 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
   intensitySel.value = "medium";
   grid.append(fieldWrap("Intensity", intensitySel));
 
-  const providerSel = select([{ value: "auto", label: "Auto (first ready)" }]);
-  providerSel.value = "auto";
-  grid.append(fieldWrap("Provider", providerSel));
 
   const cleanRow = el("label", "flex items-center gap-3 min-h-[42px] cursor-pointer");
   const cleanToggle = toggle(true, "Clean invisible characters");
   cleanRow.append(cleanToggle, el("span", "text-sm font-medium text-[var(--color-text)]", "Clean invisible characters"));
   grid.append(fieldWrap("Input", cleanRow));
-
-  const providerHint = el("p", "mt-3 hidden text-xs text-[var(--color-text-subtle)]");
-  const settingsLink = el("a", "font-medium text-[var(--color-accent)] underline underline-offset-2", "Open Settings");
-  settingsLink.href = "#/settings";
 
   const more = el("details", "mt-4 border-t border-[var(--color-border)] pt-3");
   more.append(el("summary", "cursor-pointer select-none text-sm font-semibold text-[var(--color-text)]", "More options"));
@@ -184,10 +155,6 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
   const originalToggle = toggle(false, "Show original wording");
   originalRow.append(originalToggle, el("span", "text-sm font-medium text-[var(--color-text)]", "Show original wording"));
   moreGrid.append(originalRow);
-  const fallbackRow = el("label", "flex items-center gap-3 min-h-[42px] cursor-pointer");
-  const fallbackToggle = toggle(true, "Offline fallback");
-  fallbackRow.append(fallbackToggle, el("span", "text-sm font-medium text-[var(--color-text)]", "Offline fallback"));
-  moreGrid.append(fallbackRow);
   const dashRow = el("label", "flex items-center gap-3 min-h-[42px] cursor-pointer");
   const dashToggle = toggle(true, "Replace dashes");
   dashRow.append(dashToggle, el("span", "text-sm font-medium text-[var(--color-text)]", "Replace dashes"));
@@ -202,7 +169,7 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
   intensitySel.addEventListener("change", () => {
     intensityNote.textContent = INTENSITY_HELP[intensitySel.value] ?? "";
   });
-  controls.append(grid, providerHint, more);
+  controls.append(grid, more);
   root.append(controls);
 
   const workspace = el("div", "grid gap-4 xl:grid-cols-2");
@@ -348,8 +315,12 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
       const row = el("div", "rounded-lg border border-[var(--color-border)] px-3 py-2");
       const head = el("div", "flex flex-wrap items-center justify-between gap-2");
       const title = el("p", "text-xs font-semibold text-[var(--color-text)]", `Sentence ${sentence.index ?? index + 1}`);
-      const op = el("span", "rounded-full bg-[var(--color-cornsilk-600)] px-2 py-0.5 text-[11px] font-semibold text-[var(--color-text-muted)]", sentence.operation_label ?? sentence.operation ?? "Nearly unchanged");
-      head.append(title, op);
+      if (sentence.source !== sentence.text) {
+        const op = el("span", "rounded-full bg-[var(--color-cornsilk-600)] px-2 py-0.5 text-[11px] font-semibold text-[var(--color-text-muted)]", sentence.operation_label ?? sentence.operation ?? "Local rule");
+        head.append(title, op);
+      } else {
+        head.append(title);
+      }
       row.append(head);
       if (sentence.source && sentence.source !== sentence.text) {
         row.append(el("p", "mt-1 text-xs text-[var(--color-text-subtle)] line-through", sentence.source));
@@ -379,25 +350,21 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
     const meta = result.meta;
 
     styleHost.append(el("p", "text-sm font-semibold text-[var(--color-text)]", describeMeta(meta)));
-    const density = meta.mode === "online"
-      ? `Pattern density: ${meta.density_before} to ${meta.density_after} per 100 words.`
-      : "";
-    if (density) styleHost.append(el("p", "mt-1 text-xs text-[var(--color-text-subtle)]", density));
-    if (meta.fallback_used) {
-      styleHost.append(el(
-        "p",
-        "mt-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800",
-        "The hosted providers did not answer, so the local engine finished this rewrite.",
-      ));
+    if (meta.noop_alarm || meta.few_edits_safe) {
+      const reasons = meta.noop_reasons?.slice(0, 6).join(", ") || "meaning guard / content retention / no safe precondition";
+      styleHost.append(el("p", "mt-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800",
+        `Few edits were safe. Reasons: ${reasons}.`));
     }
-    if (meta.errors && meta.errors.length) {
-      const details = el("details", "mt-2 text-xs text-[var(--color-text-subtle)]");
-      details.append(el("summary", "cursor-pointer select-none", "Provider messages"));
-      for (const item of meta.errors) {
-        details.append(el("p", "mt-1", `${item.provider}: ${item.error}`));
-      }
-      styleHost.append(details);
+    const density = `Pattern density: ${meta.density_before} to ${meta.density_after} per 100 words.`;
+    styleHost.append(el("p", "mt-1 text-xs text-[var(--color-text-subtle)]", density));
+    const pb = meta.proxy_before as { score?: number } | undefined;
+    const pa = meta.proxy_after as { score?: number } | undefined;
+    if (pb && pa && pb.score !== undefined && pa.score !== undefined) {
+      styleHost.append(el("p", "mt-1 text-xs text-[var(--color-text-subtle)]",
+        `Local proxy score (not a real detector): ${pb.score} to ${pa.score}.`));
     }
+    const tells = meta.surviving_tells;
+    if (tells && tells.length) styleHost.append(el("p", "mt-1 text-xs text-[var(--color-text-subtle)]", `Surviving tells: ${tells.join(", ")}.`));
 
     styleHost.append(el(
       "p",
@@ -421,19 +388,12 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
       styleHost.append(el("p", "mt-1 text-sm text-[var(--color-text-muted)]", "No flagged passages remain."));
     } else {
       const reviewList = el("div", "mt-2 space-y-2");
-      report.review.forEach((item, index) => {
-        const row = el("div", "rounded-lg border border-violet-200 bg-violet-50 px-3 py-2");
-        const head = el("button", "block w-full text-left focus:outline-none focus:ring-2 focus:ring-violet-400 rounded");
-        head.type = "button";
-        head.append(el("p", "text-xs font-semibold text-violet-800", `§${item.section} ${item.name}`));
+      report.review.forEach((item) => {
+        const row = el("div", "rounded-lg border border-[var(--color-border)] px-3 py-2");
+        const head = el("div", "w-full text-left");
+        head.append(el("p", "text-xs font-semibold text-[var(--color-text)]", `§${item.section} ${item.name}`));
         head.append(el("p", "mt-1 text-sm text-[var(--color-text)]", `“${item.snippet}”`));
         head.append(el("p", "mt-1 text-xs text-[var(--color-text-muted)]", item.hint));
-        head.addEventListener("click", () => {
-          renderOutput();
-          window.setTimeout(() => {
-            document.getElementById(`review-span-${index}`)?.scrollIntoView({ behavior: "smooth", block: "center" });
-          }, 0);
-        });
         const refresh = button("Re-humanize this passage", "secondary", (event) => {
           event.stopPropagation();
           void rehumanize(item, refresh);
@@ -493,8 +453,6 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
         replace_dashes: getToggle(dashToggle),
         straight_quotes: getToggle(quoteToggle),
         intensity: intensitySel.value,
-        provider: providerSel.value,
-        offline_fallback: getToggle(fallbackToggle),
       });
       applyResult(result);
       toast("Rewrite complete.", "success");
@@ -516,7 +474,6 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
         text: oldText || sentence.source,
         tone: toneSel.value,
         strength: strengthFor(intensitySel.value),
-        provider: providerSel.value,
         replace_dashes: getToggle(dashToggle),
         straight_quotes: getToggle(quoteToggle),
       });
@@ -547,7 +504,7 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
     }
     sentence.text = sentence.source;
     sentence.operation = "keep";
-    sentence.operation_label = "Nearly unchanged";
+    sentence.operation_label = "Reverted";
     sentence.validator = "reverted";
     staleDiff = true;
     plain.value = plainOutput;
@@ -584,7 +541,6 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
         text: item.snippet,
         tone: toneSel.value,
         strength: strengthFor(intensitySel.value),
-        provider: providerSel.value,
         replace_dashes: getToggle(dashToggle),
         straight_quotes: getToggle(quoteToggle),
       });
@@ -656,40 +612,4 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
   renderStyle(null);
   renderSentences(null);
   renderOutput();
-
-  try {
-    const loaded = await api.settings();
-    const ready = loaded.providers.filter((item) => item.configured);
-    providerSel.replaceChildren();
-    const auto = el("option", "", "Auto (first ready)");
-    auto.value = "auto";
-    providerSel.append(auto);
-    for (const item of ready) {
-      const option = el("option", "", item.label);
-      option.value = item.id;
-      providerSel.append(option);
-    }
-    if (loaded.preferred_provider !== "auto" && ready.some((item) => item.id === loaded.preferred_provider)) {
-      providerSel.value = loaded.preferred_provider;
-    }
-    if (!loaded.enabled) {
-      providerHint.classList.remove("hidden");
-      providerHint.replaceChildren(
-        el("span", "", "Hosted rewriting is switched off. The local engine will be used. "),
-        settingsLink,
-      );
-    } else if (!ready.length) {
-      providerHint.classList.remove("hidden");
-      providerHint.replaceChildren(
-        el("span", "", "No hosted key yet. The local engine will be used until you add one. "),
-        settingsLink,
-      );
-    }
-  } catch {
-    providerHint.classList.remove("hidden");
-    providerHint.replaceChildren(
-      el("span", "", "Could not read provider settings. The local engine is available. "),
-      settingsLink,
-    );
-  }
 }

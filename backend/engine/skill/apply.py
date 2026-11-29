@@ -5,7 +5,7 @@ import re
 from collections import Counter
 from typing import Any, Callable
 
-from backend.engine import assemble, blocks, protect, sentences, validators
+from backend.engine import assemble, blocks, meaning, protect, sentences, validators
 from backend.engine.lexicon import HEDGES, NEGATIONS
 from backend.engine.skill import scan as scanner
 
@@ -81,10 +81,6 @@ _OVERVIEW = re.compile(
     r"^here(?: is|'s) (?:an overview|a summary) of (?P<topic>.+?)[.!?]$",
     re.IGNORECASE,
 )
-_DASH_PAIR = re.compile(
-    r"\s+(?:--|[\u2014\u2013])\s+(?P<aside>[^\u2014\u2013;]{1,120}?)\s+"
-    r"(?:--|[\u2014\u2013])\s+"
-)
 _DASH_TOKEN = re.compile(r"\s*(?:[\u2014\u2013]|(?<=\s)--(?=\s))\s*")
 _NUMERIC_RANGE = re.compile(r"(?<=\d)\s*[\u2014\u2013]\s*(?=\d)")
 _COPULA = re.compile(
@@ -147,6 +143,22 @@ def _new_tell(original: str, candidate: str, options: dict[str, Any]) -> bool:
     return any(count > before.get(tell_id, 0) for tell_id, count in after.items())
 
 
+_ACTIVE_TRACE: list[dict[str, Any]] | None = None
+
+
+
+_DELETION_CONTENT_MIN = 0.9
+_EQUIVALENCE_CONTENT_MIN = 0.55
+
+def _op_content_min(operation: str, dropped: str, formula: bool) -> float:
+    if dropped:
+        return _DELETION_CONTENT_MIN
+    if formula:
+        return _EQUIVALENCE_CONTENT_MIN
+    if operation in {"synonym", "ai-words", "connective", "phrase-swap", "noun-phrase-verb", "contraction", "copula-as", "boasts-features", "synonym"}:
+        return _EQUIVALENCE_CONTENT_MIN
+    return _DELETION_CONTENT_MIN
+
 def _accept(
     original: str,
     candidate: str,
@@ -154,12 +166,20 @@ def _accept(
     *,
     dropped: str = "",
     formula: bool = False,
+    operation: str = "",
+    trace: list[dict[str, Any]] | None = None,
 ) -> str:
     candidate = candidate.strip()
     if not candidate or candidate == original.strip():
+        if (trace or _ACTIVE_TRACE) is not None:
+            (trace or _ACTIVE_TRACE).append({"operation": "apply_skill", "candidate": candidate, "accepted": False,
+                          "rejected_reason": "no_op_missing_pattern", "source": original})
         return original
     at_start = original.lstrip().startswith(dropped.strip()) if dropped else False
     if dropped and not droppable(dropped, sentence=at_start):
+        if (trace or _ACTIVE_TRACE) is not None:
+            (trace or _ACTIVE_TRACE).append({"operation": "drop", "candidate": candidate, "accepted": False,
+                          "rejected_reason": "deletion_guard", "detail": dropped, "source": original})
         return original
     validation_source = original
     if formula:
@@ -169,7 +189,11 @@ def _accept(
         validation_source,
         candidate,
         dropped_by_rule=[dropped] if dropped else (),
+        content_min=_op_content_min(operation, dropped, formula),
     )
+    if trace is not None:
+        trace.append({"operation": "apply_skill", "candidate": candidate, "accepted": ok and not _reasons,
+                      "rejected_reason": ",".join(_reasons) if _reasons else None, "source": original})
     if not ok and dropped:
         ratio = _word_count(candidate) / max(_word_count(original), 1)
         ok = (
@@ -186,6 +210,9 @@ def _accept(
             and 0.7 <= ratio <= 1.2
         )
     if not ok or _new_tell(original, candidate, options):
+        if (trace or _ACTIVE_TRACE) is not None:
+            (trace or _ACTIVE_TRACE).append({"operation": "apply_skill", "candidate": candidate, "accepted": False,
+                          "rejected_reason": "new_tell" if ok else "validation", "source": original})
         return original
     return candidate
 
@@ -203,6 +230,34 @@ def _case_like(source: str, replacement: str) -> str:
     if source[:1].isupper():
         return replacement[:1].upper() + replacement[1:]
     return replacement
+
+
+_DASH_PAIR = re.compile(
+    r"(?P<x>[A-Za-z][\w'-]{0,60}?)"
+    r"(?:\s+(?:--|-)\s+|\s*[—–]\s*)"
+    r"(?P<y>[A-Za-z][\w' -]{0,100}?)"
+    r"(?:\s+(?:--|-)\s+|\s*[—–]\s*)"
+    r"(?P<rest>[A-Za-z][\w'-]*)"
+)
+
+
+def _dash_appositive_pass(text: str, *, enabled: bool) -> str:
+    """Treat a dash pair as ONE unit; never emit a colon. Roll back if unclean."""
+    if not enabled:
+        return text
+
+    def repl(match: re.Match[str]) -> str:
+        x = match.group("x").strip()
+        y = match.group("y").strip()
+        rest = match.group("rest")
+        if not x or not y or "[PHRASIA_PROTECT_" in x + y:
+            return match.group(0)
+        if re.search(r"[,;:]", y) or len(y.split()) > 12:
+            return match.group(0)
+        # A clean appositive keeps its own words; no `which is`, no colon.
+        return f"{x}, {y}, {rest}"
+
+    return _DASH_PAIR.sub(repl, text)
 
 
 def _span_pass(
@@ -302,7 +357,7 @@ def _not_only(value: str, options: dict[str, Any]) -> str:
             value[:match.start()] + f"{match.group('subject')} {match.group('first')} and "
             f"{match.group('second')}{match.group('stop') or ''}"
         )
-        return _accept(value, candidate, options, formula=True)
+        return _accept(value, candidate, options, formula=True, operation="not-only")
     match = _NOT_ONLY.search(value)
     if not match:
         return value
@@ -310,12 +365,11 @@ def _not_only(value: str, options: dict[str, Any]) -> str:
         value[:match.start()] + f"{match.group('first')} and {match.group('second')}"
         f"{match.group('stop') or ''}"
     )
-    return _accept(value, candidate, options, formula=True)
+    return _accept(value, candidate, options, formula=True, operation="not-only")
 
 
 def _dashes(value: str) -> str:
     result = _NUMERIC_RANGE.sub("-", value)
-    result = _DASH_PAIR.sub(lambda match: f", {match.group('aside').strip()}, ", result)
     while True:
         match = _DASH_TOKEN.search(result)
         if not match:
@@ -332,8 +386,6 @@ def _dashes(value: str) -> str:
             re.I,
         ):
             replacement = ". "
-        elif re.search(r"\b(?:includes?|contains?|offers?|has|are|is)\b[^.!?]*$", left, re.I):
-            replacement = ": "
         else:
             replacement = ", "
         result = left + replacement + right
@@ -403,7 +455,7 @@ def _edit_sentence(
             continue
         removed = match.group(0)
         candidate = _capitalise(value[match.end():])
-        accepted = _accept(value, candidate, options, dropped=removed)
+        accepted = _accept(value, candidate, options, dropped=removed, operation="drop")
         if accepted != value:
             value = accepted
             _log(dropped, section, rule_id, removed)
@@ -413,7 +465,7 @@ def _edit_sentence(
             candidate = pattern.sub(replacement, value, count=1)
             if candidate != value:
                 removed = value[: len(value) - len(candidate)] if replacement == "" else ""
-                accepted = _accept(value, _capitalise(candidate), options, dropped=removed)
+                accepted = _accept(value, _capitalise(candidate), options, dropped=removed, operation="drop")
                 if accepted != value:
                     value = accepted
 
@@ -430,7 +482,7 @@ def _edit_sentence(
             continue
         candidate = transform(value)
         if candidate != value:
-            value = _accept(value, candidate, options, formula=rule_id == "qualifier-stack")
+            value = _accept(value, candidate, options, formula=rule_id == "qualifier-stack", operation=rule_id)
 
     for rule_id, section, pattern in (
         ("significance-tail", 13, _SIGNIFICANCE_TAIL),
@@ -444,7 +496,7 @@ def _edit_sentence(
         candidate = value[:match.start()].rstrip()
         if not candidate.endswith((".", "!", "?")):
             candidate += "."
-        accepted = _accept(value, candidate, options, dropped=match.group(0))
+        accepted = _accept(value, candidate, options, dropped=match.group(0), operation="drop")
         if accepted != value:
             _log(dropped, section, rule_id, match.group(0))
             value = accepted
@@ -474,7 +526,7 @@ def _merge_overviews(
                 candidate = f"{_capitalise(topic)} {follow_match.group(1)}"
                 source = f"{items[index].strip()} {following}"
                 wrapper = items[index][:match.start("topic")]
-                accepted = _accept(source, candidate, options, dropped=wrapper)
+                accepted = _accept(source, candidate, options, dropped=wrapper, operation="drop")
                 if accepted != source:
                     result.append(accepted)
                     _log(dropped, 22, "chatbot-residue", wrapper)
@@ -581,6 +633,8 @@ def _tidy(text: str) -> str:
     text = re.sub(r"[ \t]+([,.;:!?])", r"\1", text)
     text = re.sub(r"[ \t]+\r?\n", "\n", text)
     text = re.sub(r"\n{3,}", "\n\n", text)
+    text = re.sub(r"(?<=[.!?])(?=[A-Za-z])", " ", text)
+    text = re.sub(r"(?<=[.!?])(\s+)([a-z])", lambda m: m.group(1) + m.group(2).upper(), text)
     return text.strip()
 
 
@@ -631,6 +685,7 @@ def build_report(
             continue
         seen.add(key)
         review.append({
+            "id": str(tell["id"]),
             "section": int(tell["section"]),
             "name": str(tell["name"]),
             "snippet": str(tell["snippet"]),
@@ -650,18 +705,74 @@ def build_report(
     }
 
 
+
+_EXTRA_STOCK_OPENERS = re.compile(
+    r"(?:^|(?<=[.!?])\s+)(?:historically|today|overall|additionally|moreover|furthermore|ultimately|in conclusion|in summary|to summarize)[,:]?\s+",
+    re.IGNORECASE,
+)
+_PLAYS_ROLE = re.compile(r"\bplays? a (?:[a-z]+ )?role in\b", re.IGNORECASE)
+_SERVES_AS = re.compile(r"\b(?:serves|stands|functions) as\b", re.IGNORECASE)
+# No strength-weakening swaps. `key/main` are never inserted; prefer dropping empty praise or restructuring.
+_VAGUE_EVAL = {
+    "immense": "large",
+}
+
+
+_IT_IMPORTANT_TO_NOTE = re.compile(r"\b(?:it is important to note that|it is worth noting that|it should be noted that)\b\s*", re.I)
+_ONE_OF_MOST = re.compile(r"\bone of the most [a-z]+ (?P<noun>[a-z]+s?)\b", re.I)
+_DEEPLY_RESPECTED = re.compile(r"\b(?:deeply|highly|widely) respected\b", re.I)
+_EFFECTIVE_PRAISE = re.compile(r"\beffective (?P<noun>[a-z]+s?)\b", re.I)
+
+
+def _extra_section_pass(text: str, active_ids: set[str], dropped: list[dict[str, Any]]) -> str:
+    """Apply safe section 27-28 cleanups added by the local catalog."""
+    value = text
+    lead = _IT_IMPORTANT_TO_NOTE.search(value)
+    if lead:
+        # Keep the boundary space when the phrase follows another sentence,
+        # and restart the paragraph when the phrase opens it.
+        value = _IT_IMPORTANT_TO_NOTE.sub(" ", value).strip()
+        if lead.start() == 0:
+            value = _capitalise(value)
+    value = _ONE_OF_MOST.sub(lambda m: "notable " + m.group("noun"), value)
+    value = _DEEPLY_RESPECTED.sub("respected", value)
+    value = _EFFECTIVE_PRAISE.sub(lambda m: m.group("noun"), value)
+    if active_ids & {"stock-opener", "closer-overall"} or _EXTRA_STOCK_OPENERS.match(value):
+        candidate = _EXTRA_STOCK_OPENERS.sub(" ", value).strip()
+        if candidate != value:
+            value = candidate
+    if active_ids & {"plays-a-role", "plays-a-role-in"}:
+        candidate = _PLAYS_ROLE.sub("matters for", value)
+        if candidate != value:
+            value = candidate
+    if active_ids & {"serves-as", "copula-as"}:
+        candidate = _SERVES_AS.sub("is", value)
+        if candidate != value:
+            value = candidate
+    for word, replacement in _VAGUE_EVAL.items():
+        candidate = re.sub(r"(?<!\w)" + re.escape(word) + r"(?!\w)", replacement, value, flags=re.IGNORECASE)
+        if candidate != value:
+            value = candidate
+    return value
+
 def apply_skill(
     text: str,
     options: dict[str, Any] | None = None,
     *,
     found: list[dict[str, Any]] | None = None,
+    trace: list[dict[str, Any]] | None = None,
 ) -> tuple[str, dict[str, Any]]:
     """Apply gated tier-A edits and return the edited text plus its report."""
     source = text or ""
     settings = {"replace_dashes": True, "straight_quotes": True, **(options or {})}
+    global _ACTIVE_TRACE
+    _ACTIVE_TRACE = trace
     active = scanner.scan(source, settings)
     original_tells = active if found is None else found
     if _informal_hold(source, active, settings):
+        if (trace or _ACTIVE_TRACE) is not None:
+            (trace or _ACTIVE_TRACE).append({"operation": "apply_skill", "candidate": source, "accepted": False,
+                          "rejected_reason": "informal_hold", "gate": "informal", "source": source})
         return source, build_report(
             source, source, original_tells, original_tells, reason="informal register"
         )
@@ -672,9 +783,13 @@ def apply_skill(
         if tell["tier"] == "A" and tell["action"] != "flag"
         and not (tell["id"] == "dashes" and not bool(settings["replace_dashes"]))
     }
-    working = _span_pass(source, active, settings, dropped)
+    working = _span_pass(
+        _dash_appositive_pass(source, enabled=bool(settings["replace_dashes"])),
+        active, settings, dropped,
+    )
     masked, protected = protect.extract(working)
     masked = _line_pass(masked, active_ids, dropped)
+    masked = _extra_section_pass(masked, active_ids, dropped)
     masked = _block_pass(masked, active_ids, settings, dropped)
     masked = _tidy(masked)
     restored = protect.restore(masked, protected)

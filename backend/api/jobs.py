@@ -92,12 +92,12 @@ def start(runner: JobRunner) -> str:
             job.message = "Rewrite failed"
             job.error = str(exc)
             job.code = "invalid_input"
-        except Exception as exc:  # provider and network failures land here
+        except Exception as exc:  # unexpected local failures land here
             job.status = "error"
             job.stage = "error"
             job.message = "Rewrite failed"
-            job.error = str(exc) or "The hosted provider could not finish this request."
-            job.code = "provider_error"
+            job.error = str(exc) or "The local engine could not finish this request."
+            job.code = "local_error"
         job.updated_at = time.time()
 
     threading.Thread(target=work, daemon=True, name=f"humanize-{job.id[:8]}").start()

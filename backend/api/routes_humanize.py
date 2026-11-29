@@ -21,7 +21,6 @@ from backend.core import humanizer
 from backend.core.documents import export_docx, safe_filename
 from backend.core.rewrite_diff import diff_from_alignment
 from backend.db import repository
-from backend.engine.llm import LLMUnavailable
 
 router = APIRouter(prefix="/api", tags=["humanize"], dependencies=[Depends(require_owner)])
 _WORD = re.compile(r"\S+")
@@ -54,15 +53,10 @@ def _run_humanize(payload: HumanizeRequest, on_progress: Progress | None = None)
             replace_dashes=payload.replace_dashes,
             straight_quotes=payload.straight_quotes,
             intensity=payload.intensity,
-            provider=payload.provider,
-            mode=payload.mode,
-            offline_fallback=payload.offline_fallback,
             on_progress=on_progress,
         )
     except ValueError as exc:
         raise fail(422, str(exc), "invalid_input") from exc
-    except LLMUnavailable as exc:
-        raise fail(502, str(exc), "provider_error") from exc
 
     alignment = result["alignment"]
     segments = diff_from_alignment(alignment)
@@ -86,6 +80,7 @@ def _run_humanize(payload: HumanizeRequest, on_progress: Progress | None = None)
             "words_changed_pct": _words_changed_pct(payload.text, result["text"]),
         },
         "report": result["report"],
+        "audit": result.get("audit", {}),
         "meta": result.get("meta", {"mode": "offline"}),
         "document_id": document_id,
         "version_id": version_id,
@@ -119,14 +114,11 @@ def refresh_sentence(payload: SentenceRequest) -> dict[str, Any]:
             payload.text,
             tone=payload.tone,
             strength=payload.strength,
-            provider=payload.provider,
             replace_dashes=payload.replace_dashes,
             straight_quotes=payload.straight_quotes,
         )
     except ValueError as exc:
         raise fail(422, str(exc), "invalid_input") from exc
-    except LLMUnavailable as exc:
-        raise fail(502, str(exc), "provider_error") from exc
     return result
 
 

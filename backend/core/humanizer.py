@@ -1,4 +1,4 @@
-"""Public humanize wrapper around the online-first engine."""
+"""Public humanize wrapper around the deterministic local engine."""
 from __future__ import annotations
 
 from typing import Any, Callable
@@ -19,9 +19,6 @@ def humanize(
     replace_dashes: bool = True,
     straight_quotes: bool = True,
     intensity: str | None = None,
-    provider: str = "auto",
-    mode: str = "auto",
-    offline_fallback: bool = True,
     on_progress: Progress | None = None,
 ) -> dict[str, Any]:
     """Rewrite text and return engine sentences plus API-shaped alignment."""
@@ -43,9 +40,6 @@ def humanize(
         replace_dashes=replace_dashes,
         straight_quotes=straight_quotes,
         intensity=intensity,
-        provider=provider,
-        mode=mode,
-        offline_fallback=offline_fallback,
         on_progress=on_progress,
     )
     alignment: list[dict[str, Any]] = []
@@ -68,6 +62,7 @@ def humanize(
         "alignment": alignment,
         "summary": result["summary"],
         "report": result["report"],
+        "audit": result.get("audit", {}),
         "meta": result.get("meta", {"mode": "offline"}),
     }
 
@@ -77,11 +72,10 @@ def humanize_sentence(
     *,
     tone: str = "casual",
     strength: str = "medium",
-    provider: str = "auto",
     replace_dashes: bool = True,
     straight_quotes: bool = True,
 ) -> dict[str, Any]:
-    """Re-humanize one flagged sentence instead of the whole document."""
+    """Re-humanize one flagged sentence with the local engine."""
     if not text or not text.strip():
         raise ValueError("Text is empty.")
     if len(text.split()) > 200:
@@ -90,7 +84,6 @@ def humanize_sentence(
         text,
         tone=tone,
         strength=strength,
-        provider=provider,
         replace_dashes=replace_dashes,
         straight_quotes=straight_quotes,
     )

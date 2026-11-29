@@ -10,7 +10,7 @@ import pytest
 DATA_DIR = Path(__file__).resolve().parents[1] / "backend" / "engine" / "data"
 EXPECTED_FILES = {
     "ai_patterns.json", "phrases.json", "ranker.json", "rules.json",
-    "synonyms.json", "tones.json", "words.json",
+    "synonyms.json", "tones.json", "words.json", "substitution_audit.json",
 }
 FORBIDDEN = [
     "by" + "pass", "un" + "detectable", "pas" + "ses", "water" + "mark",
@@ -41,13 +41,14 @@ def test_no_forbidden_claims_in_data() -> None:
 def test_ai_patterns_schema() -> None:
     patterns = _load("ai_patterns.json")
     assert isinstance(patterns, list)
-    assert 30 <= len(patterns) <= 60
-    assert {item["section"] for item in patterns} == set(range(1, 27))
+    assert 30 <= len(patterns) <= 100
+    assert {item["section"] for item in patterns} == set(range(1, 29))
     ids: set[str] = set()
     for item in patterns:
         assert set(item) == {
-            "section", "id", "name", "strength", "tier", "kind", "pattern",
-            "action", "skip_contexts", "hint",
+            "section", "id", "group", "name", "strength", "gating", "tier",
+            "kind", "pattern", "action", "handler", "alternatives",
+            "meaning_risk", "skip_contexts", "hint",
         }
         assert item["id"] not in ids
         ids.add(item["id"])
@@ -74,7 +75,7 @@ def test_phrases_schema() -> None:
     assert all(isinstance(value, str) and value for value in positions.values())
     ids: set[str] = set()
     for item in data["phrases"]:
-        assert set(item) == {"id", "phrase", "replacement", "position", "strength"}
+        assert set(item) == {"id", "phrase", "replacement", "position", "strength", "frame_precondition", "risk"}
         assert item["id"] not in ids
         ids.add(item["id"])
         assert item["phrase"].strip()
@@ -89,7 +90,7 @@ def test_words_schema() -> None:
     assert len(words) >= 25
     seen: set[str] = set()
     for item in words:
-        assert set(item) == {"word", "replacement", "part_of_speech", "section", "guard"}
+        assert set(item) == {"word", "replacement", "part_of_speech", "section", "guard", "frame_precondition", "risk"}
         assert item["word"] not in seen
         seen.add(item["word"])
         assert item["word"].strip()
@@ -133,7 +134,7 @@ def test_synonyms_schema() -> None:
     assert data["density_cap_per_sentence"] >= 1
     assert data["density_cap_per_paragraph"] >= data["density_cap_per_sentence"]
     for entry in data["entries"].values():
-        assert set(entry) == {"pos", "replacements"}
+        assert set(entry) == {"pos", "replacements", "frame_precondition", "risk"}
         assert entry["replacements"]
 
 

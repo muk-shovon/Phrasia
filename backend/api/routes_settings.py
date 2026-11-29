@@ -1,111 +1,165 @@
-"""Provider settings, key storage and connection tests."""
+"""Local, provider-free settings."""
 from __future__ import annotations
 
-import time
+import json
+import os
+from pathlib import Path
 from typing import Any
 
 from fastapi import APIRouter, Depends
 
 from backend.api.deps import require_owner
-from backend.api.errors import fail
-from backend.api.schemas import KeyRequest, ProviderRequest, SettingsUpdate
+from backend.api.schemas import SettingsUpdate
+from backend.config import DATA_DIR
 from backend.db import repository
-from backend.engine.llm import settings as provider_settings
-from backend.engine.llm.base import LLMError
-from backend.engine.llm.prompts import build_probe
-from backend.engine.llm.providers import GeminiProvider, OpenAICompatibleProvider
 
 router = APIRouter(prefix="/api", tags=["settings"], dependencies=[Depends(require_owner)])
+
+SETTINGS_PATH = DATA_DIR / "settings.json"
+
+MODES = ("basic", "aggressive", "enhanced", "ninja")
+TONES = ("casual", "professional", "academic", "marketing", "storytelling")
+MAX_ROUNDS_BY_MODE = {"basic": 1, "aggressive": 2, "enhanced": 3, "ninja": 4}
+
+DEFAULTS: dict[str, Any] = {
+    "mode": "basic",
+    "tone": "casual",
+    "variation_mode": "fixed",  # "fixed" = same result every time; "new" = new result each time
+    "seed": 12345,
+    "target_score": 1.0,  # stop when local score <= target
+    "max_rounds": 1,
+    "skip_extra_rounds_if_clean": True,
+    "keep_unchanged_percent": 20.0,
+    "locked_keywords": [],
+}
+
+
+def _mode(value: Any) -> str:
+    text = str(value or "basic").strip().lower()
+    return text if text in MODES else "basic"
+
+
+def _tone(value: Any) -> str:
+    text = str(value or "casual").strip().lower()
+    return text if text in TONES else "casual"
+
+
+def _stored() -> dict[str, Any]:
+    if not SETTINGS_PATH.is_file():
+        return {}
+    try:
+        data = json.loads(SETTINGS_PATH.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+def _clamp(value: Any, default: float, low: float, high: float) -> float:
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return default
+    return max(low, min(high, number))
+
+
+def _keywords(value: Any) -> list[str]:
+    if isinstance(value, str):
+        items = [part.strip() for part in value.split(",")]
+    elif isinstance(value, list):
+        items = [str(part).strip() for part in value]
+    else:
+        items = []
+    seen: list[str] = []
+    for item in items:
+        if item and item not in seen:
+            seen.append(item)
+    return seen
+
+
+def load_settings() -> dict[str, Any]:
+    stored = _stored()
+    mode = _mode(stored.get("mode", DEFAULTS["mode"]))
+    variation_mode = "new" if str(stored.get("variation_mode", DEFAULTS["variation_mode"])).lower() in {"new", "each time", "new result each time"} else "fixed"
+    default_rounds = MAX_ROUNDS_BY_MODE[mode]
+    try:
+        seed = int(stored.get("seed", DEFAULTS["seed"]))
+    except (TypeError, ValueError):
+        seed = DEFAULTS["seed"]
+    settings = {
+        "mode": mode,
+        "tone": _tone(stored.get("tone", DEFAULTS["tone"])),
+        "variation_mode": variation_mode,
+        "seed": max(0, seed),
+        "target_score": _clamp(stored.get("target_score"), DEFAULTS["target_score"], 0, 100),
+        "max_rounds": int(round(_clamp(stored.get("max_rounds", default_rounds), default_rounds, 1, 4))),
+        "skip_extra_rounds_if_clean": bool(stored.get("skip_extra_rounds_if_clean", DEFAULTS["skip_extra_rounds_if_clean"])),
+        "keep_unchanged_percent": _clamp(stored.get("keep_unchanged_percent"), DEFAULTS["keep_unchanged_percent"], 0, 100),
+        "locked_keywords": _keywords(stored.get("locked_keywords", DEFAULTS["locked_keywords"])),
+    }
+    # Old provider/hosted settings and removed keys are ignored, never errors.
+    return settings
+
+
+def save_settings(patch: dict[str, Any]) -> dict[str, Any]:
+    stored = _stored()
+    known = set(DEFAULTS)
+    for key, value in patch.items():
+        if key in known:
+            stored[key] = value
+    # Scrub removed provider/voice/hosted keys from disk if present.
+    stored = {key: value for key, value in stored.items() if key in known}
+    SETTINGS_PATH.parent.mkdir(parents=True, exist_ok=True)
+    SETTINGS_PATH.write_text(json.dumps(stored, indent=2, ensure_ascii=False), encoding="utf-8")
+    try:
+        os.chmod(SETTINGS_PATH, 0o600)
+    except OSError:
+        pass
+    return load_settings()
 
 
 @router.get("/settings")
 def read_settings() -> dict[str, Any]:
-    return provider_settings.public_settings()
+    settings = load_settings()
+    return {**settings, "modes": list(MODES), "tones": list(TONES), "config_path": str(SETTINGS_PATH)}
 
 
 @router.put("/settings")
 def write_settings(payload: SettingsUpdate) -> dict[str, Any]:
     patch = payload.model_dump(exclude_none=True)
-    return provider_settings.save_settings(patch)
-
-
-@router.post("/settings/keys")
-def store_key(payload: KeyRequest) -> dict[str, Any]:
-    try:
-        provider_settings.save_key(payload.provider, payload.api_key)
-    except ValueError as exc:
-        raise fail(422, str(exc), "invalid_input") from exc
-    return {
-        "saved": True,
-        "provider": payload.provider,
-        "configured": True,
-        "key_source": provider_settings.key_source(payload.provider),
-    }
-
-
-@router.delete("/settings/keys/{provider}")
-def remove_key(provider: str) -> dict[str, Any]:
-    try:
-        provider_settings.delete_key(provider)
-    except ValueError as exc:
-        raise fail(422, str(exc), "invalid_input") from exc
-    return {"deleted": True, "provider": provider}
-
-
-def _instance(provider: str, key_override: str | None = None) -> Any:
-    spec = provider_settings.PROVIDERS.get(provider)
-    if spec is None:
-        return None
-    key = (key_override or "").strip() or provider_settings.api_key(provider)
-    if not key:
-        return None
-    model = provider_settings.model_for(provider)
-    if spec.protocol == "gemini":
-        return GeminiProvider(key, model, spec.base_url)
-    return OpenAICompatibleProvider(spec.id, spec.base_url, key, model)
-
-
-@router.post("/settings/test")
-def test_provider(payload: ProviderRequest) -> dict[str, Any]:
-    if payload.provider not in provider_settings.PROVIDERS:
-        raise fail(422, "Unknown provider.", "invalid_input")
-    instance = _instance(payload.provider, payload.api_key)
-    if instance is None:
-        return {
-            "ok": False,
-            "provider": payload.provider,
-            "error": "Add a key for this provider first.",
-        }
-    system, user = build_probe()
-    started = time.perf_counter()
-    try:
-        reply = instance.rewrite(
-            system, user, temperature=0.0, max_tokens=16, timeout=25
-        )
-    except LLMError as exc:
-        return {
-            "ok": False,
-            "provider": payload.provider,
-            "model": instance.model,
-            "error": str(exc),
-        }
-    except Exception as exc:
-        return {
-            "ok": False,
-            "provider": payload.provider,
-            "model": instance.model,
-            "error": f"Connection failed ({type(exc).__name__}).",
-        }
-    latency = round((time.perf_counter() - started) * 1000)
-    return {
-        "ok": bool(reply.strip()),
-        "provider": payload.provider,
-        "model": instance.model,
-        "latency_ms": latency,
-        "reply": reply.strip()[:40],
-    }
+    return save_settings(patch)
 
 
 @router.post("/settings/cache/clear")
 def clear_cache() -> dict[str, Any]:
     return {"deleted": repository.cache_clear()}
+
+
+@router.post("/settings/clear-history")
+def clear_history() -> dict[str, Any]:
+    return {"deleted": repository.clear_history()}
+
+
+@router.post("/settings/calibration", status_code=201)
+def record_calibration(payload: dict) -> dict[str, int | bool]:
+    from backend.engine import calibration
+
+    row_id = calibration.record(
+        detector_name=str(payload.get("detector_name", ""))[:120],
+        external_percent=float(payload.get("external_percent", 0) or 0),
+        flagged_sentences=[str(x) for x in payload.get("flagged_sentences", []) if str(x).strip()],
+        proxy_score=float(payload.get("proxy_score", 0) or 0),
+        feature_snapshot=payload.get("feature_snapshot", {}) if isinstance(payload.get("feature_snapshot", {}), dict) else {},
+    )
+    return {"id": row_id, "saved": True}
+
+
+@router.get("/settings/calibration")
+def list_calibration() -> dict[str, list]:
+    return {"calibration": repository.list_calibration()}
+
+
+@router.post("/settings/calibration/update")
+def update_calibration() -> dict[str, object]:
+    from backend.engine import calibration
+
+    return calibration.calibrate()

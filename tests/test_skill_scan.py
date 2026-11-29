@@ -10,8 +10,8 @@ def _ids(text: str, **options: bool) -> set[str]:
     return {tell["id"] for tell in scan.scan(text, options or None)}
 
 
-def test_catalog_covers_sections_one_through_twenty_six() -> None:
-    assert scan.sections() == list(range(1, 27))
+def test_catalog_covers_sections_one_through_twenty_eight() -> None:
+    assert scan.sections() == list(range(1, 29))
     assert not any(tell["section"] == 26 for tell in scan.scan("A short reply."))
 
 

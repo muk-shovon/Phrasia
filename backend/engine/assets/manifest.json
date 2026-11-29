@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "files": [
+    "ai_patterns.json",
+    "ai_patterns_source.json",
+    "common_bigrams.json",
+    "common_trigrams.json",
+    "substitutions.json",
+    "weights.json",
+    "word_frequency.json"
+  ],
+  "total_bytes": 296956,
+  "source_words": 10334,
+  "max_total_bytes": 10485760,
+  "max_per_file": 3145728
+}

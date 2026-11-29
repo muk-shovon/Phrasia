@@ -1,42 +1,24 @@
-# Changelog
+﻿# Changelog
 
 All notable changes to Phrasia are recorded here. This file follows the categories from [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
-### Added
-
-- Online-first Humanizer: hosted rewriting through Groq, Cerebras, Gemini, Mistral, OpenRouter, or Together, with a provider fallback chain, local timeout/retry, and an offline rule-engine fallback.
-- Settings page for provider keys, models, connection tests, temperature, timeout, early-stop density, and cache clearing.
-- Intensity levels (`light`, `medium`, `heavy`, `ninja`), live per-pass progress through a job API, and re-humanize for a single flagged passage.
-- Local learning tables: example pairs, feedback, and an LLM response cache, with seed examples and feedback controls in the UI.
-- Hosted prompts stored as editable Markdown in `backend/engine/llm/prompts/`.
-- Deterministic humanizer skill pass with a shared 26-section catalog, tiered edits, review signals, and fixture coverage.
-- First-run Python bootstrap, public contribution guide, GitHub templates, cross-platform CI, and MIT license.
-- Committed frontend bundle so end users need only Python.
-
 ### Changed
 
-- Online-first rewriting is now sentence-by-sentence. One provider call rewrites one sentence or adjacent pair; never the whole write-up. Planner uses only word/phrase swap, clause reorder, split, merge, new opening, punchy short, or nearly unchanged; never active↔passive voice. Limited concurrency (~4), cache keyed by `(sentence, operation, tone, strength)`, meaning check, stricter retry then keep original, rescore and re-humanize only flagged sentences for `light=1`/`medium=2`/`heavy=3`/`ninja=4` rounds.
-- Local rule engine stays for pre/post-processing, validation, and offline fallback. No local ML model.
-- Studied `rudra496/StealthHumanizer` (MIT); summary in `docs/NOTES.md`, credit in `docs/THIRD_PARTY.md`.
-- `example_pairs` gains `operation`; retrieval filters by tone, strength, operation; accepted/edited per-sentence rewrites are saved. Feedback gains `operation`.
-- Frontend adds sentence-level diff with operation labels, per-sentence re-humanize/revert, per-sentence thumbs up/down, progress bar, intensity, and Settings provider/model/key + Test Key + offline toggle. UI note: writing aid, no guarantee on third-party detectors.
-- Docs updated to online-first with offline fallback; state only rewritten sentences leave the machine. `SUMMARY.md` restored. `docs/NOTES.md` rewritten.
-- Backend is now online-first with a deterministic safety pass and offline fallback; the rule engine no longer runs alone by default when a key is configured.
-- Humanizer, Settings, and docs now describe what is sent to a provider and what stays local.
-- Humanize responses include a `meta` block with mode, provider, model, rounds, density and cache information.
-- Reworked the backend around the Python-only rule engine, validators, ranker, local style scanner, and local SQLite repository.
-- Updated the Humanizer report and review interface, launcher, dependency ranges, and public documentation.
-- Separated runtime and development Python dependencies.
+- **No network / no model.** Phrasia is fully offline-capable and deterministic. No external API, no API key, no outbound network call at runtime, no neural/transformer/ML-framework model, no heavy dependency, no local model download. Online deployment means hosting Phrasia itself. Same input + same seed = same output.
+- Removed LLM provider code (`backend/engine/llm/`, provider classes, prompts, transport, chain, provider settings, `data/.env` provider keys, `POST/GET/DELETE /api/settings/keys`, `POST /api/settings/test`, `POST /api/settings/cache/clear` provider cache). No `LLMUnavailable`. No `mode`, `provider`, `offline_fallback`, `temperature`, `max_tokens`, `timeout_seconds`, `target_density` provider fields.
+- Rebuilt Settings page provider-free: Mode Basic/Aggressive/Enhanced/Ninja; Tone; Variation fixed seed vs new each time; target score; max rounds 1-4; skip extra rounds if clean; keep-unchanged percent; locked keywords; Save settings; Clear history; Clear cache.
+- Safe migration drops `llm_cache`. Old provider settings are ignored without errors. Other user data is kept.
+- Replaced "online-first" wording. `SUMMARY.md`, `README.md`, `DECISIONS.md`, `docs/NOTES.md` updated. Only your own server receives text in online deployment; nothing leaves your machine at runtime. No "guaranteed/undetectable/100% human".
 
 ### Removed
 
-- The voice/style-profile feature was removed for now; it can be re-added later, restore from `pre-voice-removal`. The app no longer claims to match an author's voice. Removed the `style_profiles` table (with a backup-then-drop migration), `repository.list_style_profiles`/`get_style_profile`/`create_style_profile`/`delete_style_profile`, `GET/POST/DELETE /api/style-profiles`, `samples_for()` in `backend/engine/llm/retrieval.py`, `samples_block()` in `backend/engine/llm/prompts.py`, `style_profile_id` on requests and settings, and the "Your voice" card in `frontend/src/pages/settings.ts`. Removed files: no standalone voice module was present; removals were edits inside the files above plus deleted style-profile routes.
-- The "no network access" and "no API key" product claims, which no longer describe the app.
-- Duplicate style matching and obsolete provider-era launcher behavior.
-- Generated environments, caches, local databases, and machine-specific files from the current Git index.
-
+- `backend/engine/llm/` (`base.py`, `chain.py`, `meaning.py`, `providers.py`, `retrieval.py`, `settings.py`, `transport.py`, `rewrite.py`, `sentence_ops.py`, `__init__.py`, `prompts/`, `seed_examples.json`).
+- `backend/api/routes_settings.py` provider routes replaced by local-only settings routes. Removed `backend/api/schemas.py` `KeyRequest`, `ProviderRequest`, provider `SettingsUpdate` fields.
+- `llm_cache` table.
+- `tests/test_llm.py`, `tests/test_sentence_pipeline.py` (LLM provider tests). Added `tests/test_no_network.py`, `tests/test_settings.py`.
+- Voice features removed for now; can be re-added later. `style_profiles` table (backup-then-drop), `/api/style-profiles`, `style_profile_id`, style-profile UI, `samples_for`, `samples_block`, "match my voice". Grammatical `Voice`/`Passive voice` catalog references kept but no active/passive rewriting. No git backups made; review this list before committing yourself.
 ## 2026-11-24 — Local app and frontend refactor
 
 ### Added
@@ -55,3 +37,4 @@ All notable changes to Phrasia are recorded here. This file follows the categori
 ### Added
 
 - Initial Phrasia application and repository structure.
+

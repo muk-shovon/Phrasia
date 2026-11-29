@@ -1,0 +1,9 @@
+{
+  "ai_patterns.json": "83851a365dd6530ca54e29cd941ab1269c5d19a402ddef4a4b69fbc12c9bdb7b",
+  "ai_patterns_source.json": "83851a365dd6530ca54e29cd941ab1269c5d19a402ddef4a4b69fbc12c9bdb7b",
+  "common_bigrams.json": "ca6ce45bfea1257766b5a10f4cc9ecfbd2631c93aa691ea416a3419c5602994a",
+  "common_trigrams.json": "9e9d1c30ea08263ac11013c2c5a4e4db7198048e1994fc6eeb110b1f23686d3e",
+  "substitutions.json": "83a7627c690531aee8ef07a7c69829f9e205e2880f2b9bed93e1e40c002e7636",
+  "weights.json": "a131af65df386b162166289d12b65a59b0cafde9cde6e0ba429cf8c3de2a011d",
+  "word_frequency.json": "8af8fcc212915b248473b92371a035f98cb316292c7b80429ee9f72fae711b18"
+}

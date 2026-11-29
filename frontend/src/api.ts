@@ -71,7 +71,7 @@ export const api = {
     request<{ job_id: string; status: string }>("/api/humanize/jobs", json("POST", payload)),
   job: (id: string) => request<JobStatus>(`/api/humanize/jobs/${id}`),
   rehumanize: (payload: {
-    text: string; tone: string; strength: string; provider: string;
+    text: string; tone: string; strength: string;
     replace_dashes: boolean; straight_quotes: boolean;
   }) => request<SentenceResult>("/api/humanize/sentence", json("POST", payload)),
   feedback: (payload: {
@@ -88,16 +88,10 @@ export const api = {
   settings: () => request<AppSettings>("/api/settings"),
   saveSettings: (patch: Record<string, unknown>) =>
     request<AppSettings>("/api/settings", { method: "PUT", body: JSON.stringify(patch) }),
-  saveKey: (provider: string, apiKey: string) =>
-    request<{ saved: boolean }>("/api/settings/keys", json("POST", { provider, api_key: apiKey })),
-  removeKey: (provider: string) =>
-    request<{ deleted: boolean }>(`/api/settings/keys/${provider}`, { method: "DELETE" }),
-  testProvider: (provider: string, apiKey?: string) =>
-    request<{
-      ok: boolean; provider: string; model?: string; latency_ms?: number; error?: string;
-    }>("/api/settings/test", json("POST", { provider, api_key: apiKey || null })),
   clearCache: () =>
     request<{ deleted: number }>("/api/settings/cache/clear", { method: "POST" }),
+  clearHistory: () =>
+    request<{ deleted: number }>("/api/settings/clear-history", { method: "POST" }),
 
   documents: (limit = 100) =>
     request<{ documents: DocumentSummary[] }>(`/api/documents?limit=${limit}`),
@@ -114,6 +108,12 @@ export const api = {
     request<PlagiarismReport>("/api/plagiarism/check", json("POST", { text })),
   detect: (text: string) =>
     request<DetectorReport>("/api/detector/check", json("POST", { text })),
+  score: (text: string) => request<unknown>("/api/score", json("POST", { text })),
+  recordCalibration: (payload: {
+    detector_name: string; external_percent: number; flagged_sentences: string[];
+    proxy_score: number; feature_snapshot?: unknown;
+  }) => request<{ id: number; saved: boolean }>("/api/settings/calibration", json("POST", payload)),
+  calibrate: () => request<unknown>("/api/settings/calibration/update", { method: "POST" }),
 
   async download(text: string, title: string, format: "txt" | "docx"): Promise<void> {
     const path = format === "docx" ? "/api/export/docx" : "/api/export";

@@ -38,6 +38,19 @@ def replace_sentence(sentence: str, seed: str) -> str:
         replacement = inflect.form_of(replacement, word)
         if word[:1].isupper():
             replacement = replacement[:1].upper() + replacement[1:]
+        # Frame/POS safety: reject substitutions invalid in this grammatical frame.
+        from backend.engine.substitution_guard import frame_ok, grammar_ok, replaced_collocation_ok
+
+        entry_check = {"replacement": replacement, "pos": entry.get("pos", "adjective"),
+                       "frame_precondition": entry.get("frame_precondition", entry.get("pos", "")),
+                       "risk": int(entry.get("risk", 1))}
+        before = sentence[max(0, match.start() - 45):match.start()]
+        after = sentence[match.end():match.end() + 45]
+        if not frame_ok(entry_check, word, before, after):
+            return word
+        candidate = sentence[:match.start()] + replacement + sentence[match.end():]
+        if not grammar_ok(candidate) or not replaced_collocation_ok(sentence, candidate):
+            return word
         used += 1
         return replacement
 

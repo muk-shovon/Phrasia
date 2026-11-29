@@ -10,56 +10,72 @@
       "phrase": "slowly but surely",
       "replacement": "gradually",
       "position": "opening",
-      "strength": "strong"
+      "strength": "strong",
+      "frame_precondition": "opening",
+      "risk": 1
     },
     {
       "id": "p25",
       "phrase": "when it comes to",
       "replacement": "for",
       "position": "opening",
-      "strength": "weak"
+      "strength": "weak",
+      "frame_precondition": "opening",
+      "risk": 1
     },
     {
       "id": "p26",
       "phrase": "in order to",
       "replacement": "to",
       "position": "anywhere",
-      "strength": "weak"
+      "strength": "weak",
+      "frame_precondition": "anywhere",
+      "risk": 1
     },
     {
       "id": "p27",
       "phrase": "due to the fact that",
       "replacement": "because",
       "position": "anywhere",
-      "strength": "weak"
+      "strength": "weak",
+      "frame_precondition": "anywhere",
+      "risk": 1
     },
     {
       "id": "p28",
       "phrase": "has the ability to",
       "replacement": "can",
       "position": "anywhere",
-      "strength": "weak"
+      "strength": "weak",
+      "frame_precondition": "anywhere",
+      "risk": 1
     },
     {
       "id": "p29",
       "phrase": "is able to",
       "replacement": "can",
       "position": "anywhere",
-      "strength": "weak"
+      "strength": "weak",
+      "frame_precondition": "anywhere",
+      "risk": 1
     },
     {
       "id": "p30",
       "phrase": "a wide range of",
       "replacement": "many",
       "position": "anywhere",
-      "strength": "weak"
+      "strength": "weak",
+      "frame_precondition": "anywhere",
+      "risk": 1
     },
     {
       "id": "p31",
       "phrase": "none at all",
       "replacement": "none",
       "position": "anywhere",
-      "strength": "weak"
+      "strength": "weak",
+      "frame_precondition": "anywhere",
+      "risk": 1
     }
   ]
 }

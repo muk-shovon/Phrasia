@@ -2,15 +2,86 @@
   "density_cap_per_sentence": 1,
   "density_cap_per_paragraph": 2,
   "entries": {
-    "important": { "pos": "adjective", "replacements": ["key", "main"] },
-    "common": { "pos": "adjective", "replacements": ["usual", "everyday"] },
-    "help": { "pos": "verb", "replacements": ["aid", "assist"] },
-    "show": { "pos": "verb", "replacements": ["display", "present"] },
-    "use": { "pos": "verb", "replacements": ["apply", "employ"] },
-    "change": { "pos": "verb", "replacements": ["adjust", "alter"] },
-    "detail": { "pos": "noun", "replacements": ["fact", "point"] },
-    "field": { "pos": "noun", "replacements": ["area", "domain"] },
-    "strong": { "pos": "adjective", "replacements": ["firm", "solid"] },
-    "clear": { "pos": "adjective", "replacements": ["plain", "direct"] }
+    "common": {
+      "pos": "adjective",
+      "replacements": [
+        "usual",
+        "everyday"
+      ],
+      "frame_precondition": "attributive_adjective",
+      "risk": 1
+    },
+    "help": {
+      "pos": "verb",
+      "replacements": [
+        "aid",
+        "assist"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "show": {
+      "pos": "verb",
+      "replacements": [
+        "display",
+        "present"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "use": {
+      "pos": "verb",
+      "replacements": [
+        "apply",
+        "employ"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "change": {
+      "pos": "verb",
+      "replacements": [
+        "adjust",
+        "alter"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "detail": {
+      "pos": "noun",
+      "replacements": [
+        "fact",
+        "point"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "field": {
+      "pos": "noun",
+      "replacements": [
+        "area",
+        "domain"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "strong": {
+      "pos": "adjective",
+      "replacements": [
+        "firm",
+        "solid"
+      ],
+      "frame_precondition": "attributive_adjective",
+      "risk": 1
+    },
+    "clear": {
+      "pos": "adjective",
+      "replacements": [
+        "plain",
+        "direct"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    }
   }
 }

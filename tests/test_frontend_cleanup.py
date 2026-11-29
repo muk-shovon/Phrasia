@@ -27,6 +27,21 @@ def test_humanizer_exposes_skill_report_and_options() -> None:
     source = (ROOT / "pages" / "humanize.ts").read_text(encoding="utf-8")
     for label in (
         "Tells found", "Needs review", "Replace dashes", "Straight quotes", "More options",
-        "decoration-violet-500", "scrollIntoView",
     ):
         assert label in source
+
+
+def test_rewritten_pane_has_only_yellow_changed_highlights() -> None:
+    source = (ROOT / "pages" / "humanize.ts").read_text(encoding="utf-8")
+    # No unchanged badge or inline review tag/underline in the rewritten output.
+    assert '"unchanged"' not in source
+    assert "Nearly unchanged" not in source
+    assert "review-span-" not in source
+    assert "decoration-violet" not in source
+    assert "text-indigo-600" not in source
+    assert "leftGlobal" not in source and "rightGlobal" not in source
+    # Changed text is plain-text only, wrapped in one yellow span per diff fragment.
+    assert "bg-yellow-200" in source
+    assert "appendText(parent, text);" in source
+    assert "span.addEventListener(\"click\"" in source
+    assert "span.dataset.original" in source

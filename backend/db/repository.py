@@ -1,4 +1,4 @@
-"""All SQLite access for Phrasia lives here."""
+﻿"""All SQLite access for Phrasia lives here."""
 from __future__ import annotations
 
 import json
@@ -9,8 +9,6 @@ from pathlib import Path
 from typing import Any, Iterator
 
 from backend.config import DATA_DIR, DB_PATH
-
-_SEED_PATH = Path(__file__).resolve().parent.parent / "engine" / "llm" / "seed_examples.json"
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS documents (
@@ -75,12 +73,30 @@ CREATE TABLE IF NOT EXISTS feedback (
     created_at TEXT NOT NULL
 );
 
-CREATE TABLE IF NOT EXISTS llm_cache (
-    hash TEXT PRIMARY KEY,
-    provider TEXT NOT NULL,
-    output TEXT NOT NULL,
+CREATE TABLE IF NOT EXISTS assets (
+    name TEXT PRIMARY KEY,
+    sha256 TEXT NOT NULL,
+    json TEXT NOT NULL,
+    loaded_at TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS calibration_log (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    detector_name TEXT NOT NULL,
+    external_percent REAL NOT NULL,
+    flagged_sentences TEXT NOT NULL DEFAULT '[]',
+    proxy_score REAL NOT NULL,
+    feature_snapshot TEXT NOT NULL DEFAULT '{}',
     created_at TEXT NOT NULL
 );
+
+CREATE TABLE IF NOT EXISTS rule_stats (
+    rule_id TEXT PRIMARY KEY,
+    accepted INTEGER NOT NULL DEFAULT 0,
+    rejected INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL
+);
+
 """
 
 
@@ -120,16 +136,37 @@ def init_db() -> None:
         _ensure_column(conn, "example_pairs", "operation", "TEXT NOT NULL DEFAULT ''")
         _ensure_column(conn, "feedback", "operation", "TEXT NOT NULL DEFAULT ''")
         _retire_voice_tables(conn)
-    seed_example_pairs()
+        conn.execute("DROP TABLE IF EXISTS llm_cache")
+        _load_assets(conn)
 
 
 def _ensure_column(
     conn: sqlite3.Connection, table: str, column: str, ddl: str
 ) -> None:
-    """Add a column to a database created by an older release."""
     columns = {str(row["name"]) for row in conn.execute(f"PRAGMA table_info({table})")}
     if column not in columns:
         conn.execute(f"ALTER TABLE {table} ADD COLUMN {column} {ddl}")
+
+
+def _load_assets(conn: sqlite3.Connection) -> None:
+    """Ship pre-computed static assets into local SQLite on first run."""
+    assets_dir = Path(__file__).resolve().parent.parent / "engine" / "assets"
+    if not assets_dir.is_dir():
+        return
+    for path in sorted(assets_dir.glob("*.json")):
+        if path.name in {"checksums.json", "manifest.json"}:
+            continue
+        try:
+            raw = path.read_text(encoding="utf-8")
+            json.loads(raw)
+        except (OSError, ValueError):
+            continue
+        sha = __import__("hashlib").sha256(raw.encode("utf-8")).hexdigest()
+        conn.execute(
+            "INSERT OR REPLACE INTO assets (name, sha256, json, loaded_at)"
+            " VALUES (?, ?, ?, ?)",
+            (path.stem, sha, raw, utcnow()),
+        )
 
 
 def _retire_voice_tables(conn: sqlite3.Connection) -> None:
@@ -312,7 +349,7 @@ def list_analyses(kind: str | None = None, limit: int = 20) -> list[dict[str, An
 
 
 # ---------------------------------------------------------------------------
-# Learning tables: example pairs, feedback and the LLM cache
+# Learning tables kept locally; no LLM cache
 # ---------------------------------------------------------------------------
 
 def example_pair_count() -> int:
@@ -433,30 +470,66 @@ def list_feedback(limit: int = 50) -> list[dict[str, Any]]:
         return [dict(row) for row in rows]
 
 
-def cache_get(key: str) -> str | None:
+def clear_history() -> int:
+    """Remove local documents/versions and analyses, keeping settings."""
     with _db() as conn:
-        row = conn.execute(
-            "SELECT output FROM llm_cache WHERE hash = ?", (key,)
-        ).fetchone()
-        return str(row["output"]) if row is not None else None
-
-
-def cache_put(key: str, provider: str, output: str) -> None:
-    with _db() as conn:
-        conn.execute(
-            "INSERT OR REPLACE INTO llm_cache (hash, provider, output, created_at)"
-            " VALUES (?, ?, ?, ?)",
-            (key, provider[:120], output, utcnow()),
-        )
-        row = conn.execute("SELECT COUNT(*) AS total FROM llm_cache").fetchone()
-        if row is not None and int(row["total"]) > 4000:
-            conn.execute(
-                "DELETE FROM llm_cache WHERE hash IN"
-                " (SELECT hash FROM llm_cache ORDER BY created_at ASC LIMIT 1000)"
-            )
+        removed = conn.execute("DELETE FROM documents").rowcount
+        conn.execute("DELETE FROM analyses")
+        conn.execute("DELETE FROM sqlite_sequence WHERE name IN ('documents', 'versions', 'analyses')")
+        return int(removed)
 
 
 def cache_clear() -> int:
+    """No LLM cache table; clearing local cache is a no-op."""
+    return 0
+
+
+
+def add_calibration(
+    *,
+    detector_name: str,
+    external_percent: float,
+    flagged_sentences: list[str],
+    proxy_score: float,
+    feature_snapshot: dict[str, Any],
+) -> int:
     with _db() as conn:
-        cur = conn.execute("DELETE FROM llm_cache")
-        return int(cur.rowcount)
+        cur = conn.execute(
+            "INSERT INTO calibration_log (detector_name, external_percent,"
+            " flagged_sentences, proxy_score, feature_snapshot, created_at)"
+            " VALUES (?, ?, ?, ?, ?, ?)",
+            (
+                detector_name[:120],
+                float(external_percent),
+                json.dumps(flagged_sentences, ensure_ascii=False),
+                float(proxy_score),
+                json.dumps(feature_snapshot, ensure_ascii=False),
+                utcnow(),
+            ),
+        )
+        return int(cur.lastrowid)
+
+
+def list_calibration(limit: int = 500) -> list[dict[str, Any]]:
+    with _db() as conn:
+        rows = conn.execute(
+            "SELECT * FROM calibration_log ORDER BY id DESC LIMIT ?", (max(1, min(5000, limit)),)
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+
+def set_rule_stat(rule_id: str, accepted: int, rejected: int) -> None:
+    with _db() as conn:
+        conn.execute(
+            "INSERT INTO rule_stats (rule_id, accepted, rejected, updated_at)"
+            " VALUES (?, ?, ?, ?)"
+            " ON CONFLICT(rule_id) DO UPDATE SET accepted=excluded.accepted,"
+            " rejected=excluded.rejected, updated_at=excluded.updated_at",
+            (rule_id, int(accepted), int(rejected), utcnow()),
+        )
+
+
+def list_rule_stats() -> list[dict[str, Any]]:
+    with _db() as conn:
+        rows = conn.execute("SELECT * FROM rule_stats ORDER BY rule_id").fetchall()
+        return [dict(row) for row in rows]

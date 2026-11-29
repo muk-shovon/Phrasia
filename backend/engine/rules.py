@@ -142,20 +142,11 @@ def some_others_split(sentence: str, **_: Any) -> list[str]:
 
 
 def merge_shared_subject(sentence: str, **context: Any) -> list[str]:
+    from backend.engine.operations.split_merge import merged_text
+
     nxt = str(context.get("next") or "").strip()
-    if not nxt:
-        return []
-    current = sentence.strip().rstrip(".")
-    follow = nxt.rstrip(".")
-    if _word_count(current) > 14 or _word_count(follow) > 14:
-        return []
-    first_current = current.split()[:1]
-    first_next = follow.split()[:1]
-    if not first_current or not first_next or first_current[0].lower() != first_next[0].lower():
-        return []
-    if first_current[0].lower() in COORDINATORS | SUBORDINATORS:
-        return []
-    return [f"{current} and {_soften(follow)}."]
+    combined = merged_text(sentence.strip(), nxt)
+    return [combined] if combined else []
 
 
 def passive_needed(sentence: str, **_: Any) -> list[str]:
