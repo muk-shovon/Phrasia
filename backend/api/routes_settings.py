@@ -9,7 +9,7 @@ from typing import Any
 from fastapi import APIRouter, Depends
 
 from backend.api.deps import require_owner
-from backend.api.schemas import SettingsUpdate
+from backend.api.schemas import CalibrationRequest, SettingsUpdate
 from backend.config import DATA_DIR
 from backend.db import repository
 
@@ -140,15 +140,15 @@ def clear_history() -> dict[str, Any]:
 
 
 @router.post("/settings/calibration", status_code=201)
-def record_calibration(payload: dict) -> dict[str, int | bool]:
+def record_calibration(payload: CalibrationRequest) -> dict[str, int | bool]:
     from backend.engine import calibration
 
     row_id = calibration.record(
-        detector_name=str(payload.get("detector_name", ""))[:120],
-        external_percent=float(payload.get("external_percent", 0) or 0),
-        flagged_sentences=[str(x) for x in payload.get("flagged_sentences", []) if str(x).strip()],
-        proxy_score=float(payload.get("proxy_score", 0) or 0),
-        feature_snapshot=payload.get("feature_snapshot", {}) if isinstance(payload.get("feature_snapshot", {}), dict) else {},
+        detector_name=payload.detector_name,
+        external_percent=payload.external_percent,
+        flagged_sentences=payload.flagged_sentences,
+        proxy_score=payload.proxy_score,
+        feature_snapshot=payload.feature_snapshot,
     )
     return {"id": row_id, "saved": True}
 

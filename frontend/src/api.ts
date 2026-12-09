@@ -35,9 +35,33 @@ function messageFromPayload(payload: unknown, fallback: string): string {
   return fallback;
 }
 
+const TOKEN_KEY = "phrasia_token";
+
+function authToken(): string {
+  try { return localStorage.getItem(TOKEN_KEY) ?? ""; } catch { return ""; }
+}
+
+/** Seed the API token from ?token=... once, then keep it out of the URL. */
+export function captureTokenFromUrl(): void {
+  try {
+    const url = new URL(window.location.href);
+    const token = url.searchParams.get("token");
+    if (!token) return;
+    localStorage.setItem(TOKEN_KEY, token);
+    url.searchParams.delete("token");
+    window.history.replaceState({}, "", url.toString());
+  } catch { /* ignore */ }
+}
+
+function applyAuth(headers: Headers): void {
+  const token = authToken();
+  if (token) headers.set("Authorization", `Bearer ${token}`);
+}
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
+  applyAuth(headers);
   const response = await fetch(path, { ...init, headers });
   if (!response.ok) {
     let payload: unknown = null;
@@ -117,7 +141,10 @@ export const api = {
 
   async download(text: string, title: string, format: "txt" | "docx"): Promise<void> {
     const path = format === "docx" ? "/api/export/docx" : "/api/export";
-    const response = await fetch(path, json("POST", { text, title }));
+    const init = json("POST", { text, title });
+    const headers = new Headers(init.headers);
+    applyAuth(headers);
+    const response = await fetch(path, { ...init, headers });
     if (!response.ok) {
       let payload: unknown = null;
       try { payload = await response.json(); } catch { payload = null; }

@@ -1,7 +1,9 @@
 """Request models for the JSON API."""
 from __future__ import annotations
 
-from pydantic import BaseModel, Field
+from typing import Annotated
+
+from pydantic import BaseModel, Field, field_validator
 
 from backend.config import MAX_INPUT_CHARS
 
@@ -45,7 +47,32 @@ class SettingsUpdate(BaseModel):
     max_rounds: int | None = Field(default=None, ge=1, le=4)
     skip_extra_rounds_if_clean: bool | None = None
     keep_unchanged_percent: float | None = Field(default=None, ge=0, le=100)
-    locked_keywords: list[str] | None = None
+    locked_keywords: list[Annotated[str, Field(max_length=120)]] | None = Field(default=None, max_length=200)
+
+    @field_validator("locked_keywords")
+    @classmethod
+    def _dedupe_keywords(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return value
+        seen: list[str] = []
+        for item in value:
+            text = item.strip()
+            if text and text not in seen:
+                seen.append(text)
+        return seen
+
+
+class CalibrationRequest(BaseModel):
+    detector_name: str = Field(default="", max_length=120)
+    external_percent: float = Field(default=0, ge=0, le=100)
+    flagged_sentences: list[Annotated[str, Field(max_length=2000)]] = Field(
+        default_factory=list, max_length=100
+    )
+    proxy_score: float = Field(default=0, ge=0, le=100)
+    feature_snapshot: dict[
+        Annotated[str, Field(max_length=120)],
+        Annotated[str, Field(max_length=2000)] | float | int | bool,
+    ] = Field(default_factory=dict, max_length=100)
 
 
 class TextRequest(BaseModel):

@@ -1,4 +1,4 @@
-﻿"""All SQLite access for Phrasia lives here."""
+"""All SQLite access for Phrasia lives here."""
 from __future__ import annotations
 
 import json
@@ -16,7 +16,8 @@ CREATE TABLE IF NOT EXISTS documents (
     title TEXT NOT NULL,
     source_type TEXT NOT NULL DEFAULT 'pasted',
     created_at TEXT NOT NULL,
-    updated_at TEXT NOT NULL
+    updated_at TEXT NOT NULL,
+    owner_id TEXT NOT NULL DEFAULT 'default'
 );
 
 CREATE TABLE IF NOT EXISTS versions (
@@ -34,7 +35,8 @@ CREATE TABLE IF NOT EXISTS reference_documents (
     title TEXT NOT NULL,
     content TEXT NOT NULL,
     word_count INTEGER NOT NULL,
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    owner_id TEXT NOT NULL DEFAULT 'default'
 );
 
 CREATE TABLE IF NOT EXISTS analyses (
@@ -135,6 +137,10 @@ def init_db() -> None:
         conn.executescript(SCHEMA)
         _ensure_column(conn, "example_pairs", "operation", "TEXT NOT NULL DEFAULT ''")
         _ensure_column(conn, "feedback", "operation", "TEXT NOT NULL DEFAULT ''")
+        # Owner scoping for object-level authorization. Existing single-user
+        # rows keep the legacy 'default' owner.
+        _ensure_column(conn, "documents", "owner_id", "TEXT NOT NULL DEFAULT 'default'")
+        _ensure_column(conn, "reference_documents", "owner_id", "TEXT NOT NULL DEFAULT 'default'")
         _retire_voice_tables(conn)
         conn.execute("DROP TABLE IF EXISTS llm_cache")
         _load_assets(conn)
@@ -202,41 +208,42 @@ def reset_db_for_tests() -> None:
     init_db()
 
 
-def create_document(title: str, source_type: str = "pasted") -> int:
+def create_document(title: str, source_type: str = "pasted", owner_id: str = "default") -> int:
     now = utcnow()
     with _db() as conn:
         cur = conn.execute(
-            "INSERT INTO documents (title, source_type, created_at, updated_at)"
-            " VALUES (?, ?, ?, ?)",
-            (title, source_type, now, now),
+            "INSERT INTO documents (title, source_type, created_at, updated_at, owner_id)"
+            " VALUES (?, ?, ?, ?, ?)",
+            (title, source_type, now, now, owner_id),
         )
         return int(cur.lastrowid)
 
 
-def update_document_title(document_id: int, title: str) -> None:
+def update_document_title(document_id: int, title: str, owner_id: str = "default") -> None:
     with _db() as conn:
         conn.execute(
-            "UPDATE documents SET title = ?, updated_at = ? WHERE id = ?",
-            (title, utcnow(), document_id),
+            "UPDATE documents SET title = ?, updated_at = ? WHERE id = ? AND owner_id = ?",
+            (title, utcnow(), document_id, owner_id),
         )
 
 
-def get_document(document_id: int) -> dict[str, Any] | None:
+def get_document(document_id: int, owner_id: str = "default") -> dict[str, Any] | None:
     with _db() as conn:
         return _one(
-            conn.execute("SELECT * FROM documents WHERE id = ?", (document_id,)).fetchone()
+            conn.execute("SELECT * FROM documents WHERE id = ? AND owner_id = ?", (document_id, owner_id)).fetchone()
         )
 
 
-def list_documents(limit: int = 100) -> list[dict[str, Any]]:
+def list_documents(limit: int = 100, owner_id: str = "default") -> list[dict[str, Any]]:
     with _db() as conn:
         rows = conn.execute(
             "SELECT d.id, d.title, d.source_type, d.created_at, d.updated_at,"
             " (SELECT COUNT(*) FROM versions v WHERE v.document_id = d.id) AS version_count,"
             " (SELECT substr(v.content, 1, 240) FROM versions v"
             "   WHERE v.document_id = d.id ORDER BY v.id DESC LIMIT 1) AS latest_excerpt"
-            " FROM documents d ORDER BY d.updated_at DESC, d.id DESC LIMIT ?",
-            (limit,),
+            " FROM documents d WHERE d.owner_id = ?"
+            " ORDER BY d.updated_at DESC, d.id DESC LIMIT ?",
+            (owner_id, limit),
         ).fetchall()
         return [dict(row) for row in rows]
 
@@ -288,26 +295,27 @@ def latest_version(document_id: int, version_type: str) -> str | None:
         return str(row["content"]) if row is not None else None
 
 
-def delete_document(document_id: int) -> bool:
+def delete_document(document_id: int, owner_id: str = "default") -> bool:
     with _db() as conn:
-        cur = conn.execute("DELETE FROM documents WHERE id = ?", (document_id,))
+        cur = conn.execute("DELETE FROM documents WHERE id = ? AND owner_id = ?", (document_id, owner_id))
         return cur.rowcount > 0
 
 
-def add_reference_document(title: str, content: str, word_count: int) -> int:
+def add_reference_document(title: str, content: str, word_count: int, owner_id: str = "default") -> int:
     with _db() as conn:
         cur = conn.execute(
-            "INSERT INTO reference_documents (title, content, word_count, created_at)"
-            " VALUES (?, ?, ?, ?)",
-            (title, content, word_count, utcnow()),
+            "INSERT INTO reference_documents (title, content, word_count, created_at, owner_id)"
+            " VALUES (?, ?, ?, ?, ?)",
+            (title, content, word_count, utcnow(), owner_id),
         )
         return int(cur.lastrowid)
 
 
-def list_reference_documents() -> list[dict[str, Any]]:
+def list_reference_documents(owner_id: str = "default") -> list[dict[str, Any]]:
     with _db() as conn:
         rows = conn.execute(
-            "SELECT id, title, word_count, created_at FROM reference_documents ORDER BY id DESC"
+            "SELECT id, title, word_count, created_at FROM reference_documents WHERE owner_id = ? ORDER BY id DESC",
+            (owner_id,),
         ).fetchall()
         return [dict(row) for row in rows]
 
@@ -320,9 +328,9 @@ def reference_documents_with_content() -> list[dict[str, Any]]:
         return [dict(row) for row in rows]
 
 
-def delete_reference_document(document_id: int) -> bool:
+def delete_reference_document(document_id: int, owner_id: str = "default") -> bool:
     with _db() as conn:
-        cur = conn.execute("DELETE FROM reference_documents WHERE id = ?", (document_id,))
+        cur = conn.execute("DELETE FROM reference_documents WHERE id = ? AND owner_id = ?", (document_id, owner_id))
         return cur.rowcount > 0
 
 

@@ -1,5 +1,6 @@
 ﻿import "./style.css";
 
+import { captureTokenFromUrl } from "./api";
 import { ICONS, el } from "./ui";
 import { renderDetector } from "./pages/detector";
 import { renderHistory } from "./pages/history";
@@ -139,6 +140,7 @@ document.getElementById("mobile-drawer-close")?.addEventListener("click", closeM
 document.getElementById("mobile-drawer-backdrop")?.addEventListener("click", closeMobileDrawer);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMobileDrawer(); });
 
+captureTokenFromUrl();
 window.addEventListener("hashchange", () => void navigate());
 if (!window.location.hash) {
   history.replaceState(null, "", `${window.location.pathname}${window.location.search}${DEFAULT_HASH}`);
