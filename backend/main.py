@@ -10,11 +10,12 @@ import os
 from contextlib import asynccontextmanager
 from typing import AsyncIterator
 
-from fastapi import FastAPI, HTTPException
+from fastapi import Depends, FastAPI, HTTPException
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.staticfiles import StaticFiles
 
 from backend.api import ROUTERS
+from backend.api.deps import require_owner
 from backend.config import FRONTEND_DIST
 from backend.db import repository
 
@@ -22,6 +23,21 @@ logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s %(levelname)s %(name)s: %(message)s",
 )
+
+# Security headers applied to every response.
+SECURE_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "X-XSS-Protection": "1; mode=block",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+}
+
+# Comma-separated production hostnames; when set, requests with other Host headers are rejected.
+ALLOWED_HOSTS = [
+    host.strip()
+    for host in os.environ.get("PHRASIA_ALLOWED_HOSTS", "").split(",")
+    if host.strip()
+]
 
 
 @asynccontextmanager
@@ -38,8 +54,23 @@ app = FastAPI(
     openapi_url="/api/openapi.json",
     lifespan=lifespan,
 )
+
+if ALLOWED_HOSTS:
+    from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
+
+
+@app.middleware("http")
+async def add_security_headers(request, call_next):
+    response = await call_next(request)
+    for key, value in SECURE_HEADERS.items():
+        response.headers.setdefault(key, value)
+    return response
+
+
 for _router in ROUTERS:
-    app.include_router(_router)
+    app.include_router(_router, dependencies=[Depends(require_owner)])
 
 _ASSETS_DIR = FRONTEND_DIST / "assets"
 if _ASSETS_DIR.is_dir():

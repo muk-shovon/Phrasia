@@ -5,14 +5,25 @@ web UI starts a job so it can show which pass is running.
 """
 from __future__ import annotations
 
+import logging
+import os
 import threading
 import time
 import uuid
+from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable
 
+from fastapi import HTTPException
+
+logger = logging.getLogger(__name__)
+
 JobRunner = Callable[[Callable[[str, int, int, str], None]], dict[str, Any]]
+
 _TTL_SECONDS = 900
 _MAX_JOBS = 40
+_MAX_WORKERS = max(1, int(os.environ.get("PHRASIA_MAX_WORKERS", "2")))
+# Jobs that may sit queued or running at once; beyond this requests get 429.
+_MAX_ACTIVE_JOBS = max(1, int(os.environ.get("PHRASIA_MAX_ACTIVE_JOBS", "8")))
 
 
 class Job:
@@ -55,26 +66,44 @@ class Job:
 
 _JOBS: dict[str, Job] = {}
 _LOCK = threading.Lock()
+_EXECUTOR = ThreadPoolExecutor(max_workers=_MAX_WORKERS, thread_name_prefix="humanize")
+
+
+def _active_count() -> int:
+    return sum(1 for job in _JOBS.values() if job.status in {"queued", "running"})
 
 
 def _prune() -> None:
     now = time.time()
     expired = [
         key for key, job in _JOBS.items()
-        if now - job.updated_at > _TTL_SECONDS
+        if job.status not in {"queued", "running"} and now - job.updated_at > _TTL_SECONDS
     ]
     for key in expired:
         _JOBS.pop(key, None)
     if len(_JOBS) > _MAX_JOBS:
-        oldest = sorted(_JOBS, key=lambda key: _JOBS[key].created_at)
-        for key in oldest[: len(_JOBS) - _MAX_JOBS]:
+        finished = sorted(
+            (key for key, job in _JOBS.items() if job.status not in {"queued", "running"}),
+            key=lambda key: _JOBS[key].created_at,
+        )
+        for key in finished[: max(0, len(_JOBS) - _MAX_JOBS)]:
             _JOBS.pop(key, None)
 
 
 def start(runner: JobRunner) -> str:
-    _prune()
-    job = Job()
     with _LOCK:
+        _prune()
+        if _active_count() >= _MAX_ACTIVE_JOBS:
+            raise HTTPException(
+                status_code=429,
+                detail={
+                    "error": {
+                        "code": "rate_limited",
+                        "message": "Too many concurrent jobs. Please try again later.",
+                    }
+                },
+            )
+        job = Job()
         _JOBS[job.id] = job
 
     def work() -> None:
@@ -86,24 +115,27 @@ def start(runner: JobRunner) -> str:
             job.message = "Rewrite complete"
             job.current = job.total or 1
             job.total = job.total or 1
-        except ValueError as exc:
+        except ValueError:
             job.status = "error"
             job.stage = "error"
             job.message = "Rewrite failed"
-            job.error = str(exc)
+            job.error = "Invalid input provided."
             job.code = "invalid_input"
-        except Exception as exc:  # unexpected local failures land here
+        except Exception:  # unexpected local failures land here
+            logger.exception("Humanize job failed", extra={"job_id": job.id})
             job.status = "error"
             job.stage = "error"
             job.message = "Rewrite failed"
-            job.error = str(exc) or "The local engine could not finish this request."
+            job.error = "The local engine could not finish this request."
             job.code = "local_error"
-        job.updated_at = time.time()
+        finally:
+            job.updated_at = time.time()
 
-    threading.Thread(target=work, daemon=True, name=f"humanize-{job.id[:8]}").start()
+    _EXECUTOR.submit(work)
     return job.id
 
 
 def get(job_id: str) -> Job | None:
-    _prune()
-    return _JOBS.get(job_id)
+    with _LOCK:
+        _prune()
+        return _JOBS.get(job_id)

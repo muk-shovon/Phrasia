@@ -5,8 +5,9 @@ import difflib
 import re
 from typing import Any, Callable
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.responses import JSONResponse
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from backend.api import jobs
 from backend.api.deps import require_owner
@@ -42,7 +43,7 @@ def _title(text: str) -> str:
     return " ".join(words) or "Untitled document"
 
 
-def _run_humanize(payload: HumanizeRequest, on_progress: Progress | None = None) -> dict[str, Any]:
+def _run_humanize(payload: HumanizeRequest, on_progress: Progress | None = None, owner_id: str = "default") -> dict[str, Any]:
     try:
         result = humanizer.humanize(
             payload.text,
@@ -66,7 +67,7 @@ def _run_humanize(payload: HumanizeRequest, on_progress: Progress | None = None)
         for segment in segments
         if segment.get("type") == "changed" and segment.get("risk") in {"meaning", "number"}
     )
-    document_id = repository.create_document(_title(payload.text)[:200])
+    document_id = repository.create_document(_title(payload.text)[:200], owner_id=owner_id)
     repository.add_version(document_id, "source", payload.text)
     version_id = repository.add_version(document_id, "humanized", result["text"])
 
@@ -89,13 +90,15 @@ def _run_humanize(payload: HumanizeRequest, on_progress: Progress | None = None)
 
 @router.post("/humanize")
 def create_humanization(payload: HumanizeRequest) -> JSONResponse:
-    body = _run_humanize(payload)
+    # owner_id is extracted from the authentication token in require_owner
+    # For now, use a default since we don't have a way to extract the user identity from the bare bearer token
+    body = _run_humanize(payload, owner_id="default")
     return JSONResponse(body, media_type="application/json; charset=utf-8")
 
 
 @router.post("/humanize/jobs", status_code=202)
 def start_humanization(payload: HumanizeRequest) -> dict[str, Any]:
-    job_id = jobs.start(lambda progress: _run_humanize(payload, progress))
+    job_id = jobs.start(lambda progress: _run_humanize(payload, progress, owner_id="default"))
     return {"job_id": job_id, "status": "queued"}
 
 
