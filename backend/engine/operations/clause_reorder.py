@@ -49,6 +49,16 @@ def _capitalise(value: str) -> str:
     return value[:1].upper() + value[1:] if value else value
 
 
+def _lower_first(value: str) -> str:
+    match = re.match(r"^([A-Za-z]+)(.*)$", value)
+    if not match:
+        return value
+    word, rest = match.group(1), match.group(2)
+    if word == "I":
+        return value
+    return word[:1].lower() + word[1:] + rest
+
+
 def _marker_at_start(value: str) -> str | None:
     lowered = value.lower()
     return next((marker for marker in _MARKERS if lowered.startswith(marker + " ")), None)
@@ -135,12 +145,12 @@ def apply(text: str, context: Context | None = None) -> list[Candidate]:
                 raw.append((f"{main}, though {lead}{stop}", f"tail {tmark} -> though"))
                 raw.append((f"{main} {tmark} {lead}{stop}", f"tail {tmark} moved"))
                 front = "Although" if tmark == "although" else "While"
-                raw.append((f"{front} {_capitalise(lead)}, {main}{stop}", f"tail {tmark} -> fronted"))
-                raw.append((f"Though {_capitalise(lead)}, {main}{stop}", f"tail {tmark} -> though fronted"))
+                raw.append((f"{front} {lead}, {_lower_first(main)}{stop}", f"tail {tmark} -> fronted"))
+                raw.append((f"Though {lead}, {_lower_first(main)}{stop}", f"tail {tmark} -> though fronted"))
             else:
                 raw.append((f"{main} {tmark} {lead}{stop}", f"tail {tmark} moved"))
                 front = "Because" if tmark in {"because", "since"} else _capitalise(tmark)
-                raw.append((f"{front} {_capitalise(lead)}, {main}{stop}", f"tail {tmark} -> fronted"))
+                raw.append((f"{front} {lead}, {_lower_first(main)}{stop}", f"tail {tmark} -> fronted"))
     else:
         # no-comma `B because A` / `B while A` / `B though A`
         found = _marker_in_tail(body)
@@ -150,11 +160,11 @@ def apply(text: str, context: Context | None = None) -> list[Candidate]:
             if len(main.split()) >= 2 and len(lead.split()) >= 2:
                 if tmark in _CONTRAST:
                     front = "Although" if tmark == "although" else "While"
-                    raw.append((f"{front} {_capitalise(lead)}, {main}{stop}", f"no-comma tail {tmark} -> fronted"))
-                    raw.append((f"Though {_capitalise(lead)}, {main}{stop}", f"no-comma tail {tmark} -> though fronted"))
+                    raw.append((f"{front} {lead}, {_lower_first(main)}{stop}", f"no-comma tail {tmark} -> fronted"))
+                    raw.append((f"Though {lead}, {_lower_first(main)}{stop}", f"no-comma tail {tmark} -> though fronted"))
                 else:
                     front = "Because" if tmark in {"because", "since"} else _capitalise(tmark)
-                    raw.append((f"{front} {_capitalise(lead)}, {main}{stop}", f"no-comma tail {tmark} -> fronted"))
+                    raw.append((f"{front} {lead}, {_lower_first(main)}{stop}", f"no-comma tail {tmark} -> fronted"))
 
     if _PROTECTED.search(value):
         raw = []

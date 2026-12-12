@@ -112,7 +112,7 @@ def sentence_case_heading(line: str, document: str) -> str:
     words_in_heading = body.split()
     body_text = "\n".join(
         part for part in document.splitlines() if not _title_line(part)
-    ).lower()
+    )
     changed: list[str] = []
     for index, token in enumerate(words_in_heading):
         bare_match = re.search(r"[A-Za-z][A-Za-z'-]*", token)
@@ -149,6 +149,8 @@ def _compiled() -> tuple[tuple[dict[str, Any], re.Pattern[str]], ...]:
 
 def _title_line(line: str) -> bool:
     value = line.strip()
+    if re.match(r"^(?:[-*•]|\d+[.)])\s+", value):
+        return False
     if re.match(r"^#{1,6}\s+", value):
         return True
     if not value or len(value) > 80 or len(value.split()) > 10:
@@ -211,7 +213,15 @@ def _sentence_start(text: str, position: int) -> bool:
     index = position - 1
     while index >= 0 and text[index] in " \t":
         index -= 1
-    return index < 0 or text[index] in ".!?\n\r;:"
+    if index < 0 or text[index] in ".!?\n\r;:":
+        return True
+    if text[index] in "-*•":
+        # Bullet or list marker at the start of a line counts as a boundary.
+        line_start = index - 1
+        while line_start >= 0 and text[line_start] in " \t":
+            line_start -= 1
+        return line_start < 0 or text[line_start] in "\n\r"
+    return False
 
 
 def _proper_name(text: str, start: int, value: str) -> bool:
@@ -290,7 +300,11 @@ def _word_allowed(text: str, match: re.Match[str], item: dict[str, Any]) -> bool
     following = re.findall(r"[a-z]+", after)
     prev = previous[-1] if previous else ""
     nxt = following[0] if following else ""
-    if word == "highlight" and prev in {"a", "an", "the", "this", "that"}:
+    if word in {
+        "highlight", "highlights", "highlighting", "highlighted",
+        "underscore", "underscores", "underscoring", "underscored",
+        "showcase", "showcases", "showcasing", "showcased",
+    } and prev in {"a", "an", "the", "this", "that"}:
         return False
     if word == "key" and nxt in {"and", "are", "is", "to", "was", "were"}:
         return False

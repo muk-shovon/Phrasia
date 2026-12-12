@@ -61,8 +61,8 @@ _SIGNIFICANCE_TAIL = re.compile(
     re.IGNORECASE,
 )
 _ING_TAIL = re.compile(
-    r",\s*(?:highlighting|underscoring|emphasizing|reflecting|symbolizing|"
-    r"contributing to|cultivating|fostering|encompassing|showcasing|ensuring)\b"
+    r",\s*(?:highlighting|underscoring|emphasizing|emphasising|reflecting|symbolizing|"
+    r"contributing to|cultivating|fostering|encompassing|showcasing|ensuring|enhancing)\b"
     r"[^.;!?]{0,120}[.!?]?\s*$",
     re.IGNORECASE,
 )
@@ -108,6 +108,10 @@ _SALES: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\bmust-visit\b", re.I), "popular with visitors"),
     (re.compile(r"\bexemplifies\b", re.I), "shows"),
     (re.compile(r"\bfeaturing\b", re.I), "with"),
+    (re.compile(r"\bcutting-edge\b", re.I), "new"),
+    (re.compile(r"\binnovative\b", re.I), "new"),
+    (re.compile(r"\brevolutionary\b", re.I), "new"),
+    (re.compile(r"\biconic\b", re.I), "famous"),
 )
 
 
@@ -234,9 +238,9 @@ def _case_like(source: str, replacement: str) -> str:
 
 _DASH_PAIR = re.compile(
     r"(?P<x>[A-Za-z][\w'-]{0,60}?)"
-    r"(?:\s+(?:--|-)\s+|\s*[—–]\s*)"
+    r"(?:[ \t]+(?:--|-)[ \t]+|[ \t]*[—–][ \t]*)"
     r"(?P<y>[A-Za-z][\w' -]{0,100}?)"
-    r"(?:\s+(?:--|-)\s+|\s*[—–]\s*)"
+    r"(?:[ \t]+(?:--|-)[ \t]+|[ \t]*[—–][ \t]*)"
     r"(?P<rest>[A-Za-z][\w'-]*)"
 )
 
@@ -432,6 +436,44 @@ def _whole_drop(value: str, active_ids: set[str]) -> tuple[bool, int, str]:
     return False, 0, ""
 
 
+_DUMMY_TO = re.compile(
+    r"^It is (?:crucial|essential|vital|important) to ([a-z]+) (.+?)([.!?])?$",
+    re.IGNORECASE,
+)
+_DUMMY_SKIP_VERBS = {
+    "note", "know", "consider", "remember", "mention", "say", "see",
+    "understand", "recognize", "realize", "be", "have",
+}
+
+
+def _gerund_or_none(base: str) -> str | None:
+    value = base.lower()
+    if value.endswith("ie") and len(value) > 2:
+        return value[:-2] + "ying"
+    if value.endswith("e") and not value.endswith(("ee", "oe", "ye")):
+        return value[:-1] + "ing"
+    if len(value) <= 4 and not re.search(r"[aeiouy]", value[:-2] or "") and re.search(r"[aeiou]", value[-2:-1] or ""):
+        return None  # short CVC verbs double the final consonant (plan -> planning)
+    return value + "ing"
+
+
+def _dummy_to_matters(value: str, options: dict[str, Any]) -> str:
+    match = _DUMMY_TO.match(value.strip())
+    if not match:
+        return value
+    verb = match.group(1).lower()
+    if verb in _DUMMY_SKIP_VERBS:
+        return value
+    gerund = _gerund_or_none(verb)
+    if not gerund:
+        return value
+    rest = match.group(2).strip()
+    if not rest or re.search(r"[\"“”`\[\]]", rest):
+        return value
+    candidate = f"{_capitalise(gerund)} {rest} is really important{match.group(3) or '.'}"
+    return _accept(value, candidate, options, formula=True, operation="dummy-to")
+
+
 def _edit_sentence(
     core: str,
     active_ids: set[str],
@@ -441,6 +483,7 @@ def _edit_sentence(
     value = core.strip()
     if "contrast-not-only" in active_ids:
         value = _not_only(value, options)
+    value = _dummy_to_matters(value, options)
 
     prefix_rules = (
         ("closer-overall", 2, _VERDICT_PREFIX),
@@ -707,7 +750,7 @@ def build_report(
 
 
 _EXTRA_STOCK_OPENERS = re.compile(
-    r"(?:^|(?<=[.!?])\s+)(?:historically|today|overall|additionally|moreover|furthermore|ultimately|in conclusion|in summary|to summarize)[,:]?\s+",
+    r"(?:^|(?<=[.!?])\s+)(?:historically|today|overall|additionally|moreover|furthermore|ultimately|in conclusion|in summary|to summarize|in today'?s (?:[a-z-]+ ){0,3}(?:world|landscape|environment|age|era|society|economy|marketplace|workplace))[,:]?\s+",
     re.IGNORECASE,
 )
 _PLAYS_ROLE = re.compile(r"\bplays? a (?:[a-z]+ )?role in\b", re.IGNORECASE)
@@ -738,11 +781,38 @@ def _extra_section_pass(text: str, active_ids: set[str], dropped: list[dict[str,
     value = _DEEPLY_RESPECTED.sub("respected", value)
     value = _EFFECTIVE_PRAISE.sub(lambda m: m.group("noun"), value)
     if active_ids & {"stock-opener", "closer-overall"} or _EXTRA_STOCK_OPENERS.match(value):
-        candidate = _EXTRA_STOCK_OPENERS.sub(" ", value).strip()
+        at_start = bool(_EXTRA_STOCK_OPENERS.match(value))
+
+        def _stock_repl(match: re.Match[str]) -> str:
+            phrase_words = len(re.findall(r"[A-Za-z0-9']+", match.group(0)))
+            sent_start = max(
+                value.rfind(".", 0, match.start()),
+                value.rfind("!", 0, match.start()),
+                value.rfind("?", 0, match.start()),
+            ) + 1
+            ends = [
+                index for index in (
+                    value.find(".", match.end()),
+                    value.find("!", match.end()),
+                    value.find("?", match.end()),
+                ) if index >= 0
+            ]
+            sent_end = min(ends) if ends else len(value)
+            total = len(re.findall(r"[A-Za-z0-9']+", value[sent_start:sent_end]))
+            if total and (total - phrase_words) / total < 0.8:
+                return match.group(0)
+            return " "
+
+        candidate = _EXTRA_STOCK_OPENERS.sub(_stock_repl, value).strip()
+        if at_start:
+            candidate = _capitalise(candidate)
         if candidate != value:
             value = candidate
     if active_ids & {"plays-a-role", "plays-a-role-in"}:
-        candidate = _PLAYS_ROLE.sub("matters for", value)
+        candidate = _PLAYS_ROLE.sub(
+            lambda m: "have an effect on" if m.group(0).lower().startswith("play ") else "has an effect on",
+            value,
+        )
         if candidate != value:
             value = candidate
     if active_ids & {"serves-as", "copula-as"}:

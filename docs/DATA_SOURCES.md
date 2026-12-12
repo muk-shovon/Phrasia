@@ -24,3 +24,19 @@ Hand-set `weights.json`. **No labeled human-vs-AI training data shipped.** Held-
 ## Missing data
 
 No large licensed corpus is shipped. Frequency tables are built from shipped Phrasia text + optional user samples; say so. No faking.
+
+## Research notes (2026-12-12)
+
+Development-time reading only; no source text or other projects' code is copied into the engine. Patterns below are paraphrased in our own words.
+
+Sources consulted:
+
+- Wikipedia, "Signs of AI writing" (https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing): a descriptive field guide. General pattern families noted: inflated significance framing, superficial trailing "-ing" analysis clauses, vague connection wording, vague attribution to unnamed authorities, formulaic challenges/future-outlook closings, dense AI-associated vocabulary, avoidance of plain copulas, negative parallelisms, forced triads, promotional puffery, hedging disclaimers, and synonym cycling ("elegant variation").
+- Wikipedia, "Manual of Style/Words to watch" (https://en.wikipedia.org/wiki/Wikipedia:Manual_of_Style/Words_to_watch): puffery/peacock terms, unsupported attributions, and editorialising adverbs are to be used with caution; facts and named attribution are preferred.
+- Kobak et al., "Delving into LLM-assisted writing in biomedical publications through excess vocabulary", Science Advances 11(27), 2025 (arXiv:2406.07016): corpus evidence that specific style words (mostly verbs and adjectives) rose sharply in 2023-2024 abstracts; supports treating those word families, including inflections, as plain-equivalent candidates where grammar allows.
+
+Decisions from the research:
+
+- Fix with rules (general, frame-guarded): common AI-verb families and their inflections in `words.json` (delve, enhance, showcase, highlight, underscore, foster, elevate, streamline, utilize, seamless/seamlessly, multifaceted); trailing "-ing" verbs `enhancing`/`emphasising`; puffery adjectives in the sales table (`cutting-edge`, `innovative`, `revolutionary`, `iconic`); closing openers (`in conclusion`, `in summary`, `to summarize`) as stock openers.
+- Leave flagged only (no safe rewrite without inventing or deleting meaning): vague attributions to unnamed experts/sources, knowledge-limit hedging, "not X but Y" and "Y rather than X" parallelisms, metaphorical `unlock` + abstract object, and synonym cycling for the same referent.
+- Literal/technical senses stay protected by existing guards (finance `leverage`, foster-care nouns, quoted text, headings, code, URLs, numbers).

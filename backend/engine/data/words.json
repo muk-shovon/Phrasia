@@ -63,6 +63,33 @@
     "risk": 1
   },
   {
+    "word": "delved",
+    "replacement": "looked",
+    "part_of_speech": "verb",
+    "section": 12,
+    "guard": [],
+    "frame_precondition": "verb",
+    "risk": 1
+  },
+  {
+    "word": "delves",
+    "replacement": "looks",
+    "part_of_speech": "verb",
+    "section": 12,
+    "guard": [],
+    "frame_precondition": "verb",
+    "risk": 1
+  },
+  {
+    "word": "delving",
+    "replacement": "looking",
+    "part_of_speech": "verb",
+    "section": 12,
+    "guard": [],
+    "frame_precondition": "verb",
+    "risk": 1
+  },
+  {
     "word": "enduring",
     "replacement": "lasting",
     "part_of_speech": "adjective",
@@ -72,11 +99,119 @@
     "risk": 1
   },
   {
+    "word": "elevate",
+    "replacement": "raise",
+    "part_of_speech": "verb",
+    "section": 12,
+    "guard": [],
+    "frame_precondition": "verb",
+    "risk": 1
+  },
+  {
+    "word": "elevates",
+    "replacement": "raises",
+    "part_of_speech": "verb",
+    "section": 12,
+    "guard": [],
+    "frame_precondition": "verb",
+    "risk": 1
+  },
+  {
+    "word": "elevating",
+    "replacement": "raising",
+    "part_of_speech": "verb",
+    "section": 12,
+    "guard": [],
+    "frame_precondition": "verb",
+    "risk": 1
+  },
+  {
+    "word": "elevated",
+    "replacement": "raised",
+    "part_of_speech": "verb",
+    "section": 12,
+    "guard": [],
+    "frame_precondition": "verb",
+    "risk": 1
+  },
+  {
     "word": "enhance",
     "replacement": "improve",
     "part_of_speech": "verb",
     "section": 12,
     "guard": [],
+    "frame_precondition": "verb",
+    "risk": 1
+  },
+  {
+    "word": "foster",
+    "replacement": "support",
+    "part_of_speech": "verb",
+    "section": 12,
+    "guard": [
+      "care",
+      "child",
+      "children",
+      "parent",
+      "parents",
+      "home",
+      "family",
+      "youth"
+    ],
+    "frame_precondition": "verb",
+    "risk": 1
+  },
+  {
+    "word": "fosters",
+    "replacement": "supports",
+    "part_of_speech": "verb",
+    "section": 12,
+    "guard": [
+      "care",
+      "child",
+      "children",
+      "parent",
+      "parents",
+      "home",
+      "family",
+      "youth"
+    ],
+    "frame_precondition": "verb",
+    "risk": 1
+  },
+  {
+    "word": "fostering",
+    "replacement": "supporting",
+    "part_of_speech": "verb",
+    "section": 12,
+    "guard": [
+      "care",
+      "child",
+      "children",
+      "parent",
+      "parents",
+      "home",
+      "family",
+      "youth"
+    ],
+    "frame_precondition": "verb",
+    "risk": 1
+  },
+  {
+    "word": "fostered",
+    "replacement": "supported",
+    "part_of_speech": "verb",
+    "section": 12,
+    "guard": [
+      "care",
+      "child",
+      "children",
+      "parent",
+      "parents",
+      "home",
+      "family",
+      "youth"
+    ],
     "frame_precondition": "verb",
     "risk": 1
   },
@@ -171,6 +306,15 @@
     "risk": 1
   },
   {
+    "word": "multifaceted",
+    "replacement": "complex",
+    "part_of_speech": "adjective",
+    "section": 12,
+    "guard": [],
+    "frame_precondition": "attributive_adjective or predicative_adjective; reject to+verb/predicative frames",
+    "risk": 1
+  },
+  {
     "word": "landscape",
     "replacement": "field",
     "part_of_speech": "noun",
@@ -184,6 +328,70 @@
       "drainage"
     ],
     "frame_precondition": "noun",
+    "risk": 1
+  },
+  {
+    "word": "leverage",
+    "replacement": "use",
+    "part_of_speech": "verb",
+    "section": 12,
+    "guard": [
+      "financial",
+      "finance",
+      "debt",
+      "equity",
+      "buyout",
+      "ratio"
+    ],
+    "frame_precondition": "verb",
+    "risk": 1
+  },
+  {
+    "word": "leverages",
+    "replacement": "uses",
+    "part_of_speech": "verb",
+    "section": 12,
+    "guard": [
+      "financial",
+      "finance",
+      "debt",
+      "equity",
+      "buyout",
+      "ratio"
+    ],
+    "frame_precondition": "verb",
+    "risk": 1
+  },
+  {
+    "word": "leveraging",
+    "replacement": "using",
+    "part_of_speech": "verb",
+    "section": 12,
+    "guard": [
+      "financial",
+      "finance",
+      "debt",
+      "equity",
+      "buyout",
+      "ratio"
+    ],
+    "frame_precondition": "verb",
+    "risk": 1
+  },
+  {
+    "word": "leveraged",
+    "replacement": "used",
+    "part_of_speech": "verb",
+    "section": 12,
+    "guard": [
+      "financial",
+      "finance",
+      "debt",
+      "equity",
+      "buyout",
+      "ratio"
+    ],
+    "frame_precondition": "verb",
     "risk": 1
   },
   {
@@ -250,6 +458,60 @@
     "risk": 1
   },
   {
+    "word": "streamline",
+    "replacement": "simplify",
+    "part_of_speech": "verb",
+    "section": 12,
+    "guard": [],
+    "frame_precondition": "verb",
+    "risk": 1
+  },
+  {
+    "word": "streamlines",
+    "replacement": "simplifies",
+    "part_of_speech": "verb",
+    "section": 12,
+    "guard": [],
+    "frame_precondition": "verb",
+    "risk": 1
+  },
+  {
+    "word": "streamlining",
+    "replacement": "simplifying",
+    "part_of_speech": "verb",
+    "section": 12,
+    "guard": [],
+    "frame_precondition": "verb",
+    "risk": 1
+  },
+  {
+    "word": "streamlined",
+    "replacement": "simplified",
+    "part_of_speech": "verb",
+    "section": 12,
+    "guard": [],
+    "frame_precondition": "verb",
+    "risk": 1
+  },
+  {
+    "word": "seamless",
+    "replacement": "smooth",
+    "part_of_speech": "adjective",
+    "section": 12,
+    "guard": [],
+    "frame_precondition": "adjective",
+    "risk": 1
+  },
+  {
+    "word": "seamlessly",
+    "replacement": "smoothly",
+    "part_of_speech": "adverb",
+    "section": 12,
+    "guard": [],
+    "frame_precondition": "adverb",
+    "risk": 1
+  },
+  {
     "word": "tapestry",
     "replacement": "mix",
     "part_of_speech": "noun",
@@ -270,6 +532,42 @@
   {
     "word": "underscore",
     "replacement": "show",
+    "part_of_speech": "verb",
+    "section": 12,
+    "guard": [],
+    "frame_precondition": "verb",
+    "risk": 1
+  },
+  {
+    "word": "utilize",
+    "replacement": "use",
+    "part_of_speech": "verb",
+    "section": 12,
+    "guard": [],
+    "frame_precondition": "verb",
+    "risk": 1
+  },
+  {
+    "word": "utilizes",
+    "replacement": "uses",
+    "part_of_speech": "verb",
+    "section": 12,
+    "guard": [],
+    "frame_precondition": "verb",
+    "risk": 1
+  },
+  {
+    "word": "utilizing",
+    "replacement": "using",
+    "part_of_speech": "verb",
+    "section": 12,
+    "guard": [],
+    "frame_precondition": "verb",
+    "risk": 1
+  },
+  {
+    "word": "utilized",
+    "replacement": "used",
     "part_of_speech": "verb",
     "section": 12,
     "guard": [],

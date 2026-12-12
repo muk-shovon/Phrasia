@@ -73,12 +73,22 @@ def _content(text: str) -> list[str]:
 def _names(text: str) -> set[str]:
     # Sentence-initial function words are not proper names. Without this stop
     # list, prefixing a safe connector to "The tool ..." would look like losing
-    # the "name" The.
-    return {
-        match.group(0)
-        for match in re.finditer(r"\b[A-Z][a-zA-Z]+\b", text or "")
-        if match.group(0) not in validators._NAME_STOP
-    }
+    # the "name" The. A word seen only at sentence starts is ordinary casing,
+    # not evidence of a proper name.
+    text = text or ""
+    names: set[str] = set()
+    initial_only: set[str] = set()
+    for match in re.finditer(r"\b[A-Z][a-zA-Z]+\b", text):
+        word = match.group(0)
+        if word in validators._NAME_STOP:
+            continue
+        prefix = text[:match.start()].rstrip()
+        if not prefix or prefix.endswith((".", "!", "?", "\n")):
+            initial_only.add(word)
+        else:
+            names.add(word)
+            initial_only.discard(word)
+    return names - initial_only
 
 
 def _numbers(text: str) -> list[str]:

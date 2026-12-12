@@ -30,6 +30,7 @@ _NAME = re.compile(r"\b[A-Z][A-Za-z]+\b")
 _NAME_STOP = {
     "A", "An", "At", "Because", "For", "From", "Fundamentally", "He", "Heads",
     "Here", "Honestly", "However", "I", "In", "It", "Its", "Let", "Look", "No", "Now",
+    "Additionally", "Furthermore", "Historically", "Moreover", "Today",
     "Overall", "Quick", "Real", "She", "That", "The", "Their", "There", "These", "They",
     "This", "Those", "Through", "To", "Ultimately", "We", "When", "Where", "While",
     "With", "Without", "You", "Because", "Since", "Although", "Though",
@@ -62,6 +63,10 @@ _EDIT_NORMALIZATIONS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\bin the heart of\b", re.I), "in"),
     (re.compile(r"\brenowned\b", re.I), "well known"),
     (re.compile(r"\bexemplifies\b", re.I), "shows"),
+    (re.compile(r"\bcutting-edge\b", re.I), "new"),
+    (re.compile(r"\binnovative\b", re.I), "new"),
+    (re.compile(r"\brevolutionary\b", re.I), "new"),
+    (re.compile(r"\biconic\b", re.I), "famous"),
 )
 
 

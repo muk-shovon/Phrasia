@@ -9,11 +9,20 @@ _TAIL = re.compile(r"^(?P<main>.+?),\s*(?P<ing>\w+ing\b(?:\s+[^,.!?]+)?)([.!?])?
 # Sections 13 and 15 abstract tails need a same-subject rewrite. Leaving them
 # to this generic rule invents "The result is marking ..." clauses.
 _SHALLOW = (
-    "highlighting", "underscoring", "emphasizing", "reflecting", "symbolizing",
+    "highlighting", "underscoring", "emphasizing", "emphasising", "reflecting", "symbolizing",
     "contributing", "cultivating", "fostering", "encompassing", "showcasing",
-    "ensuring", "marking", "shaping", "cementing", "solidifying",
+    "ensuring", "enhancing", "marking", "shaping", "cementing", "solidifying",
     "establishing", "representing",
 )
+_OPENERS = {
+    "furthermore", "moreover", "however", "additionally", "therefore", "thus",
+    "hence", "consequently", "nevertheless", "nonetheless", "meanwhile",
+    "finally", "overall", "ultimately", "today", "historically",
+}
+_FINITE = {
+    "can", "could", "will", "would", "may", "might", "must", "shall", "should",
+    "is", "are", "was", "were", "has", "have", "had", "do", "does", "did",
+}
 
 
 def apply(text: str, context: Context | None = None) -> list[Candidate]:
@@ -24,6 +33,13 @@ def apply(text: str, context: Context | None = None) -> list[Candidate]:
         return []
     main = m.group("main").strip()
     ing = m.group("ing").strip()
+    main_words = [word.lower() for word in re.findall(r"[A-Za-z']+", main)]
+    tail_words = [word.lower() for word in re.findall(r"[A-Za-z']+", ing)]
+    # A lone connective or a gerund subject with its own predicate is not a tail.
+    if len(main_words) < 3 or main_words[0] in _OPENERS:
+        return []
+    if any(word in _FINITE for word in tail_words[1:]):
+        return []
     stop = m.group(3) or "."
     relative = f"{main}, which is {ing}{stop}"
     separate = f"{main}. The result is {ing}{stop}"

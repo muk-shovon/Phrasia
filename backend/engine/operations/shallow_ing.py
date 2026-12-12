@@ -23,8 +23,8 @@ from backend.engine.operations.base import Candidate, Context
 from backend.engine.skill import scan as scanner
 
 _MARKER = (
-    r"highlighting|underscoring|emphasizing|reflecting|symbolizing|"
-    r"contributing to|cultivating|fostering|encompassing|showcasing|ensuring"
+    r"highlighting|underscoring|emphasizing|emphasising|reflecting|symbolizing|"
+    r"contributing to|cultivating|fostering|encompassing|showcasing|ensuring|enhancing"
 )
 _TAIL = re.compile(
     rf"^(?P<main>.+?),\s*(?P<marker>{_MARKER})\s+"
@@ -116,7 +116,17 @@ def _finite_form(marker: str, agreement: str) -> str:
 
 def _new_tell(text: str, candidate: str) -> bool:
     before = Counter(str(tell.get("id", "")) for tell in scanner.scan(text, _OPTIONS, gated=False))
-    after = Counter(str(tell.get("id", "")) for tell in scanner.scan(candidate, _OPTIONS, gated=False))
+    after_tells = scanner.scan(candidate, _OPTIONS, gated=False)
+    after = Counter(str(tell.get("id", "")) for tell in after_tells)
+    # The marker's own finite form (highlighting -> highlights) is not a new tell.
+    text_families: set[str] = set()
+    for word in re.findall(r"[A-Za-z']+", text):
+        text_families |= morphology.family(word)
+    for tell in after_tells:
+        if tell.get("id") == "ai-words" and (
+            morphology.family(str(tell.get("snippet", ""))) & text_families
+        ):
+            after["ai-words"] -= 1
     return any(count > before.get(tell_id, 0) for tell_id, count in after.items())
 
 

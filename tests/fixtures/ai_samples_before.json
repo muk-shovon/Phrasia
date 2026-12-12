@@ -1,0 +1,83 @@
+{
+  "note": "STEP 2 before outputs: tone casual, strength medium, intensity medium, variation 0, captured before STEP 3 fixes.",
+  "ai_sample_01_workplace.txt": {
+    "before": "In today's fast-paced world, professionals are constantly seeking innovative solutions to streamline their workflows. Furthermore, leveraging cutting-edge tools can enhance productivity and foster collaboration across diverse teams. Moreover, a robust platform can seamlessly integrate with existing systems to unlock new levels of efficiency. Ultimately, organizations that leverage these solutions will elevate their performance and achieve sustainable growth.",
+    "before_output": "Professionals are constantly seeking innovative solutions to streamline their workflows in today's fast-paced world. Leveraging cutting-edge tools can improve productivity. Foster collaboration across diverse teams. A solid platform can seamlessly integrate with existing systems to unlock new levels of efficiency. Organizations that leverage these solutions will elevate their performance and achieve sustainable growth.",
+    "strong_before": {"ai-words": 2, "closer-overall": 1},
+    "strong_after": {},
+    "surviving_tells": [],
+    "still_ai": ["in today's fast-paced world", "leveraging", "leverage", "seamlessly", "unlock", "elevate", "streamline", "fragment split: Foster collaboration"]
+  },
+  "ai_sample_02_study.txt": {
+    "before": "In today's competitive academic landscape, students must leverage effective study strategies to excel in their coursework. Furthermore, delving into course materials can foster a deeper understanding of complex concepts. Moreover, forming study groups can provide valuable support and enhance retention. It is crucial to develop a structured plan that addresses each subject comprehensively.",
+    "before_output": "Students must leverage study strategies to excel in their coursework in today's competitive academic field. Furthermore, which is delving into course materials can foster a deeper understanding of complex concepts. Moreover, which is forming study groups can provide useful support and improve retention. It is crucial to develop a structured plan that addresses each subject comprehensively.",
+    "strong_before": {"ai-words": 3, "effective-empty-praise": 1, "vague-evaluator": 1},
+    "strong_after": {"vague-evaluator": 1},
+    "surviving_tells": ["vague-evaluator"],
+    "still_ai": ["in today's competitive academic landscape", "leverage", "Furthermore", "Moreover", "which is delving", "which is forming", "crucial"]
+  },
+  "ai_sample_03_travel.txt": {
+    "before": "Nestled in the heart of the old town, the inn boasts a vibrant courtyard and breathtaking views. Furthermore, guests can leverage guided walks to explore hidden neighborhoods at their own pace. Moreover, the staff offers personalized recommendations that elevate each stay. Visitors often leave with a deeper appreciation for the region and its rich cultural heritage.",
+    "before_output": "Nestled in the heart of the old town, the inn has a lively courtyard and breathtaking views. Furthermore, guests can leverage guided walks to explore hidden neighborhoods at their own pace. Moreover, the staff offers personalized recommendations that elevate each stay. Often, visitors leave with a deeper appreciation for the region and its rich cultural heritage.",
+    "strong_before": {"sales-words": 4, "boasts-features": 1, "ai-words": 1},
+    "strong_after": {"sales-words": 3},
+    "surviving_tells": ["sales-words"],
+    "still_ai": ["Nestled in the heart of", "breathtaking", "Furthermore", "leverage", "Moreover", "elevate", "rich cultural heritage"]
+  },
+  "ai_sample_04_food.txt": {
+    "before": "Home cooks can leverage simple ingredients to elevate everyday meals without special equipment. Furthermore, preparing fresh herbs in advance can streamline weeknight cooking and reduce stress. Moreover, a well-organized kitchen fosters confidence and creativity. Small, consistent habits can transform routine cooking into a rewarding daily practice.",
+    "before_output": "Home cooks can leverage simple ingredients to elevate everyday meals without special equipment. Furthermore, which is preparing fresh herbs in advance can streamline weeknight cooking and reduce stress. Moreover, a well-organized kitchen fosters confidence and creativity. Small, consistent habits can transform routine cooking into a rewarding daily practice.",
+    "strong_before": {},
+    "strong_after": {},
+    "surviving_tells": [],
+    "still_ai": ["leverage", "elevate", "Furthermore", "which is preparing", "Moreover", "streamline"]
+  },
+  "ai_sample_05_fitness.txt": {
+    "before": "A consistent fitness routine can unlock better energy and improve long-term health. Furthermore, tracking workouts helps people leverage small gains into lasting progress. Moreover, adequate rest plays a vital role in recovery and injury prevention. Sustainable habits matter more than short bursts of intense effort.",
+    "before_output": "A consistent fitness routine can unlock better energy and improve long-term health. Furthermore, which is tracking workouts helps people leverage small gains into lasting progress. Moreover, adequate rest matters for recovery and injury prevention. Sustainable habits matter more than short bursts of intense effort.",
+    "strong_before": {"plays-a-role": 1, "vital-empty-praise": 1},
+    "strong_after": {},
+    "surviving_tells": [],
+    "still_ai": ["unlock", "Furthermore", "which is tracking", "leverage", "Moreover"]
+  },
+  "ai_sample_06_technology.txt": {
+    "before": "In today's rapidly evolving digital landscape, small teams must leverage automation to remain competitive. Furthermore, these tools serve as a game-changer for scheduling, reminders, and follow-up tasks. Moreover, a comprehensive dashboard can seamlessly highlight bottlenecks across projects. Teams that adopt practical automation often gain time for focused work.",
+    "before_output": "Small teams must leverage automation to remain competitive in today's rapidly evolving digital field. Furthermore and these tools serve as a game-changer for scheduling and plus reminders, plus follow-up tasks. Moreover, a comprehensive dashboard can seamlessly display bottlenecks across projects. Often, teams that adopt practical automation gain time for focused work.",
+    "strong_before": {"ai-words": 2, "triad-sentence": 1, "marketing-cliche": 1},
+    "strong_after": {"marketing-cliche": 1},
+    "surviving_tells": ["marketing-cliche"],
+    "still_ai": ["in today's rapidly evolving digital landscape", "leverage", "Furthermore", "game-changer", "Moreover", "seamlessly"]
+  },
+  "ai_sample_07_environment.txt": {
+    "before": "Community gardens play a vital role in building greener neighborhoods. Furthermore, residents can leverage shared tools and compost to reduce waste. Moreover, regular volunteer days foster connection while producing fresh food. These small projects show how local action can support a sustainable future.",
+    "before_output": "Community gardens play a vital role in building greener neighborhoods. Furthermore, residents can leverage shared tools and compost to reduce waste. Moreover, regular volunteer days foster connection while producing fresh food. These small projects display how local action can support a sustainable future.",
+    "strong_before": {"vital-empty-praise": 1},
+    "strong_after": {"vital-empty-praise": 1},
+    "surviving_tells": ["vital-empty-praise"],
+    "still_ai": ["play a vital role", "Furthermore", "leverage", "Moreover"]
+  },
+  "ai_sample_08_education.txt": {
+    "before": "Educators can leverage short reviews to foster steady progress in reading. Furthermore, delving into student work can highlight misconceptions before they grow. Moreover, clear feedback helps learners navigate challenging texts with confidence. Consistent practice matters as much as new materials.",
+    "before_output": "Educators can leverage short reviews to foster steady progress in reading. Furthermore, delving into student work can present misconceptions before they grow. Moreover, plain feedback helps learners navigate challenging texts with confidence. Consistent practice matters as much as new materials.",
+    "strong_before": {"ai-words": 1},
+    "strong_after": {},
+    "surviving_tells": [],
+    "still_ai": ["leverage", "Furthermore", "Moreover", "foster"]
+  },
+  "ai_sample_09_business.txt": {
+    "before": "Small businesses can leverage local partnerships to unlock growth without large budgets. Furthermore, seamless ordering and clear pricing elevate the customer experience. Moreover, owners who track repeat orders can identify their most reliable products. Steady service builds trust over time.",
+    "before_output": "Small businesses can leverage local partnerships to unlock growth without large budgets. Furthermore, seamless ordering and plain pricing elevate the customer experience. Moreover, owners who track repeat orders can identify their most reliable products. Steady service builds trust over time.",
+    "strong_before": {},
+    "strong_after": {},
+    "surviving_tells": [],
+    "still_ai": ["leverage", "unlock", "Furthermore", "seamless", "elevate", "Moreover"]
+  },
+  "ai_sample_10_story.txt": {
+    "before": "The old notebook served as a reminder of the summer Maya spent by the lake. Furthermore, each page captured a small moment that paperwork alone could not preserve. Moreover, the sketches revealed a quieter side of her journey. Years later, the notebook still held the season together.",
+    "before_output": "The old notebook was a reminder of the summer Maya spent by the lake. Furthermore, each page captured a small moment that paperwork alone could not preserve. Moreover, the sketches revealed a quieter side of her journey. Still, years later, the notebook held the season together.",
+    "strong_before": {"copula-as": 1},
+    "strong_after": {},
+    "surviving_tells": [],
+    "still_ai": ["Furthermore", "Moreover"]
+  }
+}

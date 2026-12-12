@@ -20,6 +20,8 @@ def infinitive(gerund: str) -> str:
     if not value.endswith("ing") or len(value) < 5:
         return value
     stem = value[:-3]
+    if len(stem) >= 5 and stem.endswith(("nc", "rc")):
+        return stem + "e"  # enhancing -> enhance, advancing -> advance
     if len(stem) >= 2 and stem[-1] == stem[-2] and stem[-1] not in "aeiouwxy":
         return stem[:-1]  # running -> run
     if stem.endswith("e"):

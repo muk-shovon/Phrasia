@@ -29,15 +29,6 @@
       "frame_precondition": "verb",
       "risk": 1
     },
-    "use": {
-      "pos": "verb",
-      "replacements": [
-        "apply",
-        "employ"
-      ],
-      "frame_precondition": "verb",
-      "risk": 1
-    },
     "change": {
       "pos": "verb",
       "replacements": [

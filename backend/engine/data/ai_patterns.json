@@ -811,7 +811,7 @@
     "gating": "strong",
     "tier": "A",
     "kind": "regex",
-    "pattern": ",\\s*(?:highlighting|underscoring|emphasizing|reflecting|symbolizing|contributing to|cultivating|fostering|encompassing|showcasing|ensuring)\\b[^.;!?]{0,120}[.!?]?\\s*$",
+    "pattern": ",\\s*(?:highlighting|underscoring|emphasizing|emphasising|reflecting|symbolizing|contributing to|cultivating|fostering|encompassing|showcasing|ensuring|enhancing)\\b[^.;!?]{0,120}[.!?]?\\s*$",
     "action": "drop",
     "handler": "restructure",
     "alternatives": [
@@ -837,7 +837,7 @@
     "gating": "strong",
     "tier": "A",
     "kind": "phrase",
-    "pattern": "nestled (?:within|in)|in the heart of|natural beauty|breathtaking|must-visit|stunning|renowned|groundbreaking|profound|vibrant|rich cultural heritage|commitment to|diverse array|exemplifies|featuring",
+    "pattern": "nestled (?:within|in)|in the heart of|natural beauty|breathtaking|must-visit|stunning|renowned|groundbreaking|profound|vibrant|rich cultural heritage|commitment to|diverse array|exemplifies|featuring|cutting-edge|innovative|revolutionary|iconic",
     "action": "rewrite",
     "handler": "replace",
     "alternatives": [
@@ -1330,7 +1330,7 @@
     "gating": "strong",
     "tier": "A",
     "kind": "regex",
-    "pattern": "(?:^|(?<=[.!?])\\s)(?:historically|today|overall|additionally)[,:]?\\s",
+    "pattern": "(?:^|(?<=[.!?])\\s)(?:historically|today|overall|additionally|furthermore|moreover|in conclusion|in summary|to summarize|in today's (?:[a-z-]+ ){0,3}(?:world|landscape|environment|age|era|society|economy|marketplace|workplace))[,:]?\\s",
     "action": "drop",
     "handler": "drop",
     "alternatives": [

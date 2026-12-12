@@ -24,6 +24,8 @@ _BASE_VERBS = {
     "help", "highlight", "improve", "include", "increase",
     "join", "keep", "launch", "lead", "leave", "like", "make", "meet",
     "move", "need", "offer", "open", "pass", "pay", "plan", "provide",
+    "foster", "streamline", "integrate", "maintain", "deliver", "create",
+    "enable", "unlock", "elevate", "raise",
     "reach", "read", "reduce", "remain", "rest", "review", "rise", "run",
     "save", "sell", "share", "ship", "show", "speak", "start", "support",
     "take", "tell", "test", "use", "want", "work", "write",
@@ -42,6 +44,14 @@ def _words(value: str) -> list[str]:
     return [word.lower() for word in re.findall(r"[A-Za-z][A-Za-z'-]*", value or "")]
 
 
+def _verb_initial(word: str) -> bool:
+    if word in _BASE_VERBS:
+        return True
+    if word.endswith("ed") and word[:-2] in _BASE_VERBS:
+        return True
+    return word.endswith("s") and (word[:-1] in _BASE_VERBS or word[:-2] in _BASE_VERBS)
+
+
 def _is_clause(value: str, *, head_only: bool = False) -> bool:
     words = _words(value[:160] if head_only else value)
     if len(words) < (2 if head_only else 3):
@@ -56,9 +66,13 @@ def _is_clause(value: str, *, head_only: bool = False) -> bool:
             # "Has a battery" is a predicate fragment, not an independent clause.
             return False
         return True
-    if re.search(r"\b[A-Za-z]{3,}ed\b", value[:160] if head_only else value):
-        return True
     if words[0] in _PRONOUN and len(words) >= 2:
+        return True
+    if head_only and _verb_initial(words[0]):
+        # "Foster collaboration", "Raises morale", "Showed her findings"
+        # begin with a verb, so they are fragments, not independent clauses.
+        return False
+    if re.search(r"\b[A-Za-z]{3,}ed\b", value[:160] if head_only else value):
         return True
     return any(len(word) > 3 and word.endswith("s") for word in window)
 

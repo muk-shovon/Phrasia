@@ -8,6 +8,8 @@ import {
 } from "../ui";
 
 const MAX_WORDS = 1500;
+const DEFAULT_TONE = "casual";
+const DEFAULT_INTENSITY = "medium";
 const TONES = ["casual", "professional", "academic", "marketing", "storytelling"];
 const INTENSITIES = ["light", "medium", "heavy", "ninja"];
 const INTENSITY_HELP: Record<string, string> = {
@@ -132,14 +134,14 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
   const controls = card("mb-4 p-4 md:p-5");
   const grid = el("div", "grid gap-3 sm:grid-cols-2 lg:grid-cols-4");
   const toneSel = select(TONES.map((value) => ({ value, label: value[0]!.toUpperCase() + value.slice(1) })));
-  toneSel.value = "casual";
+  toneSel.value = DEFAULT_TONE;
   grid.append(fieldWrap("Tone", toneSel));
 
   const intensitySel = select(INTENSITIES.map((value) => ({
     value,
     label: value[0]!.toUpperCase() + value.slice(1),
   })));
-  intensitySel.value = "medium";
+  intensitySel.value = DEFAULT_INTENSITY;
   grid.append(fieldWrap("Intensity", intensitySel));
 
 
@@ -164,12 +166,15 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
   quoteRow.append(quoteToggle, el("span", "text-sm font-medium text-[var(--color-text)]", "Straight quotes"));
   moreGrid.append(quoteRow);
   more.append(moreGrid);
-  const intensityNote = el("p", "mt-2 text-xs text-[var(--color-text-subtle)]", INTENSITY_HELP.medium!);
+  const intensityNote = el("p", "mt-2 text-xs text-[var(--color-text-subtle)]", INTENSITY_HELP[DEFAULT_INTENSITY]!);
   more.append(intensityNote);
   intensitySel.addEventListener("change", () => {
     intensityNote.textContent = INTENSITY_HELP[intensitySel.value] ?? "";
   });
   controls.append(grid, more);
+  // Tone and strength controls stay in the code but off the main screen.
+  controls.classList.add("hidden");
+  controls.setAttribute("aria-hidden", "true");
   root.append(controls);
 
   const workspace = el("div", "grid gap-4 xl:grid-cols-2");
@@ -207,7 +212,8 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
   const docxBtn = button("Download .docx", "secondary", () => void download("docx"));
   const useBtn = button("Use as input", "secondary", () => useAsInput());
   for (const item of [copyBtn, txtBtn, docxBtn, useBtn]) item.disabled = true;
-  row.append(humanizeBtn, regenerateBtn, copyBtn, txtBtn, docxBtn, useBtn);
+  row.append(humanizeBtn, copyBtn);
+  regenerateBtn.classList.add("hidden");
 
   const progress = el("div", "mt-3 hidden");
   const progressLabel = el("p", "text-xs font-medium text-[var(--color-text-muted)]", "Starting");
@@ -245,13 +251,13 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
   saveEditBtn.disabled = true;
   saveEditBtn.classList.add("mt-2");
   feedbackCard.append(feedbackRow, editArea, saveEditBtn);
-  root.append(feedbackCard);
+  feedbackCard.classList.add("hidden");
 
   const styleCard = card("mt-4 p-4 md:p-5");
   styleCard.append(el("h2", "text-base font-semibold text-[var(--color-text)] mb-3", "Style check"));
   const styleHost = el("div");
   styleCard.append(styleHost);
-  root.append(styleCard);
+  styleCard.classList.add("hidden");
 
   const sentenceCard = card("mt-4 p-4 md:p-5");
   sentenceCard.append(el("h2", "text-base font-semibold text-[var(--color-text)] mb-1", "Sentence by sentence"));
@@ -262,7 +268,7 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
   ));
   const sentenceHost = el("div", "space-y-2");
   sentenceCard.append(sentenceHost);
-  root.append(sentenceCard);
+  sentenceCard.classList.add("hidden");
 
   let current: HumanizeResult | null = null;
   let variation = 0;
@@ -446,13 +452,13 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
     try {
       const result = await runJob({
         text,
-        tone: toneSel.value,
-        strength: strengthFor(intensitySel.value),
+        tone: DEFAULT_TONE,
+        strength: strengthFor(DEFAULT_INTENSITY),
         variation,
         clean_invisible: getToggle(cleanToggle),
         replace_dashes: getToggle(dashToggle),
         straight_quotes: getToggle(quoteToggle),
-        intensity: intensitySel.value,
+        intensity: DEFAULT_INTENSITY,
       });
       applyResult(result);
       toast("Rewrite complete.", "success");
@@ -472,8 +478,8 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
     try {
       const result = await api.rehumanize({
         text: oldText || sentence.source,
-        tone: toneSel.value,
-        strength: strengthFor(intensitySel.value),
+        tone: DEFAULT_TONE,
+        strength: strengthFor(DEFAULT_INTENSITY),
         replace_dashes: getToggle(dashToggle),
         straight_quotes: getToggle(quoteToggle),
       });
@@ -527,8 +533,8 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
         operation: sentence.operation ?? "keep",
         source_text: sentence.source,
         final_text: action === "rejected" ? "" : sentence.text,
-        tone: toneSel.value,
-        strength: strengthFor(intensitySel.value),
+        tone: DEFAULT_TONE,
+        strength: strengthFor(DEFAULT_INTENSITY),
       });
       toast(action === "accepted" ? "Sentence saved as an example." : "Feedback recorded.", "success");
     } catch (err) { toast(errorMessage(err), "error"); }
@@ -539,8 +545,8 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
     try {
       const result = await api.rehumanize({
         text: item.snippet,
-        tone: toneSel.value,
-        strength: strengthFor(intensitySel.value),
+        tone: DEFAULT_TONE,
+        strength: strengthFor(DEFAULT_INTENSITY),
         replace_dashes: getToggle(dashToggle),
         straight_quotes: getToggle(quoteToggle),
       });
@@ -577,8 +583,8 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
         sentence_idx: null,
         source_text: original.value,
         final_text: action === "rejected" ? "" : finalText,
-        tone: toneSel.value,
-        strength: strengthFor(intensitySel.value),
+        tone: DEFAULT_TONE,
+        strength: strengthFor(DEFAULT_INTENSITY),
       });
       if (action === "rejected") toast("Noted. No example was saved.", "success");
       else if (result.saved_example) toast("Saved as an example for later prompts.", "success");

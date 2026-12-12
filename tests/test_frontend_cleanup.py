@@ -31,6 +31,24 @@ def test_humanizer_exposes_skill_report_and_options() -> None:
         assert label in source
 
 
+def test_humanizer_main_screen_is_input_humanize_output_copy() -> None:
+    source = (ROOT / "pages" / "humanize.ts").read_text(encoding="utf-8")
+    # Tone/strength controls stay in the code but are hidden off the main screen.
+    assert 'controls.classList.add("hidden")' in source
+    assert 'controls.setAttribute("aria-hidden", "true")' in source
+    # The visible action row is only Humanize plus Copy.
+    assert "row.append(humanizeBtn, copyBtn);" in source
+    # Requests always send the current default tone with medium strength.
+    assert 'const DEFAULT_TONE = "casual";' in source
+    assert 'const DEFAULT_INTENSITY = "medium";' in source
+    assert "tone: DEFAULT_TONE," in source
+    assert "strength: strengthFor(DEFAULT_INTENSITY)," in source
+    assert "intensity: DEFAULT_INTENSITY," in source
+    assert "tone: toneSel.value" not in source
+    assert "strength: strengthFor(intensitySel.value)" not in source
+    assert "intensity: intensitySel.value" not in source
+
+
 def test_rewritten_pane_has_only_yellow_changed_highlights() -> None:
     source = (ROOT / "pages" / "humanize.ts").read_text(encoding="utf-8")
     # No unchanged badge or inline review tag/underline in the rewritten output.
