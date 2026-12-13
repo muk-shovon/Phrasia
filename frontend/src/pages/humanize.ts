@@ -3,7 +3,7 @@ import type {
   DiffSegment, HumanizeMeta, HumanizeResult, SkillReviewItem,
 } from "../types";
 import {
-  button, card, clear, el, fieldWrap, getToggle, pageHead, select, setButtonLoading,
+  button, card, clear, el, fieldWrap, getToggle, groqStatusPill, pageHead, select, setButtonLoading,
   setDraft, takeDraft, textarea, toast, toggle, wordCount,
 } from "../ui";
 
@@ -213,6 +213,7 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
   const useBtn = button("Use as input", "secondary", () => useAsInput());
   for (const item of [copyBtn, txtBtn, docxBtn, useBtn]) item.disabled = true;
   row.append(humanizeBtn, copyBtn);
+  void groqStatusPill().then((pill) => row.append(pill));
   regenerateBtn.classList.add("hidden");
 
   const progress = el("div", "mt-3 hidden");
@@ -223,12 +224,13 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
   progress.append(progressLabel, barOuter);
 
   const notice = el("p", "mt-2 hidden text-xs text-[var(--color-text-subtle)]", "Already rewritten; rewriting again changes little.");
+  const aiNote = el("p", "mt-2 hidden text-xs text-[var(--color-text-subtle)]", "");
   const aidNote = el(
     "p",
     "mt-2 text-xs text-[var(--color-text-subtle)]",
-    "Results are a writing aid. They cannot guarantee anything about third-party detectors.",
+    "Results are a writing aid. They cannot guarantee anything about third-party detectors. If a Groq API key is set, Humanize sends your text to Groq for AI rewriting; otherwise everything stays on this machine.",
   );
-  actions.append(row, progress, notice, aidNote);
+  actions.append(row, progress, notice, aiNote, aidNote);
   root.append(actions);
 
   const feedbackCard = card("mt-4 p-4 md:p-5");
@@ -429,6 +431,12 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
 
   function applyResult(result: HumanizeResult): void {
     current = result;
+    if (result.meta.ai_note) {
+      aiNote.textContent = result.meta.ai_note;
+      aiNote.classList.remove("hidden");
+    } else {
+      aiNote.classList.add("hidden");
+    }
     plainOutput = result.rewritten;
     staleDiff = false;
     plain.value = plainOutput;

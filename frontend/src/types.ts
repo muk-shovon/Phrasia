@@ -140,6 +140,9 @@ export interface HumanizeMeta {
   few_edits_safe?: boolean;
   warning?: string;
   noop_reasons?: string[];
+  ai_mode?: string;
+  ai_note?: string;
+  groq_model?: string;
 }
 
 export interface AppSettings {
@@ -152,6 +155,7 @@ export interface AppSettings {
   skip_extra_rounds_if_clean: boolean;
   keep_unchanged_percent: number;
   locked_keywords: string[];
+  groq_key_set: boolean;
   modes: string[];
   tones: string[];
   config_path: string;

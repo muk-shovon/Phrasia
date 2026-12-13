@@ -48,6 +48,7 @@ class SettingsUpdate(BaseModel):
     skip_extra_rounds_if_clean: bool | None = None
     keep_unchanged_percent: float | None = Field(default=None, ge=0, le=100)
     locked_keywords: list[Annotated[str, Field(max_length=120)]] | None = Field(default=None, max_length=200)
+    groq_api_key: str | None = Field(default=None, max_length=200)
 
     @field_validator("locked_keywords")
     @classmethod

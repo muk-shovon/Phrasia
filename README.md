@@ -4,7 +4,7 @@ Phrasia is a local, deterministic writing workspace for humanizing English text,
 
 ## Current direction: no network, no model
 
-- **No hosted rewriting.** There is no external API, no API key, no outbound network call at runtime, no neural/transformer/ML-framework model, no heavy dependency, no local model download.
+- **Local by default, Groq optional.** The deterministic rule engine needs no network. If you add a Groq API key (Settings, or `GROQ_API_KEY`), Humanize also sends each paragraph to Groq for an AI rewrite that follows `backend/engine/data/humanize_guide.md`, with the rule engine as fallback. No neural/transformer/ML-framework model, no heavy dependency, no local model download.
 - **Online/offline identical.** Online deployment means hosting Phrasia itself on your server. Offline means `python run.py` on your machine. Both run the same local rule+table engine. No provider keys.
 - **No voice feature.** Voice/style-profile code is removed; grammatical voice is never changed.
 - **Deterministic.** Same input + same seed = same output.

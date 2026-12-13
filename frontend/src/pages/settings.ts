@@ -1,7 +1,7 @@
 import { api, errorMessage } from "../api";
 import type { AppSettings } from "../types";
 import {
-  button, card, el, fieldWrap, getToggle, input, pageHead, select,
+  button, card, el, fieldWrap, getToggle, groqStatusPill, input, pageHead, select,
   setButtonLoading, textarea, toast, toggle,
 } from "../ui";
 
@@ -92,7 +92,26 @@ export async function renderSettings(root: HTMLElement): Promise<void> {
     "Percentage. Default around 20%.",
   ));
 
-  // 8. Locked keywords
+  // 8. Groq API key (write-only; stored only in the local settings file)
+  let statusPill: HTMLElement | null = null;
+  const groqInput = input("password", settings.groq_key_set ? "Saved — type to replace" : "Paste your Groq API key");
+  groqInput.addEventListener("input", () => {
+    if (!statusPill || !groqInput.value.trim()) return;
+    const dot = statusPill.children[0] as HTMLElement | undefined;
+    const label = statusPill.children[1] as HTMLElement | undefined;
+    if (dot) dot.className = "inline-block h-2.5 w-2.5 rounded-full bg-neutral-400";
+    if (label) label.textContent = "Groq: click Save settings";
+  });
+  groqInput.autocomplete = "off";
+  grid.append(fieldWrap(
+    "Groq API key",
+    groqInput,
+    settings.groq_key_set
+      ? "A key is saved on this machine. Leave blank to keep it, type a new one to replace it, or Remove it below. Env var GROQ_API_KEY overrides the saved key."
+      : "Stored only on this machine after you save. Leave blank if you do not use Groq. Env var GROQ_API_KEY overrides the saved key.",
+  ));
+
+  // 9. Locked keywords
   const locked = textarea("One word or phrase per line, or comma-separated.", 4);
   locked.value = (settings.locked_keywords ?? []).join(", ");
   const lockedWrap = el("div", "sm:col-span-2");
@@ -105,7 +124,10 @@ export async function renderSettings(root: HTMLElement): Promise<void> {
   const saveBtn = button("Save settings", "primary", () => void save());
   const clearHistoryBtn = button("Clear history", "secondary", () => void clearHistory());
   const clearCacheBtn = button("Clear cache", "secondary", () => void clearCache());
-  actions.append(saveBtn, clearHistoryBtn, clearCacheBtn);
+  const removeGroqBtn = button("Remove Groq key", "ghost", () => void removeGroqKey());
+  removeGroqBtn.disabled = !settings.groq_key_set;
+  actions.append(saveBtn, clearHistoryBtn, clearCacheBtn, removeGroqBtn);
+  void groqStatusPill().then((pill) => { statusPill = pill; actions.append(pill); });
   cardEl.append(actions);
   host.append(cardEl);
 
@@ -114,7 +136,7 @@ export async function renderSettings(root: HTMLElement): Promise<void> {
   note.append(el(
     "p",
     "mt-2 text-sm text-[var(--color-text-muted)]",
-    "No external API, no API key, no outbound network call, no ML model. Same input + same seed = same output. Online mode uses your own server; offline mode runs locally. Results are a writing aid; third-party detectors are probabilistic and may still flag output. No guarantee of '100% human'.",
+    "The rule engine is local and deterministic. Optional AI mode: Groq. Add your Groq API key above (or set GROQ_API_KEY in the server environment); when it is set, Humanize sends your text to Groq. Without it, Humanize uses the rule engine only. Results are a writing aid; third-party detectors are probabilistic and may still flag output. No guarantee of '100% human'.",
   ));
   note.append(el("p", "mt-2 text-xs text-[var(--color-text-subtle)]", `Settings file: ${settings.config_path}`));
   host.append(note);
@@ -130,7 +152,7 @@ export async function renderSettings(root: HTMLElement): Promise<void> {
         .split(/[\n,]/)
         .map((part) => part.trim())
         .filter(Boolean);
-      await api.saveSettings({
+      const patch: Record<string, unknown> = {
         mode: modeSel.value,
         tone: toneSel.value,
         variation_mode: variationSel.value,
@@ -140,11 +162,24 @@ export async function renderSettings(root: HTMLElement): Promise<void> {
         skip_extra_rounds_if_clean: getToggle(cleanToggle),
         keep_unchanged_percent: Number(keepInput.value) || 0,
         locked_keywords,
-      });
+      };
+      const typedKey = groqInput.value.trim();
+      if (typedKey) patch.groq_api_key = typedKey;
+      await api.saveSettings(patch);
       toast("Settings saved.", "success");
       void renderSettings(root);
     } catch (err) { toast(errorMessage(err), "error"); }
     finally { setButtonLoading(saveBtn, false); }
+  }
+
+  async function removeGroqKey(): Promise<void> {
+    setButtonLoading(removeGroqBtn, true, "Removing...");
+    try {
+      await api.saveSettings({ groq_api_key: "" });
+      toast("Groq key removed from this machine.", "success");
+      void renderSettings(root);
+    } catch (err) { toast(errorMessage(err), "error"); }
+    finally { setButtonLoading(removeGroqBtn, false); }
   }
 
   async function clearHistory(): Promise<void> {

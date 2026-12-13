@@ -1,4 +1,4 @@
-﻿import { errorMessage } from "./api";
+﻿import { api, errorMessage } from "./api";
 
 // ---------------------------------------------------------------------------
 // DOM helpers
@@ -255,6 +255,30 @@ export function reportError(target: HTMLElement, err: unknown): void {
   const box = el("div", "rounded-lg border border-[rgba(122,59,46,0.2)] bg-[var(--color-danger-bg)] px-4 py-3 text-sm text-[var(--color-danger)]");
   box.textContent = errorMessage(err);
   target.append(box);
+}
+
+export async function groqStatusPill(): Promise<HTMLElement> {
+  const pill = el("span", "inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-text-muted)]");
+  const dot = el("span", "inline-block h-2.5 w-2.5 rounded-full bg-neutral-400");
+  dot.setAttribute("aria-hidden", "true");
+  const label = el("span", "", "Groq: checking…");
+  pill.append(dot, label);
+  try {
+    const status = (await api.aiStatus()).groq;
+    if (status.working) {
+      dot.className = "inline-block h-2.5 w-2.5 rounded-full bg-green-600";
+      label.textContent = "Groq working";
+    } else {
+      dot.className = "inline-block h-2.5 w-2.5 rounded-full bg-red-600";
+      label.textContent = status.configured ? "Groq not working" : "Groq key not set";
+    }
+    pill.title = status.detail;
+  } catch {
+    dot.className = "inline-block h-2.5 w-2.5 rounded-full bg-red-600";
+    label.textContent = "Groq not working";
+    pill.title = "Could not reach this server to check Groq.";
+  }
+  return pill;
 }
 
 export async function confirmDialog(message: string, confirmLabel = "Confirm", danger = false): Promise<boolean> {

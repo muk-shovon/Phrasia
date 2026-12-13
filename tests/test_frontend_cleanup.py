@@ -49,6 +49,18 @@ def test_humanizer_main_screen_is_input_humanize_output_copy() -> None:
     assert "intensity: intensitySel.value" not in source
 
 
+def test_ui_discloses_groq_sends_text() -> None:
+    humanize_page = (ROOT / "pages" / "humanize.ts").read_text(encoding="utf-8")
+    settings_page = (ROOT / "pages" / "settings.ts").read_text(encoding="utf-8")
+    ui = (ROOT / "ui.ts").read_text(encoding="utf-8")
+    assert "sends your text to Groq" in humanize_page
+    assert "GROQ_API_KEY" in settings_page
+    assert "Ollama model" not in settings_page
+    assert "Groq working" in ui and "bg-green-600" in ui
+    assert "Groq not working" in ui and "bg-red-600" in ui
+    assert "groqStatusPill" in humanize_page and "groqStatusPill" in settings_page
+
+
 def test_rewritten_pane_has_only_yellow_changed_highlights() -> None:
     source = (ROOT / "pages" / "humanize.ts").read_text(encoding="utf-8")
     # No unchanged badge or inline review tag/underline in the rewritten output.

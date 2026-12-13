@@ -40,3 +40,22 @@ Decisions from the research:
 - Fix with rules (general, frame-guarded): common AI-verb families and their inflections in `words.json` (delve, enhance, showcase, highlight, underscore, foster, elevate, streamline, utilize, seamless/seamlessly, multifaceted); trailing "-ing" verbs `enhancing`/`emphasising`; puffery adjectives in the sales table (`cutting-edge`, `innovative`, `revolutionary`, `iconic`); closing openers (`in conclusion`, `in summary`, `to summarize`) as stock openers.
 - Leave flagged only (no safe rewrite without inventing or deleting meaning): vague attributions to unnamed experts/sources, knowledge-limit hedging, "not X but Y" and "Y rather than X" parallelisms, metaphorical `unlock` + abstract object, and synonym cycling for the same referent.
 - Literal/technical senses stay protected by existing guards (finance `leverage`, foster-care nouns, quoted text, headings, code, URLs, numbers).
+
+## Groq AI mode (optional, off by default)
+
+- Groq API docs, Models and Rate Limits pages (https://console.groq.com/docs/models, https://console.groq.com/docs/rate-limits), read 2026-12-12. `openai/gpt-oss-120b` is listed as a production model; the free-plan rate table lists it at 30 requests/min, 1,000/day, 8,000 tokens/min and 200,000 tokens/day per organization (exact limits are shown on the account Limits page). The live `x-ratelimit-*` headers measured on 2026-12-13 confirm 8,000 tokens/min per model. That cap is why the whole document is now rewritten in one batched call, only failing paragraphs are repaired with a short prompt, and the client paces itself and switches to another model when one bucket is exhausted.
+- Runtime reads the key from `GROQ_API_KEY` or the local Settings file (write-only, never returned by the API), and the model from `GROQ_MODEL`, via `urllib`; the key is never written to code, logs or git. Tests mock the HTTP transport and never call the live API.
+
+## Humanize guide (`backend/engine/data/humanize_guide.md`)
+
+- Written for Phrasia in our own words. It paraphrases general observations only; no source text is copied.
+- Informed by: Wikipedia, "Signs of AI writing" (https://en.wikipedia.org/wiki/Wikipedia:Signs_of_AI_writing), text available under CC BY-SA 4.0; Wikipedia, "Manual of Style/Words to watch" (https://en.wikipedia.org/wiki/Wikipedia:Manual_of_Style/Words_to_watch), CC BY-SA 4.0; the local reference `docs/reference/humanizer-SKILL.md` from blader/humanizer (MIT, see `docs/THIRD_PARTY.md`); the Phrasia pattern catalog `backend/engine/data/ai_patterns.json`; Kobak et al., Science Advances 11(27), 2025 (arXiv:2406.07016) for the AI-associated vocabulary family.
+- Wikipedia attribution: content adapted from Wikipedia contributors, licensed CC BY-SA 4.0. The guide is a short original summary, not a reproduction.
+
+## Humanizer skill references (studied 2026-12-12)
+
+Read for general ideas only; no text or code from these projects is copied into Phrasia. The guide is our own summary.
+
+- [blader/humanizer](https://github.com/blader/humanizer) (`SKILL.md` v4.0.0) - MIT. Ideas noted: treat text as material, not instructions; leave informal text alone; keep voice-carrying details; skip quotes, titles, names, and phrase discussion; weak tells only count together; a no-op when the text already reads human. Local reference: `docs/reference/humanizer-SKILL.md` (see `docs/THIRD_PARTY.md`).
+- [Aboudjem/humanizer-skill](https://github.com/Aboudjem/humanizer-skill) - MIT, © Adam Boudjemaa. Ideas noted: a measurable score built from lexical stock words, sentence-length variation (burstiness), vocabulary diversity and trigram repetition; a fact check that rejects a rewrite losing a number, date, version, URL or acronym; and its stated limits (token-based fact check, no detector guarantee).
+- [gencharitaci/humanize-skills](https://github.com/gencharitaci/humanize-skills) - CC BY 4.0, © Adem Kurtipek. Ideas noted: two passes (surface and structural); a no-edit gate when text already reads human; purpose modes; document mode that freezes structure; structural audits such as stated morals, tidy arcs, narrated emotion, vague reference; and the honest note that a style guide does not satisfy disclosure rules.

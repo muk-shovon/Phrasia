@@ -70,6 +70,21 @@ def _content(text: str) -> list[str]:
     return [t for t in _tokens(text) if t not in _STOP]
 
 
+_ABBREV = {"mr", "mrs", "ms", "dr", "prof", "sr", "jr", "st", "vs", "etc", "rev", "messrs"}
+
+
+def _opens_sentence(prefix: str) -> bool:
+    """True when the prefix ends a sentence, not just an abbreviation."""
+    if not prefix:
+        return True
+    if prefix.endswith(("!", "?", "\n")):
+        return True
+    if not prefix.endswith("."):
+        return False
+    before = re.search(r"([A-Za-z]+)\.$", prefix)
+    return not (before and before.group(1).lower() in _ABBREV)
+
+
 def _names(text: str) -> set[str]:
     # Sentence-initial function words are not proper names. Without this stop
     # list, prefixing a safe connector to "The tool ..." would look like losing
@@ -77,18 +92,16 @@ def _names(text: str) -> set[str]:
     # not evidence of a proper name.
     text = text or ""
     names: set[str] = set()
-    initial_only: set[str] = set()
     for match in re.finditer(r"\b[A-Z][a-zA-Z]+\b", text):
         word = match.group(0)
         if word in validators._NAME_STOP:
             continue
         prefix = text[:match.start()].rstrip()
-        if not prefix or prefix.endswith((".", "!", "?", "\n")):
-            initial_only.add(word)
-        else:
+        # A word that ever appears inside a sentence is a real name, even if
+        # it also opens another sentence ("ED Sir ... ED Sir gave ...").
+        if not _opens_sentence(prefix):
             names.add(word)
-            initial_only.discard(word)
-    return names - initial_only
+    return names
 
 
 def _numbers(text: str) -> list[str]:

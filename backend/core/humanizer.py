@@ -1,12 +1,88 @@
-"""Public humanize wrapper around the deterministic local engine."""
+"""Public humanize wrapper: Groq when configured, rule engine otherwise."""
 from __future__ import annotations
 
+import difflib
 from typing import Any, Callable
 
 from backend.config import MAX_WORDS_PER_REQUEST
+from backend.core import ai as ai_engine
+from backend.core import groq as groq_client
+from backend.core.rewrite_diff import meaning_flags
 from backend.engine import humanize as engine
+from backend.engine import sentences as engine_sentences
+from backend.engine.skill import scan as skill_scan
+from backend.engine.skill.apply import build_report
 
 Progress = Callable[[str, int, int, str], None]
+
+
+def _ai_records(
+    source_text: str,
+    ai_text: str,
+    engine_result: dict[str, Any],
+    *,
+    provider: str = "groq",
+) -> list[dict[str, Any]]:
+    source_parts = [chunk for chunk, is_para in ai_engine.paragraph_parts(source_text) if is_para]
+    ai_parts = [chunk for chunk, is_para in ai_engine.paragraph_parts(ai_text) if is_para]
+    engine_by_id: dict[int, str] = {}
+    for record in engine_result.get("records", []):
+        for source_id in record.get("source_ids", []):
+            engine_by_id.setdefault(int(source_id), str(record.get("text", "")))
+    records: list[dict[str, Any]] = []
+    next_id = 1
+    if len(source_parts) != len(ai_parts):
+        return [{
+            "source_ids": list(range(1, len(engine_sentences.texts(source_text)) + 1)),
+            "source": source_text.strip(),
+            "text": ai_text.strip(),
+            "rules": [provider],
+            "similarity": round(difflib.SequenceMatcher(None, source_text.split(), ai_text.split()).ratio(), 3),
+            "status": "restructured",
+            "restructured": True,
+            "flags": meaning_flags(source_text, ai_text),
+            "allowed_drop": False,
+            "operation": provider,
+            "operation_label": provider.capitalize(),
+            "validator": "passed",
+            "index": 1,
+        }]
+    for position, (source_para, ai_para) in enumerate(zip(source_parts, ai_parts), start=1):
+        source_sents = engine_sentences.texts(source_para)
+        ai_sents = engine_sentences.texts(ai_para)
+        ids = list(range(next_id, next_id + max(len(source_sents), 1)))
+        next_id += max(len(source_sents), 1)
+        engine_only = ai_engine.is_engine_only(source_para)
+        pairs = (
+            list(zip(source_sents, ai_sents))
+            if len(source_sents) == len(ai_sents) and source_sents
+            else [(source_para.strip(), ai_para.strip())]
+        )
+        for offset, (src, out) in enumerate(pairs):
+            similarity = round(
+                difflib.SequenceMatcher(None, src.split(), out.split()).ratio(), 3
+            )
+            status = "unchanged" if src.strip() == out.strip() else (
+                "restructured" if similarity < 0.9 or len(pairs) == 1 and len(source_sents) > 1 else "lexical"
+            )
+            records.append({
+                "source_ids": ids if len(pairs) == 1 else [ids[offset]],
+                "source": src.strip(),
+                "text": out.strip(),
+                "rules": [] if engine_only else [provider],
+                "similarity": similarity,
+                "status": status,
+                "restructured": status == "restructured",
+                "flags": meaning_flags(src, out),
+                "allowed_drop": False,
+                "operation": "rule" if engine_only else provider,
+                "operation_label": "Rule engine" if engine_only else provider.capitalize(),
+                "validator": "passed",
+                "index": len(records) + 1,
+                "_engine_text": engine_by_id.get(ids[0] if len(pairs) == 1 else ids[offset], src.strip()),
+                "_paragraph": position,
+            })
+    return records
 
 
 def humanize(
@@ -42,28 +118,135 @@ def humanize(
         intensity=intensity,
         on_progress=on_progress,
     )
+    records = result["records"]
+    final_text = result["text"]
+    summary = result["summary"]
+    report = result["report"]
+    audit = result.get("audit", {})
+    meta = dict(result.get("meta", {"mode": "offline"}))
+    model = groq_client.model_name()
+    meta["groq_model"] = model
+    if not groq_client.configured():
+        meta["ai_mode"] = "rule"
+        meta["ai_note"] = "No Groq API key is set, so the local rule engine was used."
+    else:
+        def _fallback(paragraph: str) -> str:
+            return engine.rewrite(
+                paragraph,
+                tone=tone,
+                strength=strength,
+                variation=0,
+                preserve_formatting=True,
+                clean_invisible=clean_invisible,
+                replace_dashes=replace_dashes,
+                straight_quotes=straight_quotes,
+                intensity=intensity,
+            )["text"]
+
+        def _alt_chat(system: str, user: str) -> str:
+            return groq_client.chat(system, user, model=groq_client.alternate_model())
+
+        ai_text, ai_done, fb_indexes, fb_reasons = ai_engine.rewrite_document(
+            text,
+            chat_fn=groq_client.chat,
+            fallback=_fallback,
+            on_progress=on_progress,
+            alt_chat_fn=_alt_chat,
+        )
+        limit_reason = next(
+            (reason for reason in fb_reasons if "rate limit" in reason), ""
+        )
+        if ai_done == 0:
+            meta["ai_mode"] = "rule"
+            reason = limit_reason or (fb_reasons[0] if fb_reasons else "the rewrite failed its checks")
+            meta["ai_note"] = (
+                f"Groq could not rewrite this text ({reason}), "
+                "so the local rule engine was used."
+            )
+        else:
+            final_text = ai_text.strip()
+            records = _ai_records(text, ai_text, result, provider="groq")
+            options = {
+                "replace_dashes": replace_dashes,
+                "straight_quotes": straight_quotes,
+            }
+            found = skill_scan.scan(text, options)
+            remaining = skill_scan.survivors(ai_text, found, options)
+            report = build_report(
+                text,
+                ai_text,
+                found,
+                remaining,
+                dropped_by_rule=result["report"].get("dropped_by_rule", []),
+            )
+            audit_sentences = []
+            for record in records:
+                tells = skill_scan.scan(record["text"], options, gated=False)
+                audit_sentences.append({
+                    "source_ids": record["source_ids"],
+                    "source": record["source"],
+                    "first": record.get("_engine_text", record["source"]),
+                    "final": record["text"],
+                    "surviving_tells": [
+                        {
+                            "id": str(tell["id"]),
+                            "section": int(tell["section"]),
+                            "name": str(tell["name"]),
+                            "snippet": str(tell["snippet"]),
+                            "span": [int(tell["span"][0]), int(tell["span"][1])],
+                        }
+                        for tell in tells
+                    ],
+                })
+            audit = {**audit, "final": final_text, "sentences": audit_sentences}
+            summary = {
+                "sentences_restructured": sum(
+                    1 for record in records if record["status"] == "restructured"
+                ),
+                "sentences_total": len(records),
+            }
+            meta["ai_mode"] = "groq"
+            model = groq_client.last_model()
+            meta["groq_model"] = model
+            note = (
+                f"Groq ({model}) rewrote {ai_done} paragraph(s). "
+                "Your text was sent to Groq for AI rewriting."
+            )
+            if fb_indexes:
+                why = limit_reason or (fb_reasons[0] if fb_reasons else "the rewrite failed its checks")
+                note += (
+                    " The rule engine handled paragraph(s) "
+                    + ", ".join(str(index) for index in fb_indexes)
+                    + f" because {why}."
+                )
+            meta["ai_note"] = note
+
+    public_records = [
+        {key: value for key, value in record.items() if not key.startswith("_")}
+        for record in records
+    ]
     alignment: list[dict[str, Any]] = []
-    for record in result["records"]:
-        flags = [flag for flag in record["flags"] if flag in {"number", "meaning"}]
+    for record in public_records:
+        flags = [flag for flag in record.get("flags", []) if flag in {"number", "meaning"}]
         alignment.append({
             "source_indices": record["source_ids"],
             "source_text": record["source"],
             "output_text": record["text"],
             "risk_flags": flags,
-            "low_change": "low-change" in record["flags"],
+            "low_change": "low-change" in record.get("flags", []),
             "restructured": record["restructured"],
             "unchanged": record["status"] == "unchanged",
             "similarity": record["similarity"],
             "allowed_drop": bool(record.get("allowed_drop", False)),
         })
     return {
-        "text": result["text"],
-        "sentences": result["records"],
+        "text": final_text,
+        "sentences": public_records,
         "alignment": alignment,
-        "summary": result["summary"],
-        "report": result["report"],
-        "audit": result.get("audit", {}),
-        "meta": result.get("meta", {"mode": "offline"}),
+        "summary": summary,
+        "report": report,
+        "audit": audit,
+        "meta": meta,
     }
 
 

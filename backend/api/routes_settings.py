@@ -31,6 +31,8 @@ DEFAULTS: dict[str, Any] = {
     "skip_extra_rounds_if_clean": True,
     "keep_unchanged_percent": 20.0,
     "locked_keywords": [],
+    # Write-only: persisted locally, never returned by the settings API.
+    "groq_api_key": "",
 }
 
 
@@ -42,6 +44,13 @@ def _mode(value: Any) -> str:
 def _tone(value: Any) -> str:
     text = str(value or "casual").strip().lower()
     return text if text in TONES else "casual"
+
+
+def _groq_key(value: Any) -> str:
+    text = str(value or "").strip()
+    if not text or len(text) > 200 or any(ch.isspace() for ch in text):
+        return ""
+    return text
 
 
 def _stored() -> dict[str, Any]:
@@ -95,6 +104,7 @@ def load_settings() -> dict[str, Any]:
         "skip_extra_rounds_if_clean": bool(stored.get("skip_extra_rounds_if_clean", DEFAULTS["skip_extra_rounds_if_clean"])),
         "keep_unchanged_percent": _clamp(stored.get("keep_unchanged_percent"), DEFAULTS["keep_unchanged_percent"], 0, 100),
         "locked_keywords": _keywords(stored.get("locked_keywords", DEFAULTS["locked_keywords"])),
+        "groq_key_set": bool(_groq_key(stored.get("groq_api_key", ""))),
     }
     # Old provider/hosted settings and removed keys are ignored, never errors.
     return settings
@@ -105,7 +115,7 @@ def save_settings(patch: dict[str, Any]) -> dict[str, Any]:
     known = set(DEFAULTS)
     for key, value in patch.items():
         if key in known:
-            stored[key] = value
+            stored[key] = _groq_key(value) if key == "groq_api_key" else value
     # Scrub removed provider/voice/hosted keys from disk if present.
     stored = {key: value for key, value in stored.items() if key in known}
     SETTINGS_PATH.parent.mkdir(parents=True, exist_ok=True)
@@ -127,6 +137,14 @@ def read_settings() -> dict[str, Any]:
 def write_settings(payload: SettingsUpdate) -> dict[str, Any]:
     patch = payload.model_dump(exclude_none=True)
     return save_settings(patch)
+
+
+@router.get("/settings/ai-status")
+def ai_status() -> dict[str, Any]:
+    """Live Groq reachability for the green/red status dot (never returns the key)."""
+    from backend.core import groq as groq_client
+
+    return {"groq": groq_client.check_working()}
 
 
 @router.post("/settings/cache/clear")
