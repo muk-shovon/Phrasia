@@ -7,6 +7,7 @@ from typing import Any, Callable
 from backend.config import MAX_WORDS_PER_REQUEST
 from backend.core import ai as ai_engine
 from backend.core import groq as groq_client
+from backend.core import fact_ledger
 from backend.core.rewrite_diff import meaning_flags
 from backend.engine import humanize as engine
 from backend.engine import sentences as engine_sentences
@@ -14,6 +15,60 @@ from backend.engine.skill import scan as skill_scan
 from backend.engine.skill.apply import build_report
 
 Progress = Callable[[str, int, int, str], None]
+
+def _fact_warnings(source: str, candidate: str) -> list[dict[str, str]]:
+    """Soft fact/meaning findings for the UI; never contains a hard reject."""
+    if not source or not candidate:
+        return []
+    try:
+        issues = fact_ledger.validate(source, candidate)
+    except Exception:
+        return []
+    return [
+        {"code": issue.code, "detail": issue.detail, "severity": issue.severity}
+        for issue in issues
+        if issue.severity == "soft"
+    ]
+
+
+def _validation_summary(records: list[dict[str, Any]]) -> dict[str, Any]:
+    """Additive meaning-safety summary under ``meta`` (no old field changes).
+
+    Re-validates each record so hard codes keep their severity (some codes,
+    e.g. ``changed_number``, exist as both hard and soft issues).
+    """
+    hard_violations: list[dict[str, Any]] = []
+    hard_codes: set[str] = set()
+    warning_count = 0
+    for position, record in enumerate(records, start=1):
+        source = str(record.get("source", "") or "").strip()
+        text = str(record.get("text", "") or "").strip()
+        if not source or not text:
+            continue
+        try:
+            issues = fact_ledger.validate(source, text)
+        except Exception:
+            continue
+        sentence = record.get("index", position)
+        for issue in issues:
+            if issue.severity == "hard":
+                hard_codes.add(issue.code)
+                if len(hard_violations) < 20:
+                    hard_violations.append({
+                        "code": issue.code,
+                        "detail": issue.detail,
+                        "severity": issue.severity,
+                        "sentence": sentence,
+                    })
+            elif issue.severity == "soft":
+                warning_count += 1
+    return {
+        "meaning_preserved": not hard_codes,
+        "hard_violations": hard_violations,
+        "hard_issue_codes": sorted(hard_codes),
+        "warning_count": warning_count,
+        "sentences_reviewed": len(records),
+    }
 
 
 def _ai_records(
@@ -32,6 +87,7 @@ def _ai_records(
     records: list[dict[str, Any]] = []
     next_id = 1
     if len(source_parts) != len(ai_parts):
+        issues = fact_ledger.validate(source_text.strip(), ai_text.strip())
         return [{
             "source_ids": list(range(1, len(engine_sentences.texts(source_text)) + 1)),
             "source": source_text.strip(),
@@ -41,6 +97,11 @@ def _ai_records(
             "status": "restructured",
             "restructured": True,
             "flags": meaning_flags(source_text, ai_text),
+            "fact_issues": [issue.kind for issue in issues],
+            "warnings": [
+                {"code": issue.code, "detail": issue.detail, "severity": issue.severity}
+                for issue in issues if issue.severity == "soft"
+            ],
             "allowed_drop": False,
             "operation": provider,
             "operation_label": provider.capitalize(),
@@ -65,6 +126,7 @@ def _ai_records(
             status = "unchanged" if src.strip() == out.strip() else (
                 "restructured" if similarity < 0.9 or len(pairs) == 1 and len(source_sents) > 1 else "lexical"
             )
+            issues = fact_ledger.validate(src.strip(), out.strip())
             records.append({
                 "source_ids": ids if len(pairs) == 1 else [ids[offset]],
                 "source": src.strip(),
@@ -74,6 +136,11 @@ def _ai_records(
                 "status": status,
                 "restructured": status == "restructured",
                 "flags": meaning_flags(src, out),
+                "fact_issues": [issue.kind for issue in issues],
+                "warnings": [
+                    {"code": issue.code, "detail": issue.detail, "severity": issue.severity}
+                    for issue in issues if issue.severity == "soft"
+                ],
                 "allowed_drop": False,
                 "operation": "rule" if engine_only else provider,
                 "operation_label": "Rule engine" if engine_only else provider.capitalize(),
@@ -95,6 +162,8 @@ def humanize(
     replace_dashes: bool = True,
     straight_quotes: bool = True,
     intensity: str | None = None,
+    locked_keywords: list[str] | None = None,
+    purpose: str | None = None,
     on_progress: Progress | None = None,
 ) -> dict[str, Any]:
     """Rewrite text and return engine sentences plus API-shaped alignment."""
@@ -106,16 +175,24 @@ def humanize(
             f"This text is {words} words. The limit is {MAX_WORDS_PER_REQUEST} words per request."
         )
 
+    # Canonical purpose/register/strength; legacy values map safely.
+    purpose_name = ai_engine.normalize_purpose(purpose)
+    register = ai_engine.normalize_register(tone)
+    strength_name = ai_engine.normalize_strength(intensity or strength)
+    local_tone = ai_engine.local_tone_for(purpose_name, register)
+    local_strength = {"light": "light", "standard": "medium", "deep": "heavy"}[strength_name]
+
     result = engine.rewrite(
         text,
-        tone=tone,
-        strength=strength,
+        tone=local_tone,
+        strength=local_strength,
         variation=variation,
         preserve_formatting=True,
         clean_invisible=clean_invisible,
         replace_dashes=replace_dashes,
         straight_quotes=straight_quotes,
-        intensity=intensity,
+        intensity=local_strength,
+        locked_keywords=locked_keywords,
         on_progress=on_progress,
     )
     records = result["records"]
@@ -124,6 +201,9 @@ def humanize(
     report = result["report"]
     audit = result.get("audit", {})
     meta = dict(result.get("meta", {"mode": "offline"}))
+    meta["purpose"] = purpose_name
+    meta["register"] = register
+    meta["strength"] = strength_name
     model = groq_client.model_name()
     meta["groq_model"] = model
     if not groq_client.configured():
@@ -133,25 +213,31 @@ def humanize(
         def _fallback(paragraph: str) -> str:
             return engine.rewrite(
                 paragraph,
-                tone=tone,
-                strength=strength,
+                tone=local_tone,
+                strength=local_strength,
                 variation=0,
                 preserve_formatting=True,
                 clean_invisible=clean_invisible,
                 replace_dashes=replace_dashes,
                 straight_quotes=straight_quotes,
-                intensity=intensity,
+                intensity=local_strength,
+                locked_keywords=locked_keywords,
             )["text"]
 
         def _alt_chat(system: str, user: str) -> str:
             return groq_client.chat(system, user, model=groq_client.alternate_model())
 
+        groq_client.reset_call_models()
         ai_text, ai_done, fb_indexes, fb_reasons = ai_engine.rewrite_document(
             text,
             chat_fn=groq_client.chat,
             fallback=_fallback,
             on_progress=on_progress,
             alt_chat_fn=_alt_chat,
+            locked_keywords=locked_keywords,
+            purpose=purpose_name,
+            tone=register,
+            strength=strength_name,
         )
         limit_reason = next(
             (reason for reason in fb_reasons if "rate limit" in reason), ""
@@ -206,10 +292,20 @@ def humanize(
                 "sentences_total": len(records),
             }
             meta["ai_mode"] = "groq"
-            model = groq_client.last_model()
+            # Batch, repair and leftover calls may use different models
+            # (429 fallback, alternate model). groq_model stays the scalar
+            # primary (back-compatible); groq_models lists every model that
+            # answered this document, in first-use order.
+            models_used = groq_client.last_models() or [groq_client.last_model()]
+            model = models_used[0]
             meta["groq_model"] = model
+            meta["groq_models"] = models_used
+            if len(models_used) > 1:
+                model_label = f"{model} (+ fallback: {', '.join(models_used[1:])})"
+            else:
+                model_label = model
             note = (
-                f"Groq ({model}) rewrote {ai_done} paragraph(s). "
+                f"Groq ({model_label}) rewrote {ai_done} paragraph(s). "
                 "Your text was sent to Groq for AI rewriting."
             )
             if fb_indexes:
@@ -221,10 +317,14 @@ def humanize(
                 )
             meta["ai_note"] = note
 
-    public_records = [
-        {key: value for key, value in record.items() if not key.startswith("_")}
-        for record in records
-    ]
+    public_records: list[dict[str, Any]] = []
+    for record in records:
+        clean = {key: value for key, value in record.items() if not key.startswith("_")}
+        # Additive: every record carries soft fact/meaning warnings, including
+        # local-engine records that never went through the AI validator.
+        if "warnings" not in clean:
+            clean["warnings"] = _fact_warnings(clean.get("source", ""), clean.get("text", ""))
+        public_records.append(clean)
     alignment: list[dict[str, Any]] = []
     for record in public_records:
         flags = [flag for flag in record.get("flags", []) if flag in {"number", "meaning"}]
@@ -233,12 +333,15 @@ def humanize(
             "source_text": record["source"],
             "output_text": record["text"],
             "risk_flags": flags,
+            "warnings": record.get("warnings", []),
+            "fact_issues": record.get("fact_issues", []),
             "low_change": "low-change" in record.get("flags", []),
             "restructured": record["restructured"],
             "unchanged": record["status"] == "unchanged",
             "similarity": record["similarity"],
             "allowed_drop": bool(record.get("allowed_drop", False)),
         })
+    meta["validation"] = _validation_summary(public_records)
     return {
         "text": final_text,
         "sentences": public_records,
@@ -265,7 +368,7 @@ def humanize_sentence(
         raise ValueError("Re-humanize works on one sentence or a short passage.")
     return engine.rewrite_sentence(
         text,
-        tone=tone,
+        tone=ai_engine.local_tone_for("general", tone),
         strength=strength,
         replace_dashes=replace_dashes,
         straight_quotes=straight_quotes,

@@ -9,11 +9,31 @@ const MODE_OPTIONS = [
   { value: "basic", label: "Basic" },
   { value: "aggressive", label: "Aggressive" },
   { value: "enhanced", label: "Enhanced" },
-  { value: "ninja", label: "Ninja" },
+  { value: "ninja", label: "Deep" },
 ];
 const TONE_OPTIONS = [
-  "casual", "professional", "academic", "marketing", "storytelling",
+  "neutral", "formal", "conversational", "friendly", "concise", "direct", "warm",
 ].map((value) => ({ value, label: value[0]!.toUpperCase() + value.slice(1) }));
+const PURPOSE_LABELS: Record<string, string> = {
+  readme: "README", design_doc: "Design document", code_comment: "Code comment", slack: "Slack/message",
+};
+const PURPOSE_OPTIONS = [
+  "general", "academic", "blog", "business", "email", "technical", "personal", "storytelling", "marketing",
+  "readme", "design_doc", "code_comment", "slack",
+].map((value) => ({ value, label: PURPOSE_LABELS[value] ?? value[0]!.toUpperCase() + value.slice(1) }));
+
+function registerForTone(tone: string | undefined): string {
+  const value = (tone ?? "").trim().toLowerCase();
+  if (TONE_OPTIONS.some((option) => option.value === value)) return value;
+  const legacy: Record<string, string> = {
+    casual: "conversational",
+    professional: "formal",
+    academic: "formal",
+    marketing: "direct",
+    storytelling: "warm",
+  };
+  return legacy[value] ?? "neutral";
+}
 const MAX_ROUNDS_FOR_MODE: Record<string, number> = {
   basic: 1, aggressive: 2, enhanced: 3, ninja: 4,
 };
@@ -21,7 +41,7 @@ const MAX_ROUNDS_FOR_MODE: Record<string, number> = {
 export async function renderSettings(root: HTMLElement): Promise<void> {
   root.replaceChildren(pageHead(
     "Settings",
-    "Local, provider-free humanizing. Nothing is sent anywhere.",
+    "Local settings. Optional Groq rewriting when a key is set; otherwise everything stays on this machine.",
   ));
   const host = el("div");
   root.append(host);
@@ -43,10 +63,17 @@ export async function renderSettings(root: HTMLElement): Promise<void> {
   modeSel.value = settings.mode ?? "basic";
   grid.append(fieldWrap("Mode", modeSel, "How hard to rewrite."));
 
-  // 2. Tone
+  // 2. Tone / register
   const toneSel = select(TONE_OPTIONS);
-  toneSel.value = settings.tone ?? "casual";
-  grid.append(fieldWrap("Tone", toneSel, "Register of the output."));
+  toneSel.value = registerForTone(settings.tone);
+  grid.append(fieldWrap("Tone / register", toneSel, "Register of the output."));
+
+  // 2b. Purpose
+  const purposeSel = select(PURPOSE_OPTIONS);
+  purposeSel.value = PURPOSE_OPTIONS.some((o) => o.value === settings.purpose)
+    ? (settings.purpose as string)
+    : "general";
+  grid.append(fieldWrap("Purpose", purposeSel, "Kind of text; guides register only, never facts."));
 
   // 3. Variation
   const variationSel = select([
@@ -60,15 +87,9 @@ export async function renderSettings(root: HTMLElement): Promise<void> {
   grid.append(variationWrap);
   grid.append(fieldWrap("Seed number", seedInput, "Used when Same result every time is on."));
 
-  // 4. Target AI-signal score
-  const targetInput = input("number", "1");
-  targetInput.step = "0.1";
-  targetInput.value = String(settings.target_score ?? 1);
-  grid.append(fieldWrap(
-    "Target AI-signal score",
-    targetInput,
-    "Stop rewriting when the local score is at or below this. Lower means more rewriting.",
-  ));
+  // 4. (No target-score control: the stored target_score key stays loadable
+  // for old settings files, but the production rewrite does not use it as a
+  // stopping threshold, so presenting one would be misleading.)
 
   // 5. Max rounds
   const roundsInput = input("number", "1");
@@ -93,10 +114,28 @@ export async function renderSettings(root: HTMLElement): Promise<void> {
   ));
 
   // 8. Groq API key (write-only; stored only in the local settings file)
+  const MASKED_KEY = "****";
   let statusPill: HTMLElement | null = null;
-  const groqInput = input("password", settings.groq_key_set ? "Saved — type to replace" : "Paste your Groq API key");
+  const groqInput = input("password", settings.groq_key_set ? "Saved key — type to replace" : "No API key provided");
+  if (settings.groq_key_set) {
+    groqInput.type = "text";
+    groqInput.value = MASKED_KEY;
+  }
+  groqInput.addEventListener("focus", () => {
+    // Show the mask, but clear it as soon as the user wants to type a new key.
+    if (groqInput.value === MASKED_KEY) {
+      groqInput.value = "";
+      groqInput.type = "password";
+    }
+  });
+  groqInput.addEventListener("blur", () => {
+    if (!groqInput.value.trim() && settings.groq_key_set) {
+      groqInput.value = MASKED_KEY;
+      groqInput.type = "text";
+    }
+  });
   groqInput.addEventListener("input", () => {
-    if (!statusPill || !groqInput.value.trim()) return;
+    if (!statusPill || !groqInput.value.trim() || groqInput.value === MASKED_KEY) return;
     const dot = statusPill.children[0] as HTMLElement | undefined;
     const label = statusPill.children[1] as HTMLElement | undefined;
     if (dot) dot.className = "inline-block h-2.5 w-2.5 rounded-full bg-neutral-400";
@@ -107,8 +146,8 @@ export async function renderSettings(root: HTMLElement): Promise<void> {
     "Groq API key",
     groqInput,
     settings.groq_key_set
-      ? "A key is saved on this machine. Leave blank to keep it, type a new one to replace it, or Remove it below. Env var GROQ_API_KEY overrides the saved key."
-      : "Stored only on this machine after you save. Leave blank if you do not use Groq. Env var GROQ_API_KEY overrides the saved key.",
+      ? "A key is saved on this machine and shown as ****. Leave it as is to keep it, clear the field and type a new one to replace it, or Remove it below. Env var GROQ_API_KEY overrides the saved key."
+      : "No API key provided. Paste one to use Groq; without a key, everything stays on this machine. Env var GROQ_API_KEY overrides the saved key.",
   ));
 
   // 9. Locked keywords
@@ -132,11 +171,11 @@ export async function renderSettings(root: HTMLElement): Promise<void> {
   host.append(cardEl);
 
   const note = card("mb-4");
-  note.append(el("h2", "text-base font-semibold text-[var(--color-text)]", "Local and deterministic"));
+  note.append(el("h2", "text-base font-semibold text-[var(--color-text)]", "How rewriting works"));
   note.append(el(
     "p",
     "mt-2 text-sm text-[var(--color-text-muted)]",
-    "The rule engine is local and deterministic. Optional AI mode: Groq. Add your Groq API key above (or set GROQ_API_KEY in the server environment); when it is set, Humanize sends your text to Groq. Without it, Humanize uses the rule engine only. Results are a writing aid; third-party detectors are probabilistic and may still flag output. No guarantee of '100% human'.",
+    "Optional AI mode: Groq. Add your Groq API key above (or set GROQ_API_KEY in the server environment); when it is set, Humanize sends your text to Groq for rewriting and checks the result locally before acceptance. Without a key, Humanize uses the local deterministic engine only and processing stays on this machine. Results are a writing aid; third-party detectors are probabilistic and may still flag output. No outcome is guaranteed.",
   ));
   note.append(el("p", "mt-2 text-xs text-[var(--color-text-subtle)]", `Settings file: ${settings.config_path}`));
   host.append(note);
@@ -155,16 +194,16 @@ export async function renderSettings(root: HTMLElement): Promise<void> {
       const patch: Record<string, unknown> = {
         mode: modeSel.value,
         tone: toneSel.value,
+        purpose: purposeSel.value,
         variation_mode: variationSel.value,
         seed: Number(seedInput.value) || 0,
-        target_score: Number(targetInput.value) || 0,
         max_rounds: Number(roundsInput.value) || 1,
         skip_extra_rounds_if_clean: getToggle(cleanToggle),
         keep_unchanged_percent: Number(keepInput.value) || 0,
         locked_keywords,
       };
       const typedKey = groqInput.value.trim();
-      if (typedKey) patch.groq_api_key = typedKey;
+      if (typedKey && typedKey !== MASKED_KEY) patch.groq_api_key = typedKey;
       await api.saveSettings(patch);
       toast("Settings saved.", "success");
       void renderSettings(root);

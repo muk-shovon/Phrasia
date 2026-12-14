@@ -2,7 +2,7 @@
 
 The catalog flags three consecutive sentences with the same opening key. This
 operation handles the adjacent pair by adding a single safe additive connector
-to the later sentence. It never drops a word, changes voice, or rewrites the
+to the later sentence. It never drops a word, changes grammatical voice, or rewrites the
 subject, so the meaning guard is straightforward: all original content remains
 and no new fact is introduced.
 """

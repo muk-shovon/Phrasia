@@ -13,7 +13,9 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Callable
 
-from backend.engine import meaning, sentences, validators
+from backend.config import PURPOSES, REGISTERS
+from backend.core import fact_ledger, quality
+from backend.engine import meaning, protect, sentences, validators
 from backend.engine.lexicon import AUXILIARIES, MODALS, NEGATIONS
 from backend.engine.skill import scan as skill_scan
 
@@ -32,6 +34,8 @@ PROMPT_HEAD = (
 SECOND_PASS = (
     "\n\nThis is the second pass. Compare the current rewrite with the guide and "
     "the original. Find any AI-writing patterns that remain and fix them. "
+    "Do not make further synonym substitutions: a sentence that already reads "
+    "naturally stays as it is. "
     "Keep every fact, name, number, date, quote, URL and code span from the "
     "original. Return only the improved rewrite."
 )
@@ -76,10 +80,11 @@ RETRY_SUFFIX = (
     "quantifier or the length, or it barely changed anything. Keep every number, "
     "name, URL, quote and code span exactly as in the original, keep a similar "
     "length, keep every quantifier and negation (any, all, no, not, never, only), "
-    "keep passive sentences passive, and actually rewrite the wording and "
-    "sentence structure instead of returning the original. Rebuild each "
-    "sentence; keep one exactly as written only when a rewrite would change a "
-    "fact, number, name, quantifier, voice or length."
+    "keep passive sentences passive. Fix the sentences that carry AI "
+    "patterns instead of returning the original wholesale: rebuild those "
+    "sentences, and let sentences that already read naturally stay as "
+    "written. Do not swap ordinary words for rarer synonyms, and add no "
+    "detail the source does not state."
 )
 
 
@@ -87,8 +92,13 @@ RETRY_SUFFIX = (
 # free plan only allows 8,000 tokens per minute, so repairs use these rules.
 COMPACT_RULES = (
     "Rewrite the text so it reads like a careful person wrote it.\n"
-    "- Rebuild every sentence; keep one exactly as written only when a rewrite "
-    "would change a fact.\n"
+    "- Rebuild the sentences that carry AI patterns; a sentence that already "
+    "reads naturally may stay exactly as written.\n"
+    "- Ordinary words stay ordinary: do not swap common words for rarer "
+    "synonyms, and add no detail the source does not state.\n"
+    "- Preserve the proposition: actor, action, receiver, event order, time, "
+    "quantity, negation, certainty and cause/contrast/condition stay the "
+    "same; if unsure, keep the sentence.\n"
     "- Keep every fact, name, number, date, quote, URL and code span exactly.\n"
     "- Keep titles and honorifics (Mr., Mrs., Ms., Dr., Sir) with their name.\n"
     "- Keep the exact action of each verb: resigned stays resigned.\n"
@@ -96,12 +106,148 @@ COMPACT_RULES = (
     "- Keep the same meaning, length and grammatical voice; keep negations, "
     "quantifiers and modals.\n"
     "- Remove filler openers, stock phrases, hedging and inflated words.\n"
-    "- Vary sentence length noticeably: merge short related sentences "
-    "sometimes, split a long one sometimes, and do not start every sentence "
-    "the same way.\n"
+    "- Keep the author's rhythm; vary length and openings only where the "
+    "source is mechanically uniform.\n"
     "- Add no opinions, examples or facts that are not in the source.\n"
+    "- Placeholders like [PHRASIA_PROTECT_0] are protected text: copy each "
+    "exactly once, in the same paragraph and in the same order; never invent, "
+    "drop, duplicate or reorder them.\n"
     "- Return only the rewrite: no preamble, no explanation, no fences."
 )
+
+
+# Legacy tone/intensity values map onto canonical register/strength values.
+_LEGACY_REGISTER = {
+    "casual": "conversational",
+    "professional": "formal",
+    "academic": "formal",
+    "marketing": "direct",
+    "storytelling": "warm",
+}
+_LEGACY_STRENGTH = {
+    "light": "light",
+    "basic": "light",
+    "medium": "standard",
+    "standard": "standard",
+    "heavy": "deep",
+    "aggressive": "deep",
+    "enhanced": "deep",
+    "ninja": "deep",
+    "deep": "deep",
+}
+_PURPOSE_GUIDANCE = {
+    "academic": "Keep claims, evidence and citations precise; improve clarity and grammar; never strengthen a claim beyond the source. Prefer plain exact wording over inflated phrasing; keep the source's uncertainty hedges.",
+    "technical": "Keep terminology, steps and precision exact; prefer clear, unambiguous wording. Technical/design text: keep product, API, version and term names exact and make clarity edits only, no creative restructuring.",
+    "business": "Keep the professional facts and decision points intact; be clear and direct. Lead with the decision or next step where the source does; add no commitments the source does not state.",
+    "email": "Keep the greeting, request and sign-off natural; do not add commitments that are not in the source. Get to the point in the first lines; no warm-up filler.",
+    "blog": "Keep the author's point of view and personality; headings and flow should read naturally. Direct and scannable like a README: keep the author's examples and stance, add no generic conclusions.",
+    "personal": "Keep the author's point of view and emotional intensity; do not flatten feelings into neutral statements. Keep informal register, fragments and abbreviations where the source uses them.",
+    "storytelling": "Keep the narrative point of view, pacing and concrete detail; invent no scenes. Do not explain imagery the source leaves alone.",
+    "marketing": "Use only benefits already in the source; never add unsupported benefits, claims or superlatives. Short plain lines over hype.",
+    "readme": "README: direct and scannable, short explanatory paragraphs; preserve commands, API names and install/usage steps exactly; no marketing hype.",
+    "design_doc": "Design document: precise and neutral; preserve terminology and system relationships; do not simplify away constraints; do not change active/passive voice where it changes responsibility.",
+    "code_comment": "Code comment: concise; explain why, not the obvious what; preserve identifiers, API names, symbols and version numbers; never invent implementation behavior. Keep it a comment, not prose paragraphs.",
+    "slack": "Slack/message: short and direct; preserve intentional informal fragments; do not over-polish into corporate prose.",
+    "general": "Match the kind of text the author wrote: chat stays short and casual, reference and technical text stays precise, ordinary prose stays plain.",
+}
+_REGISTER_GUIDANCE = {
+    "neutral": "Use a neutral register unless the source is clearly more formal or more personal.",
+    "formal": "Use a formal register: complete sentences, no contractions unless the source uses them.",
+    "conversational": "Use a conversational register: contractions and everyday wording are fine.",
+    "friendly": "Use a warm, friendly register without adding jokes or asides the author would not write.",
+    "concise": "Be concise: cut filler and shorten where meaning allows.",
+    "direct": "Be direct: state the point plainly and drop hedging run-ups.",
+    "warm": "Use a warm register while keeping the author's own stance.",
+}
+_STRENGTH_GUIDANCE = {
+    "light": "Rewrite strength light: conservative edits, prefer clarity fixes and keep most sentence structures.",
+    "standard": "Rewrite strength standard: rebuild AI-like sentences thoroughly (structure, rhythm, filler) while leaving natural sentences close to the source; no synonym upgrades or added detail.",
+    "deep": "Rewrite strength deep: restructure AI-like sentences boldly (merge, split and vary openings where mechanical), still keeping every fact, ordinary wording and source specificity.",
+}
+
+# Explicit anti-over-edit contract for every Groq call. The guide carries the
+# pattern catalogue; this procedure carries the operating rules.
+GROQ_OPERATING_PROCEDURE = (
+    "\n\nOperating procedure:\n"
+    "1. Understand the source paragraph.\n"
+    "2. Mark protected facts and propositions.\n"
+    "3. Identify only the sentences that genuinely need improvement.\n"
+    "4. Rewrite those sentences with minimal necessary changes.\n"
+    "5. Check that no new detail, purpose, evaluation or relationship was added.\n"
+    "6. Check that ordinary words were not replaced by showy synonyms.\n"
+    "7. Check sentence rhythm and paragraph flow, then read the complete "
+    "rewrite against the original before returning it.\n"
+    "8. Return only the final text.\n"
+    "Explicit prohibitions: Do not rewrite every sentence. Do not replace "
+    "ordinary words with unusual synonyms. Do not add detail that is not in "
+    "the source. Do not make the text more specific unless the source "
+    "already contains that specificity. Do not introduce \"used to...\" "
+    "explanations or implied purposes not stated in the source. Do not "
+    "transform a simple noun phrase into an ornamental appositive just to "
+    "make it look different. Do not add words such as nutritious, "
+    "primarily, assorted, processed, domesticated or notable unless they "
+    "are necessary and supported by the source; if the source itself "
+    "contains them as decoration, delete them or use the plain word — "
+    "preserve the proposition, not the AI wording. Prefer the ordinary word "
+    "when it is already clear. Prefer one clean structural change over many "
+    "lexical substitutions. Preserve natural sentences unchanged when no "
+    "improvement is needed. Keep repeated nouns when repeating the noun is "
+    "clearer than cycling synonyms."
+)
+
+
+def normalize_purpose(value: object) -> str:
+    text = str(value or "").strip().lower()
+    return text if text in PURPOSES else "general"
+
+
+def normalize_register(value: object) -> str:
+    text = str(value or "").strip().lower()
+    if text in REGISTERS:
+        return text
+    return _LEGACY_REGISTER.get(text, "neutral")
+
+
+def normalize_strength(value: object) -> str:
+    text = str(value or "").strip().lower()
+    return _LEGACY_STRENGTH.get(text, "standard")
+
+
+def local_tone_for(purpose: object, tone: object) -> str:
+    """Map canonical purpose+register back to a local-engine tone preset."""
+    purpose_name = normalize_purpose(purpose)
+    if purpose_name in {"academic", "technical"}:
+        return "academic"
+    if purpose_name == "marketing":
+        return "marketing"
+    if purpose_name == "storytelling":
+        return "storytelling"
+    if purpose_name == "slack":
+        return "casual"
+    if purpose_name in {"readme", "design_doc", "code_comment"}:
+        return "professional"
+    register = normalize_register(tone)
+    return "casual" if register in {"conversational", "friendly", "warm"} else "professional"
+
+
+def _purpose_tone_section(purpose: object, tone: object, strength: object) -> str:
+    """Prompt section for purpose/register/strength (defaults stay silent)."""
+    purpose_name = normalize_purpose(purpose)
+    register = normalize_register(tone) if tone else "neutral"
+    strength_name = normalize_strength(strength) if strength else "standard"
+    if purpose_name == "general" and register == "neutral" and strength_name == "standard":
+        return ""
+    return (
+        f"\n\nPurpose: {purpose_name}. Tone/register: {register}. "
+        f"Rewrite strength: {strength_name}.\n"
+        "- Purpose and tone guide register and structure only; they never add, "
+        "invent or change facts, claims, names or numbers.\n"
+        "- If purpose or tone conflict with the author's evident formality, "
+        "the author's formality wins.\n"
+        f"- {_PURPOSE_GUIDANCE[purpose_name]}\n"
+        f"- {_REGISTER_GUIDANCE[register]}\n"
+        f"- {_STRENGTH_GUIDANCE[strength_name]}"
+    )
 
 
 @lru_cache(maxsize=1)
@@ -118,8 +264,13 @@ def system_prompt(
     second_pass: bool = False,
     hints: list[str] | None = None,
     compact: bool = False,
+    purpose: object = "general",
+    tone: object = None,
+    strength: object = "standard",
 ) -> str:
     prompt = PROMPT_HEAD + "\n\n" + (COMPACT_RULES if compact else guide())
+    prompt += _purpose_tone_section(purpose, tone, strength)
+    prompt += GROQ_OPERATING_PROCEDURE
     if second_pass:
         prompt += SECOND_PASS
     if retry:
@@ -174,16 +325,36 @@ def failure_hints(source: str, candidate: str) -> list[str]:
         hints.append(
             "keep the exact action of these verbs: " + ", ".join(missing_actions)
         )
-    kept = unchanged_sentences(source, candidate)
+    kept = _unchanged_tell_sentences(source, candidate)
     if kept:
         hints.append(
             "these sentences were kept word for word; rewrite them: "
-            + " / ".join(sentence[:100] for sentence in kept)
+            + " / ".join(sentence[:100] for sentence in kept[:2])
         )
     source_words = len(source.split())
     candidate_words = len(candidate.split())
     if source_words >= 4 and not 0.55 <= candidate_words / max(source_words, 1) <= 1.45:
         hints.append(f"keep a similar length (the original has {source_words} words)")
+    # Ledger kinds the checks above do not name precisely (modals, dates,
+    # percentages/units, ordering, relations, hedges, added claims).
+    ledger_issues = fact_ledger.compare_fact_ledgers(
+        fact_ledger.build_fact_ledger(source),
+        fact_ledger.build_fact_ledger(candidate),
+        source_text=source,
+        candidate_text=candidate,
+    )
+    hint_kinds = {
+        "missing_modal", "changed_modal", "missing_percentage",
+        "missing_unit", "changed_date", "possible_event_order_change",
+        "possible_subject_object_change", "possible_entity_order_change",
+        "possible_temporal_order_change", "possible_action_object_change",
+        "date_event_order_changed", "role_swap", "hedge_change",
+        "added_claim", "content_dropped", "layout_change",
+        "possible_proposition_change",
+    }
+    for issue in ledger_issues:
+        if issue.kind in hint_kinds:
+            hints.append(f"fact check ({issue.kind}): {issue.detail}")
     return hints
 
 
@@ -244,6 +415,40 @@ def unchanged_sentences(source: str, candidate: str, limit: int = 2) -> list[str
     return kept
 
 
+def _unchanged_tell_sentences(source: str, candidate: str) -> list[str]:
+    """Copied sentences that still carry a tier-A AI-pattern tell.
+
+    A copied sentence with no strong tell is a sentence a human editor
+    would leave alone; forcing a change there only produces synonym swaps.
+    Weak tells alone never force a change either: a real list (grass, hay,
+    leaves...) scans as a triad but is content, not a pattern. Copied
+    sentences with a tier-A tell still fail the strict gate and go to repair.
+    """
+    kept = unchanged_sentences(source, candidate, limit=99)
+    if not kept:
+        return []
+    flagged: list[str] = []
+    for sentence in kept:
+        try:
+            tells = skill_scan.scan(sentence, _SCAN_OPTIONS)
+        except Exception:
+            tells = []
+        if any(str(tell.get("tier")) == "A" for tell in tells):
+            flagged.append(sentence)
+    return flagged
+
+
+def _strong_tell_count(text: str) -> int:
+    """Tier-A pattern tells in a text (weak tells alone never count)."""
+    try:
+        return sum(
+            1 for tell in skill_scan.scan(text or "", _SCAN_OPTIONS)
+            if str(tell.get("tier")) == "A"
+        )
+    except Exception:
+        return 0
+
+
 # Words that change what the sentence claims. Stylistic quantifiers ("very",
 # "often", "usually") are deliberately absent: dropping them is a normal
 # cleanup, not a meaning change.
@@ -280,17 +485,7 @@ def _missing_names(source: str, candidate: str) -> list[str]:
 
 
 # Actions whose exact meaning must survive: a resignation is not a departure.
-_ACTIONS = {
-    "resign", "resigned", "resigns", "resigning",
-    "hire", "hired", "hires", "hiring",
-    "approve", "approved", "approves", "approving",
-    "reject", "rejected", "rejects", "rejecting",
-    "terminate", "terminated", "terminates",
-    "promote", "promoted", "promotes",
-    "transfer", "transferred", "transfers",
-    "sign", "signed", "signs", "signing",
-    "cancel", "cancelled", "canceled", "cancels",
-}
+_ACTIONS = fact_ledger.ACTION_WORDS
 
 
 def _missing_actions(source: str, candidate: str) -> list[str]:
@@ -299,11 +494,6 @@ def _missing_actions(source: str, candidate: str) -> list[str]:
         word for word in _words_lower(source)
         if word in _ACTIONS and word[:4] not in candidate_stems
     })
-
-
-def _name_set(text: str) -> set[str]:
-    """Proper names, ignoring honorifics: dropping 'Mr.' keeps the same person."""
-    return {name.lower() for name in meaning._names(text)} - _TITLES
 
 
 def _change_ratio(source: str, candidate: str) -> float:
@@ -343,9 +533,12 @@ def _anchor_checks_ok(source: str, candidate: str) -> bool:
     # An echo or a punctuation-only edit is not a rewrite.
     if _words_lower(source) == _words_lower(candidate):
         return False
-    # A rewrite that keeps almost every word is not worth sending to a model.
+    # No forced minimum edit distance: a small edit is fine when it removes
+    # a strong AI-pattern tell. A tiny edit that removes nothing (e.g. one
+    # synonym swap) is not a rewrite.
     if len(_words_lower(source)) >= 12 and _change_ratio(source, candidate) < 0.10:
-        return False
+        if _strong_tell_count(candidate) >= _strong_tell_count(source):
+            return False
     if not _no_infinitive_fragments(candidate):
         return False
     if Counter(_NUMBER.findall(source)) != Counter(_NUMBER.findall(candidate)):
@@ -366,6 +559,18 @@ def _anchor_checks_ok(source: str, candidate: str) -> bool:
         if src_tokens.count(word) != cand_tokens.count(word):
             if word in src_tokens and not meaning._set_match(word, cand_set):
                 return False
+    # Structured fact ledger: build the source ledger once and compare the
+    # candidate against it. Symmetric negation/modal/quantifier counts,
+    # dates, percentages/units, protected spans and exact actions are hard;
+    # ordering, relations, hedges and added-claim risks are soft warnings.
+    ledger_issues = fact_ledger.compare_fact_ledgers(
+        fact_ledger.build_fact_ledger(source),
+        fact_ledger.build_fact_ledger(candidate),
+        source_text=source,
+        candidate_text=candidate,
+    )
+    if any(issue.severity == "hard" for issue in ledger_issues):
+        return False
     source_words = len(source.split())
     candidate_words = len(candidate.split())
     if source_words >= 4 and not 0.55 <= candidate_words / max(source_words, 1) <= 1.45:
@@ -485,6 +690,11 @@ def rewrite_paragraphs(
 ) -> tuple[str, int, list[int], list[str]]:
     """Two-pass rewrite per paragraph, then checks, retry and fallback.
 
+    Legacy path: production humanizing uses rewrite_document (batched,
+    because two passes per paragraph does not fit the free-plan token
+    budget). Kept for tests and as a reference implementation; do not
+    delete without checking test_ai_mode coverage of the two-pass flow.
+
     Returns (new_text, ai_paragraphs, fallback_indexes, fallback_reasons).
     Indexes count only paragraphs (separators excluded), starting at 1.
     """
@@ -541,29 +751,134 @@ def rewrite_paragraphs(
 
 
 _DOC_INSTRUCTIONS = (
-    "Rewrite every paragraph below, in the same order. Rebuild each sentence; "
-    "do not return the original wording. Keep the paragraph boundaries. Return "
-    "each rewritten paragraph inside its own <p>...</p> tag and nothing else.\n\n"
+    "Edit every paragraph below, in the same order. Rebuild the sentences "
+    "that carry AI patterns (stock openers, filler, inflated words, "
+    "mechanical rhythm); a sentence that already reads naturally may be "
+    "returned as written, but do not return a whole paragraph unchanged. "
+    "Keep ordinary words ordinary: do not swap common words for rarer "
+    "synonyms or add detail the source does not state. Preserve each "
+    "proposition: who does what to whom, when, where, how much, negation, "
+    "certainty and cause/contrast/condition must stay identical. Keep the "
+    "paragraph boundaries. Return each edited paragraph inside its own "
+    "<p>...</p> tag "
+    "and nothing else.\n\n"
     "Example:\n"
     "<p>In today's fast-paced world, teams need robust tools. Furthermore, these "
     "tools enable seamless collaboration.</p>\n"
     "<p>Teams today need tools that work. Good tools also make working together "
     "easier.</p>\n\n"
-    "Not one sentence may come back word for word. Vary sentence lengths "
-    "noticeably: merge some short sentences, split some long ones, and vary "
-    "how sentences open."
+    "A sentence with an AI pattern may not come back word for word. Vary "
+    "sentence lengths only where the source is mechanically uniform. "
+    "Placeholders like [PHRASIA_PROTECT_0] are protected "
+    "text: copy each exactly once, in the same paragraph and in the same "
+    "order; never invent, drop, duplicate or reorder them."
 )
 _BATCH_CHARS = 7000
 _TAG = re.compile(r"<p>\s*(.*?)\s*</p>", re.S | re.I)
 _FENCED = re.compile(r"```[a-zA-Z0-9_-]*\s*(.*?)```", re.S)
 
 
-def document_system_prompt() -> str:
-    return system_prompt() + "\n\n" + _DOC_INSTRUCTIONS
+def document_system_prompt(
+    *, purpose: object = "general", tone: object = None, strength: object = "standard"
+) -> str:
+    return (
+        system_prompt(purpose=purpose, tone=tone, strength=strength)
+        + "\n\n" + _DOC_INSTRUCTIONS
+    )
 
 
 def _batch_message(sources: list[str]) -> str:
     return "\n\n".join(f"<p>{source}</p>" for source in sources)
+
+
+_PLACEHOLDER_RE = re.compile(r"\[PHRASIA_PROTECT_(\d+)\]")
+_MASK_TOKEN_RE = re.compile(r"\[PHRASIA_PROTECT_\d+\]|\x00PROTECT\d+\x00")
+
+
+def _mask_paragraph(
+    text: str, locked_keywords: list[str] | None = None
+) -> tuple[str, list[protect.Span]]:
+    """Mask protected spans before sending a paragraph to Groq.
+
+    Reuses protect.py (URLs, emails, citations, measurements, quotes,
+    code). Pure-% measurements are left visible: the fact ledger already
+    hard-validates percentages, and visible spans can move with clause
+    reordering. Plain numbers/dates also stay visible for the same reason
+    and are hard-checked by the ledger. Locked keywords are masked last.
+    Placeholders are renumbered in order of appearance.
+    """
+    masked, base_spans = protect.extract(text)
+    entries: list[tuple[str, str]] = []
+    for span in base_spans:
+        if span.original.strip().endswith("%"):
+            masked = masked.replace(span.placeholder, span.original, 1)
+        else:
+            entries.append((span.placeholder, span.original))
+
+    locked = [kw.strip() for kw in (locked_keywords or []) if kw and kw.strip()]
+    if locked:
+        placeholder_ranges = [
+            (m.start(), m.end()) for m in _PLACEHOLDER_RE.finditer(masked)
+        ]
+        occurrences: list[tuple[int, int, str]] = []
+        for keyword in locked:
+            for match in re.finditer(re.escape(keyword), masked, re.IGNORECASE):
+                if any(match.start() < end and match.end() > start
+                       for start, end in placeholder_ranges):
+                    continue
+                if any(match.start() < end and match.end() > start
+                       for start, end, _orig in occurrences):
+                    continue
+                occurrences.append((match.start(), match.end(), match.group(0)))
+        occurrences.sort()
+        if occurrences:
+            rebuilt: list[str] = []
+            cursor = 0
+            for index, (start, end, original) in enumerate(occurrences):
+                rebuilt.append(masked[cursor:start])
+                token = f"\x00PROTECT{index}\x00"
+                rebuilt.append(token)
+                entries.append((token, original))
+                cursor = end
+            rebuilt.append(masked[cursor:])
+            masked = "".join(rebuilt)
+
+    token_to_original = dict(entries)
+    ordered: list[protect.Span] = []
+    mapping: dict[str, protect.Span] = {}
+
+    def renumber(match: re.Match[str]) -> str:
+        token = match.group(0)
+        if token not in mapping:
+            span = protect.Span(f"[PHRASIA_PROTECT_{len(ordered)}]", token_to_original[token])
+            mapping[token] = span
+            ordered.append(span)
+        return mapping[token].placeholder
+
+    masked = _MASK_TOKEN_RE.sub(renumber, masked)
+    return masked, ordered
+
+
+def _restore_paragraph(
+    candidate: str, spans: list[protect.Span]
+) -> str | None:
+    """Restore masked spans; None unless each placeholder appears once, in order."""
+    if not spans:
+        return candidate
+    if [int(n) for n in _PLACEHOLDER_RE.findall(candidate)] != list(range(len(spans))):
+        return None
+    restored = candidate
+    for span in spans:
+        restored = restored.replace(span.placeholder, span.original, 1)
+    return restored
+
+
+def _placeholder_hint(spans: list[protect.Span]) -> str:
+    tokens = ", ".join(span.placeholder for span in spans)
+    return (
+        "protected placeholder(s) must appear exactly once, in the same "
+        f"order: {tokens}"
+    )
 
 
 def _plain_punctuation(text: str) -> str:
@@ -612,15 +927,18 @@ def _repair_message(
     failing: list[tuple[int, str, list[str]]], *, stronger: bool = False
 ) -> str:
     lines = [
-        "Rewrite each paragraph below from scratch, using only its facts. Do not "
-        "copy any sentence: every sentence needs new wording and structure. Wrap "
-        "each rewritten paragraph in paragraph tags, in the same order, and "
-        "return nothing else.",
+        "Rewrite each paragraph below from scratch, using only its facts. "
+        "Rebuild the sentences that carry AI patterns; sentences that "
+        "already read naturally may stay as written, but do not return a "
+        "whole paragraph unchanged. Keep ordinary words ordinary: no rarer "
+        "synonyms, no added detail. Wrap each rewritten paragraph in "
+        "paragraph tags, in the same order, and return nothing else.",
     ]
     if stronger:
         lines.append(
-            "The last attempt copied whole sentences. This time every sentence "
-            "must be worded and structured differently."
+            "The last attempt copied sentences that still contain AI "
+            "patterns. Rebuild those sentences; keep natural wording "
+            "elsewhere and do not swap ordinary words for rarer synonyms."
         )
     lines.append("")
     for number, (_index, source, hints) in enumerate(failing, start=1):
@@ -631,16 +949,26 @@ def _repair_message(
 
 
 def _strict_accept(source: str, candidate: str) -> str | None:
-    """Accept only when no sentence came back word for word."""
-    if unchanged_sentences(source, candidate):
+    """Accept when no AI-pattern sentence came back word for word.
+
+    Natural sentences may stay exactly as written; only copied sentences
+    that still carry a tell are sent back for repair.
+    """
+    if _words_lower(source) == _words_lower(candidate):
+        # A paragraph with no strong tell needs no rewrite at all; returning
+        # it unchanged is the correct conservative result.
+        return candidate.strip() if _strong_tell_count(source) == 0 else None
+    if _unchanged_tell_sentences(source, candidate):
         return None
     return _accept_paragraph(source, candidate)
 
 
 _LEFT_SENTENCE_PROMPT = (
     "Rewrite each sentence below. Keep every name, number, date, quote and the "
-    "meaning; use new wording and structure. Wrap each rewritten sentence in "
-    "paragraph tags, in the same order, and return nothing else."
+    "meaning; change the structure enough to remove its AI patterns without "
+    "swapping ordinary words for rarer synonyms or adding detail. Wrap each "
+    "rewritten sentence in paragraph tags, in the same order, and return "
+    "nothing else."
 )
 
 
@@ -661,28 +989,48 @@ def _rewrite_leftovers(
     candidate: str,
     chat_fn: ChatFn,
     alt_chat_fn: ChatFn | None = None,
+    locked_keywords: list[str] | None = None,
+    purpose: object = "general",
+    tone: object = None,
+    strength: object = "standard",
 ) -> str | None:
-    """Rewrite only the sentences the model copied, then splice them back."""
-    kept = unchanged_sentences(source, candidate, limit=99)
+    """Rewrite only copied sentences that still carry a tell, then splice back."""
+    kept = _unchanged_tell_sentences(source, candidate)
     if not kept:
         return None
-    prompt = _LEFT_SENTENCE_PROMPT + "\n\n" + "\n".join(f"<p>{s}</p>" for s in kept)
+    masked_kept: list[str] = []
+    spans_per_sentence: list[list[protect.Span]] = []
+    for sentence in kept:
+        masked, spans = _mask_paragraph(sentence, locked_keywords)
+        masked_kept.append(masked)
+        spans_per_sentence.append(spans)
+    prompt = _LEFT_SENTENCE_PROMPT + "\n\n" + "\n".join(f"<p>{s}</p>" for s in masked_kept)
     stronger = (
-        "\n\nYour last answer copied a sentence word for word. Change the "
-        "structure of every sentence, not just one word."
+        "\n\nYour last answer copied a sentence that still has an AI "
+        "pattern. Rebuild that sentence's structure; do not just swap a word."
     )
     for position, chat in enumerate((chat_fn, alt_chat_fn)):
         if chat is None:
             continue
         try:
             reply = chat(
-                system_prompt(compact=True), prompt + (stronger if position else "")
+                system_prompt(
+                    compact=True, purpose=purpose, tone=tone, strength=strength
+                ),
+                prompt + (stronger if position else ""),
             )
         except AiRewriteFailed:
             continue
-        rewrites = _parse_tagged(reply, len(kept))
-        if rewrites is None:
+        masked_rewrites = _parse_tagged(reply, len(kept))
+        if masked_rewrites is None:
             continue
+        rewrites = [
+            _restore_paragraph(masked, spans)
+            for masked, spans in zip(masked_rewrites, spans_per_sentence)
+        ]
+        if any(rewrite is None for rewrite in rewrites):
+            continue
+        rewrites = [rewrite for rewrite in rewrites if rewrite is not None]
         if any(_words_lower(a) == _words_lower(b) for a, b in zip(kept, rewrites)):
             continue
         if any(
@@ -691,7 +1039,7 @@ def _rewrite_leftovers(
         ):
             continue
         spliced = _splice_sentences(candidate, kept, rewrites)
-        if unchanged_sentences(source, spliced, limit=1):
+        if _unchanged_tell_sentences(source, spliced):
             continue
         if validate_candidate(source, spliced):
             return spliced
@@ -709,6 +1057,189 @@ def _accept_paragraph(source: str, candidate: str) -> str | None:
     return None
 
 
+# Above this over-edit score a rewrite is treated as over-edited, so the
+# safe local rewrite wins instead of chasing maximum change.
+_OVER_EDIT_LIMIT = 50.0
+
+
+# Repair trigger is deliberately above the ranking limit: over-edit scores
+# are noisy on short paragraphs, so only clearly synonym-heavy candidates
+# are sent back here. Pool ranking still prefers the safe local rewrite
+# above _OVER_EDIT_LIMIT when candidates actually compete.
+_OVEREDIT_REPAIR_LIMIT = 70.0
+
+
+def _overedit_hint(
+    source: str,
+    candidate: str,
+    *,
+    strength: object = "standard",
+    purpose: object = "general",
+    tone: object = None,
+) -> str | None:
+    """Repair hint when a fact-valid candidate is synonym-heavy over-editing."""
+    try:
+        value = quality.signals(
+            source,
+            candidate,
+            purpose=normalize_purpose(purpose),
+            register=normalize_register(tone),
+            strength=normalize_strength(strength),
+        )
+    except Exception:
+        return None
+    new_words = fact_ledger._new_content_words(source, candidate)
+    new_ratio = len(new_words) / max(1, len(set(_words_lower(candidate))))
+    # Short paragraphs make the score noisy, so wholesale synonym cycling
+    # counts too: many distinct content words that appear nowhere in the
+    # source are over-editing even when the score stays moderate.
+    wholesale = len(new_words) >= 12 and new_ratio > 0.30
+    if value.over_edit_score <= _OVEREDIT_REPAIR_LIMIT and not wholesale:
+        return None
+    return (
+        "over-edited: ordinary words were swapped for rarer synonyms or "
+        "details were added; keep the source wording except where a "
+        "sentence carries an AI pattern"
+    )
+
+
+_EMBELLISHMENT_WORDS = {
+    "nutritious", "primarily", "assorted", "processed", "domesticated",
+    "notable", "swat",
+}
+# "notable" stays out of the retained set: when the source's own claim is
+# that something is notable, deleting it would change the proposition.
+_AI_VOCAB_WORDS = (_EMBELLISHMENT_WORDS - {"notable"}) | {
+    "delve", "leverage", "leverages", "utilize", "utilizes", "pivotal",
+    "seamless", "robust", "tapestry", "testament", "synergy", "landscape",
+    "showcase", "showcases", "foster", "fosters", "crucial", "vital",
+    "groundbreaking", "cutting-edge", "streamline", "streamlines",
+}
+# Accurate contexts where a word like "robust" or "processed" can be a real
+# technical term: the retained-vocabulary audit stays out of the way there.
+_TECHNICAL_PURPOSES = {"technical", "design_doc", "code_comment", "academic"}
+
+
+def _final_audit_hint(
+    source: str,
+    candidate: str,
+    *,
+    purpose: object = "general",
+    locked_keywords: object = (),
+) -> str | None:
+    """Hint when an accepted candidate still carries a tier-A pattern.
+
+    Weak tells alone do not trigger this: a triad or a dash can be the
+    author's own rhythm. Tier-A tells (e.g. copula dodges like "serves as"
+    introduced by the rewrite itself), unsupported embellishment words,
+    retained AI vocabulary (even when the source itself contained it), and
+    a lowercase sentence start go back for one repair pass.
+    """
+    try:
+        tells = skill_scan.scan(candidate or "", _SCAN_OPTIONS)
+    except Exception:
+        return None
+    strong = [tell for tell in tells if str(tell.get("tier")) == "A"]
+    parts: list[str] = []
+    try:
+        added = set(fact_ledger._new_content_words(source, candidate)) & _EMBELLISHMENT_WORDS
+    except Exception:
+        added = set()
+    if added:
+        parts.append(
+            "remove unsupported embellishment words ("
+            + ", ".join(sorted(added)) + ")"
+        )
+    if normalize_purpose(purpose) not in _TECHNICAL_PURPOSES:
+        locked = {str(word).strip().lower() for word in (locked_keywords or ()) if str(word).strip()}
+        retained = {
+            word for word in set(_words_lower(candidate))
+            if word in _AI_VOCAB_WORDS and word not in added and word not in locked
+        }
+        if retained:
+            parts.append(
+                "replace AI vocabulary with plain words or delete ("
+                + ", ".join(sorted(retained)) + ")"
+            )
+    stripped = (candidate or "").lstrip()
+    first_alpha = next((ch for ch in stripped if ch.isalpha()), "")
+    if first_alpha.islower() and first_alpha != "i":
+        parts.append("start sentences with a capital letter")
+    if not strong and not parts:
+        return None
+    seen: set[tuple[str, str]] = set()
+    for tell in strong:
+        key = (str(tell.get("id", "")), str(tell.get("snippet", "")))
+        if key in seen:
+            continue
+        seen.add(key)
+        parts.append(f"remove the '{key[0]}' pattern in \"{key[1]}\"")
+        if len(parts) >= 3:
+            break
+    return "final audit: " + "; ".join(parts) + ", without changing facts or upgrading ordinary words"
+
+
+def _rank_pool(
+    source: str,
+    pool: list[tuple[str, str]],
+    *,
+    strength: object = "standard",
+    purpose: object = "general",
+    tone: object = None,
+) -> list[quality.RankedCandidate]:
+    """Rank candidates after the hard gate.
+
+    AI candidates must still pass the anchor checks; the local rule-engine
+    output is the safe fallback and competes whenever it is a real rewrite.
+    Ranking is deterministic for a fixed input and does not chase the lowest
+    AI-pattern score on its own. When the best AI rewrite is over-edited, the
+    best safe local rewrite wins even if its composite is lower.
+    """
+    safe: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    for text, provider in pool:
+        candidate = (text or "").strip()
+        if not candidate:
+            continue
+        key = _sentence_key(candidate)
+        if key in seen:
+            continue
+        if provider == "ai" and not _anchor_checks_ok(source, candidate):
+            continue
+        seen.add(key)
+        safe.append((candidate, provider))
+    if not safe:
+        return []
+    # A local fallback that barely changes the source must not outrank a real
+    # AI rewrite just because it preserves every word. It is only the safe
+    # fallback when no valid rewrite exists.
+    if any(provider == "ai" for _text, provider in safe):
+        source_strong = _strong_tell_count(source)
+        safe = [
+            (text, provider)
+            for text, provider in safe
+            if provider == "ai"
+            or quality.change_ratio(source, text) >= 0.10
+            or _strong_tell_count(text) < source_strong
+        ]
+    ranked = quality.rank(
+        source,
+        safe,
+        strength=normalize_strength(strength),
+        purpose=normalize_purpose(purpose),
+        register=normalize_register(tone),
+    )
+    ai_best = next((item for item in ranked if item.provider == "ai"), None)
+    local_best = next((item for item in ranked if item.provider == "local"), None)
+    accepted = ai_best
+    if ai_best is not None and ai_best.signals.over_edit_score > _OVER_EDIT_LIMIT:
+        accepted = local_best or ai_best
+    if accepted is not None and accepted is not ranked[0]:
+        rest = [item for item in ranked if item is not accepted]
+        return [accepted, *rest]
+    return ranked
+
+
 def rewrite_document(
     text: str,
     *,
@@ -716,6 +1247,10 @@ def rewrite_document(
     fallback: Callable[[str], str],
     on_progress: Callable[[str, int, int, str], None] | None = None,
     alt_chat_fn: ChatFn | None = None,
+    locked_keywords: list[str] | None = None,
+    purpose: object = "general",
+    tone: object = None,
+    strength: object = "standard",
 ) -> tuple[str, int, list[int], list[str]]:
     """Rewrite the whole text in batched calls, then repair what failed.
 
@@ -748,34 +1283,101 @@ def rewrite_document(
                 "ai", processed, total,
                 f"Rewriting {len(batch)} paragraph(s) with Groq",
             )
+        spans_by_number: dict[int, list[protect.Span]] = {}
+        masked_sources: list[str] = []
+        for number, source in batch:
+            masked, spans = _mask_paragraph(source, locked_keywords)
+            masked_sources.append(masked)
+            spans_by_number[number] = spans
         candidates: list[str] | None = None
         failure = "the rewrite failed its checks"
+        transport_failed = False
         try:
             reply = chat_fn(
-                document_system_prompt(), _batch_message([source for _n, source in batch])
+                document_system_prompt(purpose=purpose, tone=tone, strength=strength),
+                _batch_message(masked_sources),
             )
             candidates = _parse_tagged(reply, len(batch))
             if candidates is None:
                 failure = "the model returned an unexpected paragraph format"
         except AiRewriteFailed as exc:
             failure = exc.reason
-        if candidates is None:
+            transport_failed = True
+        failing: list[tuple[int, str, list[str]]] = []
+        attempts: dict[int, list[str]] = {}
+        if candidates is None and transport_failed:
+            # Rate limit or network: keep the existing whole-batch fallback
+            # (retrying would hit the same wall paragraph by paragraph).
             for number, source in batch:
                 fallback_indexes.append(number)
                 fallback_reasons.append(failure)
                 output[number] = fallback(source)
             processed += len(batch)
             continue
-        failing: list[tuple[int, str, list[str]]] = []
-        attempts: dict[int, list[str]] = {}
-        for (number, source), candidate in zip(batch, candidates):
-            accepted = _strict_accept(source, candidate)
-            if accepted is not None:
-                output[number] = accepted
-                ai_done += 1
-            else:
-                attempts[number] = [candidate]
-                failing.append((number, source, failure_hints(source, candidate)))
+        if candidates is None:
+            # Malformed reply (wrong paragraph count or broken tags): do not
+            # drop the batch. Retry each paragraph on its own — one call per
+            # paragraph, sequentially — so the mapping stays unambiguous.
+            for (number, source), masked in zip(batch, masked_sources):
+                single: str | None = None
+                if len(batch) > 1:
+                    try:
+                        reply = chat_fn(
+                            system_prompt(
+                                compact=True, purpose=purpose,
+                                tone=tone, strength=strength,
+                            ),
+                            _repair_message([(number, masked, [])]),
+                        )
+                        single_parts = _parse_tagged(reply, 1)
+                    except AiRewriteFailed as exc:
+                        failure = exc.reason
+                        single_parts = None
+                    if single_parts:
+                        single = _restore_paragraph(
+                            single_parts[0], spans_by_number[number]
+                        )
+                if single is None:
+                    attempts[number] = []
+                    failing.append((number, source, [failure]))
+                    continue
+                accepted = _strict_accept(source, single)
+                fail_hint = _overedit_hint(
+                    source, accepted, strength=strength, purpose=purpose, tone=tone
+                ) if accepted else None
+                if accepted is not None and fail_hint is None:
+                    fail_hint = _final_audit_hint(source, accepted, purpose=purpose, locked_keywords=locked_keywords or ())
+                if accepted is not None and fail_hint is None:
+                    output[number] = accepted
+                    ai_done += 1
+                else:
+                    attempts[number] = [single]
+                    failing.append(
+                        (number, source, [fail_hint] if fail_hint else failure_hints(source, single))
+                    )
+        else:
+            for (number, source), masked_candidate in zip(batch, candidates):
+                candidate = _restore_paragraph(masked_candidate, spans_by_number[number])
+                if candidate is None:
+                    attempts[number] = []
+                    failing.append(
+                        (number, source, [_placeholder_hint(spans_by_number[number])])
+                    )
+                    continue
+                accepted = _strict_accept(source, candidate)
+                fail_hint = _overedit_hint(
+                    source, accepted, strength=strength, purpose=purpose, tone=tone
+                ) if accepted else None
+                if accepted is not None and fail_hint is None:
+                    fail_hint = _final_audit_hint(source, accepted, purpose=purpose, locked_keywords=locked_keywords or ())
+                if accepted is not None and fail_hint is None:
+                    output[number] = accepted
+                    ai_done += 1
+                else:
+                    attempts[number] = [candidate]
+                    failing.append(
+                        (number, source, [fail_hint] if fail_hint else failure_hints(source, candidate))
+                    )
         pending = failing
         repair_failure = ""
         for attempt in range(2):
@@ -787,10 +1389,18 @@ def rewrite_document(
                     f"Rewriting {len(pending)} paragraph(s) that still matched the original",
                 )
             repaired: list[str] | None = None
+            masked_pending: list[tuple[int, str, list[str]]] = []
+            repair_spans: dict[int, list[protect.Span]] = {}
+            for number, source, hints in pending:
+                masked, spans = _mask_paragraph(source, locked_keywords)
+                masked_pending.append((number, masked, hints))
+                repair_spans[number] = spans
             try:
                 reply = chat_fn(
-                    system_prompt(compact=True),
-                    _repair_message(pending, stronger=attempt == 1),
+                    system_prompt(
+                        compact=True, purpose=purpose, tone=tone, strength=strength
+                    ),
+                    _repair_message(masked_pending, stronger=attempt == 1),
                 )
                 repaired = _parse_tagged(reply, len(pending))
             except AiRewriteFailed as exc:
@@ -798,15 +1408,26 @@ def rewrite_document(
             if repaired is None:
                 break
             still: list[tuple[int, str, list[str]]] = []
-            for (number, source, hints), candidate in zip(pending, repaired):
+            for (number, source, hints), masked_candidate in zip(pending, repaired):
+                candidate = _restore_paragraph(masked_candidate, repair_spans[number])
+                if candidate is None:
+                    still.append(
+                        (number, source, [_placeholder_hint(repair_spans[number])])
+                    )
+                    continue
                 attempts.setdefault(number, []).append(candidate)
                 accepted = _strict_accept(source, candidate)
-                if accepted is not None:
+                fail_hint = _overedit_hint(
+                    source, accepted, strength=strength, purpose=purpose, tone=tone
+                ) if accepted else None
+                if accepted is not None and fail_hint is None:
+                    fail_hint = _final_audit_hint(source, accepted, purpose=purpose, locked_keywords=locked_keywords or ())
+                if accepted is not None and fail_hint is None:
                     output[number] = accepted
                     ai_done += 1
                 else:
                     still.append(
-                        (number, source, failure_hints(source, candidate) or hints)
+                        (number, source, [fail_hint] if fail_hint else (failure_hints(source, candidate) or hints))
                     )
             pending = still
         for number, source, hints in pending:
@@ -823,24 +1444,43 @@ def rewrite_document(
                 else ""
             )
             fixed = (
-                _rewrite_leftovers(source, candidate, chat_fn, alt_chat_fn)
+                _rewrite_leftovers(
+                    source, candidate, chat_fn, alt_chat_fn,
+                    locked_keywords=locked_keywords,
+                    purpose=purpose, tone=tone, strength=strength,
+                )
                 if candidate
                 else None
             )
-            accepted = (
-                fixed
-                or _best_anchor_accepted(source, tried)
-                or (_accept_paragraph(source, candidate) if candidate else None)
+            # Rank every candidate that survived the hard gate. The local
+            # rule-engine output is the safe fallback and always competes;
+            # it only wins when it is genuinely the better rewrite.
+            pool: list[tuple[str, str]] = [
+                (text, "ai") for text in tried
+            ]
+            if fixed:
+                pool.append((fixed, "ai"))
+            best_anchor = _best_anchor_accepted(source, tried)
+            if best_anchor:
+                pool.append((best_anchor, "ai"))
+            merged = _accept_paragraph(source, candidate) if candidate else None
+            if merged:
+                pool.append((merged, "ai"))
+            fallback_text = fallback(source)
+            pool.append((fallback_text, "local"))
+            ranked = _rank_pool(
+                source, pool, strength=strength, purpose=purpose, tone=tone
             )
-            if accepted is not None:
-                output[number] = accepted
+            chosen = ranked[0] if ranked else None
+            if chosen is not None and chosen.provider == "ai":
+                output[number] = chosen.text
                 ai_done += 1
             else:
                 fallback_indexes.append(number)
                 fallback_reasons.append(
                     repair_failure or "; ".join(hints[:3]) or "the rewrite failed its checks"
                 )
-                output[number] = fallback(source)
+                output[number] = fallback_text
         processed += len(batch)
     rebuilt: list[str] = []
     index = 0

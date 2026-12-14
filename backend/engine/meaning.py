@@ -3,7 +3,7 @@
 Numbers, names, negations, hedges, quantifiers, technical terms and locked
 keywords must be preserved or replaced only by whitelisted equivalents. Every
 original content word is kept, mapped, or removed only if on the filler
-whitelist. No new facts/opinions. Grammar sanity. Never changes voice.
+whitelist. No new facts/opinions. Grammar sanity. Never changes grammatical voice.
 """
 from __future__ import annotations
 

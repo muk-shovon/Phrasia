@@ -22,6 +22,32 @@ _LOG = logging.getLogger(__name__)
 _AGGRESSIVE = {"heavy", "ninja", "aggressive", "enhanced", "ninja"}
 
 
+def _protected_originals(text: str) -> list[str]:
+    _masked, spans = protect.extract(text or "")
+    return [
+        " ".join(
+            span.original.replace("“", '"').replace("”", '"')
+            .replace("‘", "'").replace("’", "'").split()
+        )
+        for span in spans
+    ]
+
+
+def _protected_changed(source: str, candidate: str) -> bool:
+    """True when a protected span (code, quote, URL, citation, measure) differs."""
+    return _protected_originals(source) != _protected_originals(candidate)
+
+
+def _locked_lost(source: str, candidate: str, locked: list[str]) -> bool:
+    source_low = (source or "").lower()
+    candidate_low = (candidate or "").lower()
+    return any(
+        kw.strip() and kw.strip().lower() in source_low
+        and kw.strip().lower() not in candidate_low
+        for kw in locked
+    )
+
+
 def _flags(source: str, candidate: str, similarity: float) -> list[str]:
     flags: list[str] = []
     if _NUMBER.findall(source) != _NUMBER.findall(candidate):
@@ -272,7 +298,7 @@ def _targeted_second_pass(
             if not options.get("replace_dashes", True) and "—" in rewritten and "—" not in core:
                 continue
             ok, _reasons = validators.validate(core, rewritten, content_min=0.55, length_max=1.4)
-            if not ok or not meaning.check(core, rewritten)[0]:
+            if not ok or _locked_lost(core, rewritten, locked) or not meaning.check(core, rewritten)[0]:
                 continue
             after = _tell_counts(skill_scan.scan(rewritten, options, gated=False))
             if any(after[tell_id] > before.get(tell_id, 0) for tell_id in after):
@@ -444,6 +470,7 @@ def _rewrite_offline(
     clean_invisible: bool = True,
     replace_dashes: bool = True,
     straight_quotes: bool = True,
+    locked_keywords: list[str] | None = None,
 ) -> dict[str, Any]:
     """Rewrite text locally, returning the result and per-sentence records."""
     raw = text or ""
@@ -451,13 +478,17 @@ def _rewrite_offline(
     if not source_text.strip():
         raise ValueError("Text is empty.")
     seed = sha256(f"{source_text}|{variation}".encode("utf-8")).hexdigest()
-    locked: list[str] = []
+    locked: list[str] = [kw.strip() for kw in (locked_keywords or []) if kw and kw.strip()]
     options = {"replace_dashes": replace_dashes, "straight_quotes": straight_quotes}
     found = skill_scan.scan(source_text, options)
     source_blocks = blocks.parse(source_text)
     prepared, skill_report = apply_skill(
         assemble.assemble(source_blocks), options, found=found
     )
+    if _protected_changed(source_text, prepared):
+        # A skill edit touched a protected span (code, quote, URL...):
+        # discard the prepared edits and work from the untouched source.
+        prepared = source_text
     if skill_report["reason"] == "informal register":
         held_text = source_text
         remaining = skill_scan.survivors(held_text, found, options)
@@ -575,7 +606,11 @@ def _rewrite_offline(
                         length_max=1.8 if rule["id"] == "skill-passive-needed" else 1.2,
                         content_min=_rule_content_min(str(rule["id"])),
                     )
-                    if not ok or _introduces_tell(validation_source, restored, options):
+                    if (
+                        not ok
+                        or _locked_lost(validation_source, restored, locked)
+                        or _introduces_tell(validation_source, restored, options)
+                    ):
                         continue
                     status = _status(str(rule["safety"]), str(rule["id"]))
                     candidates.append((restored, str(rule["id"]), status, validation_source))
@@ -591,8 +626,11 @@ def _rewrite_offline(
                 core, core, target=target, previous=previous, safety="low", restructured=False
             )
             for candidate, rule_id, status, validation_source in candidates:
+                # Rank against the full sentence, not the shortened validation
+                # clause: a contrast fix must get credit for removing the tell.
+                score_source = core if rule_id == "skill-contrast-restatement" else validation_source
                 score = ranker.score(
-                    validation_source,
+                    score_source,
                     candidate,
                     target=target,
                     previous=previous,
@@ -642,13 +680,17 @@ def _rewrite_offline(
             whole_cut = cut_applied and not final_text
             merged = structural_op == "merge" or best_rule == "merge-shared-subject"
             validation_rule = "merge-shared-subject" if merged else best_rule
-            if not cut_applied and not validators.validate(
+            if not cut_applied and (
+                _locked_lost(joined_source, final_text, locked)
+                or _protected_changed(joined_source, final_text)
+                or not validators.validate(
                 _validation_source(validation_rule, joined_source),
                 final_text,
                 length_min=0.6 if merged else validators._LENGTH_MIN,
                 length_max=1.8 if validation_rule == "skill-passive-needed" else 1.2,
                 content_min=_rule_content_min(validation_rule),
-            )[0]:
+                )[0]
+            ):
                 joined_source = core
                 source_ids = source_ids[:1]
                 skipped.discard(index + 1)
@@ -788,6 +830,7 @@ def rewrite(
     replace_dashes: bool = True,
     straight_quotes: bool = True,
     intensity: str | None = None,
+    locked_keywords: list[str] | None = None,
     on_progress: Any = None,
     **_ignored: Any,
 ) -> dict[str, Any]:
@@ -821,6 +864,7 @@ def rewrite(
         clean_invisible=clean_invisible,
         replace_dashes=replace_dashes,
         straight_quotes=straight_quotes,
+        locked_keywords=locked_keywords,
     )
     emit("done", 1, 1, "Done")
     _noop_alarm(result, text or "", level)

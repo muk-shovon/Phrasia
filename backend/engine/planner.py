@@ -1,4 +1,10 @@
-"""Planner + audit loop. Assigns different operations to neighbours."""
+"""Planner + audit loop. Assigns different operations to neighbours.
+
+Legacy path: production humanizing uses engine/humanize.py (rules +
+ranker + structural operations), not this planner. Kept for tests and
+possible reuse in sentence alternatives; do not delete without checking
+test_planner and the operations registry coverage.
+"""
 from __future__ import annotations
 
 import hashlib

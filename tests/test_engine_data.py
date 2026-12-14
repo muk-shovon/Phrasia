@@ -104,9 +104,13 @@ def test_words_schema() -> None:
 
 def test_tones_schema() -> None:
     data = _load("tones.json")
-    assert set(data) == {"rule", "tones"}
+    assert set(data) == {"rule", "tones", "register_map", "purposes"}
     assert "Never invent facts" in data["rule"]
     assert set(data["tones"]) == {"casual", "professional", "academic", "marketing", "storytelling"}
+    # Canonical register values bridge onto existing tone presets.
+    assert data["register_map"]["formal"] in data["tones"]
+    assert data["register_map"]["conversational"] in data["tones"]
+    assert "general" in data["purposes"] and "academic" in data["purposes"]
     for name, tone in data["tones"].items():
         assert set(tone) == {"contractions", "connectives", "phrase_sets", "note"}
         assert isinstance(tone["contractions"], bool)

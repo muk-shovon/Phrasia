@@ -3,6 +3,11 @@
 Paragraph boundaries, bullets, headings, abbreviations, decimals, quotes and
 citations are preserved. URLs, emails, code, citations, quoted lines, numbers,
 units, proper names and locked keywords are masked before any rewrite.
+
+Legacy path: the production local engine masks with protect.py per
+sentence; this module is kept for tests and possible reuse when protected
+spans are masked before Groq calls (Phase 2). Do not delete without
+checking test_proxy_segment coverage.
 """
 from __future__ import annotations
 

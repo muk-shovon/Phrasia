@@ -12,3 +12,16 @@ FRONTEND_DIST = ROOT_DIR / "frontend" / "dist"
 MAX_INPUT_CHARS = 200_000
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 MAX_WORDS_PER_REQUEST = 1500
+
+# Canonical purpose / register / strength values (see backend/core/ai.py
+# for the prompt guidance and the legacy-value mapping).
+PURPOSES = (
+    "general", "academic", "blog", "business", "email",
+    "technical", "personal", "storytelling", "marketing",
+    "readme", "design_doc", "code_comment", "slack",
+)
+REGISTERS = (
+    "neutral", "formal", "conversational", "friendly",
+    "concise", "direct", "warm",
+)
+STRENGTHS = ("light", "standard", "deep")

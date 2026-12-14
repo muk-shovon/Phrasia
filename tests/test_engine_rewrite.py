@@ -20,11 +20,15 @@ def test_same_input_gives_same_output() -> None:
 
 
 def test_heavy_restructures_remote_work_without_validator_failures() -> None:
+    # Conservative policy: even at heavy strength, clean sentences (1 and 5
+    # carry no pattern tell) stay unchanged; the tell-bearing ones restructure.
     text = (FIXTURES / "remote_work.txt").read_text(encoding="utf-8")
     result = humanize.rewrite(text, tone="casual", strength="heavy", variation=0)
     records = result["records"]
     assert len(records) == 6
-    assert result["summary"]["sentences_restructured"] / len(records) >= 0.70
+    assert result["summary"]["sentences_restructured"] >= 3
+    assert records[0]["text"] == records[0]["source"]
+    assert records[4]["text"] == records[4]["source"]
     for record in records:
         ok, reasons = validators.validate(record["source"], record["text"])
         assert ok, reasons

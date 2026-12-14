@@ -76,6 +76,12 @@ export interface Reference {
   created_at: string;
 }
 
+export interface FactWarning {
+  code: string;
+  detail: string;
+  severity: "soft" | "hard";
+}
+
 export interface DiffSegment {
   type: "equal" | "changed";
   text?: string;
@@ -86,6 +92,7 @@ export interface DiffSegment {
   sentence_start?: boolean;
   sentence_end?: boolean;
   sentence_space?: boolean;
+  warnings?: string[];
 }
 
 export interface SentenceRecord {
@@ -103,6 +110,8 @@ export interface SentenceRecord {
   validator?: string;
   meaning_score?: number;
   remaining_flags?: string[];
+  fact_issues?: string[];
+  warnings?: FactWarning[];
   index?: number;
 }
 
@@ -121,10 +130,22 @@ export interface HumanizePayload {
   replace_dashes: boolean;
   straight_quotes: boolean;
   intensity?: string;
+  purpose?: string;
+  locked_keywords?: string[];
+}
+
+export interface ValidationSummary {
+  meaning_preserved: boolean;
+  hard_violations: (FactWarning & { sentence?: number })[];
+  hard_issue_codes: string[];
+  warning_count: number;
+  sentences_reviewed: number;
 }
 
 export interface HumanizeMeta {
-  mode: "offline";
+  // Legacy engine label: the backend sends "offline" even for Groq runs.
+  // The actual provider for a result is `ai_mode` ("groq" | "rule").
+  mode: string;
   rounds: number;
   rounds_requested?: number;
   kept_chunks?: number;
@@ -140,14 +161,21 @@ export interface HumanizeMeta {
   few_edits_safe?: boolean;
   warning?: string;
   noop_reasons?: string[];
-  ai_mode?: string;
+  ai_mode?: "groq" | "rule" | string;
   ai_note?: string;
   groq_model?: string;
+  groq_models?: string[];
+  purpose?: string;
+  register?: string;
+  strength?: string;
+  validation?: ValidationSummary;
 }
 
 export interface AppSettings {
   mode: "basic" | "aggressive" | "enhanced" | "ninja";
   tone: string;
+  purpose?: string;
+  purposes?: string[];
   variation_mode: "fixed" | "new";
   seed: number;
   target_score: number;
@@ -177,6 +205,32 @@ export interface SentenceResult {
   text: string;
   report: SkillReport;
   meta: HumanizeMeta;
+}
+
+export interface AlternativeQuality {
+  meaning_score: number;
+  grammar_score: number;
+  naturalness_score: number;
+  structure_score: number;
+  style_fit_score: number;
+  ai_pattern_score: number;
+  over_edit_score: number;
+}
+
+export interface SentenceAlternative {
+  text: string;
+  provider: "ai" | "local";
+  intent: "conservative" | "natural" | "concise";
+  quality: AlternativeQuality;
+  score: number;
+  change_ratio: number;
+  length_ratio: number;
+}
+
+export interface SentenceAlternatives {
+  intent: "conservative" | "natural" | "concise";
+  count: number;
+  alternatives: SentenceAlternative[];
 }
 
 export interface SkillSectionReport {

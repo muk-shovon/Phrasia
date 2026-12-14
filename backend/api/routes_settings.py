@@ -1,4 +1,4 @@
-"""Local, provider-free settings."""
+"""Local settings, including the optional Groq key (stored locally only)."""
 from __future__ import annotations
 
 import json
@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends
 
 from backend.api.deps import require_owner
 from backend.api.schemas import CalibrationRequest, SettingsUpdate
-from backend.config import DATA_DIR
+from backend.config import DATA_DIR, PURPOSES, REGISTERS
 from backend.db import repository
 
 router = APIRouter(prefix="/api", tags=["settings"], dependencies=[Depends(require_owner)])
@@ -18,15 +18,20 @@ router = APIRouter(prefix="/api", tags=["settings"], dependencies=[Depends(requi
 SETTINGS_PATH = DATA_DIR / "settings.json"
 
 MODES = ("basic", "aggressive", "enhanced", "ninja")
-TONES = ("casual", "professional", "academic", "marketing", "storytelling")
+# Legacy tone values stay valid (stored files are never broken); canonical
+# register values are accepted alongside them.
+TONES = ("casual", "professional", "academic", "marketing", "storytelling") + REGISTERS
 MAX_ROUNDS_BY_MODE = {"basic": 1, "aggressive": 2, "enhanced": 3, "ninja": 4}
 
 DEFAULTS: dict[str, Any] = {
     "mode": "basic",
     "tone": "casual",
+    "purpose": "general",
     "variation_mode": "fixed",  # "fixed" = same result every time; "new" = new result each time
     "seed": 12345,
-    "target_score": 1.0,  # stop when local score <= target
+    # Retained so old settings files stay loadable; not shown in the UI and
+    # not used as a production stopping threshold.
+    "target_score": 1.0,
     "max_rounds": 1,
     "skip_extra_rounds_if_clean": True,
     "keep_unchanged_percent": 20.0,
@@ -44,6 +49,11 @@ def _mode(value: Any) -> str:
 def _tone(value: Any) -> str:
     text = str(value or "casual").strip().lower()
     return text if text in TONES else "casual"
+
+
+def _purpose(value: Any) -> str:
+    text = str(value or "general").strip().lower()
+    return text if text in PURPOSES else "general"
 
 
 def _groq_key(value: Any) -> str:
@@ -97,6 +107,7 @@ def load_settings() -> dict[str, Any]:
     settings = {
         "mode": mode,
         "tone": _tone(stored.get("tone", DEFAULTS["tone"])),
+        "purpose": _purpose(stored.get("purpose", DEFAULTS["purpose"])),
         "variation_mode": variation_mode,
         "seed": max(0, seed),
         "target_score": _clamp(stored.get("target_score"), DEFAULTS["target_score"], 0, 100),
@@ -116,7 +127,7 @@ def save_settings(patch: dict[str, Any]) -> dict[str, Any]:
     for key, value in patch.items():
         if key in known:
             stored[key] = _groq_key(value) if key == "groq_api_key" else value
-    # Scrub removed provider/voice/hosted keys from disk if present.
+    # Scrub removed provider/hosted keys from disk if present.
     stored = {key: value for key, value in stored.items() if key in known}
     SETTINGS_PATH.parent.mkdir(parents=True, exist_ok=True)
     SETTINGS_PATH.write_text(json.dumps(stored, indent=2, ensure_ascii=False), encoding="utf-8")
@@ -130,7 +141,13 @@ def save_settings(patch: dict[str, Any]) -> dict[str, Any]:
 @router.get("/settings")
 def read_settings() -> dict[str, Any]:
     settings = load_settings()
-    return {**settings, "modes": list(MODES), "tones": list(TONES), "config_path": str(SETTINGS_PATH)}
+    return {
+        **settings,
+        "modes": list(MODES),
+        "tones": list(TONES),
+        "purposes": list(PURPOSES),
+        "config_path": str(SETTINGS_PATH),
+    }
 
 
 @router.put("/settings")

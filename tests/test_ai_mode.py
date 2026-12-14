@@ -15,6 +15,22 @@ def _fallback(paragraph: str) -> str:
     return engine.rewrite(paragraph, tone="casual", strength="medium", variation=0)["text"]
 
 
+def _masked_answer(answer: str, source: str, locked: list[str] | None = None) -> str:
+    """A model reply that copies the source placeholders verbatim."""
+    _masked, spans = ai._mask_paragraph(source, locked)
+    out = answer
+    for span in spans:
+        out = out.replace(span.original, span.placeholder, 1)
+    return out
+
+
+def _masked_lookup(part: str, mapping: dict[str, str]) -> str:
+    for source, answer in mapping.items():
+        if ai._mask_paragraph(source)[0] == part:
+            return _masked_answer(answer, source)
+    raise KeyError(part)
+
+
 def test_guide_is_shipped_short_and_complete() -> None:
     guide = ai.guide()
     assert guide
@@ -39,6 +55,75 @@ def test_system_prompt_carries_guide_and_content_boundary() -> None:
     assert "second pass" not in prompt
     assert "second pass" in ai.system_prompt(second_pass=True)
     assert "previous rewrite" in ai.system_prompt(retry=True)
+
+
+def test_purpose_tone_strength_section_in_prompt() -> None:
+    # Defaults stay silent (backward-compatible prompt shape).
+    assert "Purpose:" not in ai.system_prompt()
+    doc = ai.document_system_prompt(purpose="academic", tone="formal", strength="deep")
+    assert "Purpose: academic. Tone/register: formal. Rewrite strength: deep." in doc
+    assert "never add, invent or change facts" in doc
+    assert "author's formality wins" in doc
+    assert "citations precise" in doc
+    assert "Rewrite strength deep" in doc
+    marketing = ai.system_prompt(purpose="marketing", tone="direct")
+    assert "never add unsupported benefits" in marketing
+    personal = ai.system_prompt(purpose="personal", tone="warm")
+    assert "emotional intensity" in personal
+    compact = ai.system_prompt(compact=True, purpose="email", tone="friendly")
+    assert "Purpose: email" in compact and "friendly register" in compact
+
+
+def test_legacy_tone_and_strength_mapping() -> None:
+    assert ai.normalize_register("casual") == "conversational"
+    assert ai.normalize_register("professional") == "formal"
+    assert ai.normalize_register("academic") == "formal"
+    assert ai.normalize_register("marketing") == "direct"
+    assert ai.normalize_register("storytelling") == "warm"
+    assert ai.normalize_register("FRIENDLY") == "friendly"
+    assert ai.normalize_register("unknown") == "neutral"
+    assert ai.normalize_strength("basic") == "light"
+    assert ai.normalize_strength("medium") == "standard"
+    assert ai.normalize_strength("heavy") == "deep"
+    assert ai.normalize_strength("ninja") == "deep"
+    assert ai.normalize_strength("aggressive") == "deep"
+    assert ai.local_tone_for("academic", "formal") == "academic"
+    assert ai.local_tone_for("technical", "concise") == "academic"
+    assert ai.local_tone_for("general", "conversational") == "casual"
+    assert ai.local_tone_for("general", "formal") == "professional"
+    assert ai.local_tone_for("marketing", "formal") == "marketing"
+
+
+def test_purpose_schema_defaults_and_legacy_values() -> None:
+    from backend.api.schemas import HumanizeRequest, SettingsUpdate
+
+    assert HumanizeRequest(text="hello world this is text").purpose == "general"
+    assert HumanizeRequest(text="hello world this is text", purpose="EMAIL").purpose == "email"
+    assert HumanizeRequest(text="hello world this is text", purpose="nonsense").purpose == "general"
+    # Legacy tone/strength values are still accepted as strings.
+    req = HumanizeRequest(text="hello world this is text", tone="casual", strength="ninja")
+    assert req.tone == "casual" and req.strength == "ninja"
+    assert SettingsUpdate().purpose is None
+    assert SettingsUpdate(purpose="Blog").purpose == "blog"
+    assert SettingsUpdate(purpose="nope").purpose == "general"
+
+
+def test_settings_file_purpose_and_legacy_tone_load_safely(tmp_path, monkeypatch) -> None:
+    import json
+
+    from backend.api import routes_settings
+
+    path = tmp_path / "settings.json"
+    monkeypatch.setattr(routes_settings, "SETTINGS_PATH", path)
+    path.write_text(json.dumps({"tone": "casual", "mode": "ninja"}), encoding="utf-8")
+    loaded = routes_settings.load_settings()
+    assert loaded["tone"] == "casual"
+    assert loaded["purpose"] == "general"
+    assert loaded["mode"] == "ninja"
+    path.write_text(json.dumps({"tone": "formal", "purpose": "academic"}), encoding="utf-8")
+    loaded = routes_settings.load_settings()
+    assert loaded["tone"] == "formal"
+    assert loaded["purpose"] == "academic"
 
 
 def test_compact_prompt_skips_the_long_guide() -> None:
@@ -146,6 +231,121 @@ def test_model_reply_uses_plain_hyphens_and_spaces() -> None:
     assert parts == ["Two words here."]
 
 
+def test_mask_restore_round_trip_protected_spans() -> None:
+    text = (
+        "See https://example.com/a and [2]. She said \"keep this\" and ran "
+        "`x = 1` for 20 minutes by CEPZ."
+    )
+    masked, spans = ai._mask_paragraph(text, locked_keywords=["CEPZ"])
+    originals = {span.original for span in spans}
+    assert "https://example.com/a" in originals
+    assert "[2]" in originals
+    assert '"keep this"' in originals
+    assert "`x = 1`" in originals
+    assert "20 minutes" in originals
+    assert "CEPZ" in originals
+    assert "https://example.com/a" not in masked
+    assert ai._restore_paragraph(masked, spans) == text
+    # Duplicated or reordered placeholders do not restore.
+    assert ai._restore_paragraph(masked + " [PHRASIA_PROTECT_0]", spans) is None
+    assert ai._restore_paragraph(masked.replace(" [PHRASIA_PROTECT_0]", ""), spans) is None
+
+
+def test_placeholder_survives_normal_batch() -> None:
+    source = "The handover at https://example.com/rota takes 20 minutes for 12 nurses."
+    answer = "The handover at https://example.com/rota needs 20 minutes for the 12 nurses."
+    seen: list[str] = []
+
+    def chat(system: str, user: str) -> str:
+        seen.append(user)
+        return f"<p>{_masked_answer(answer, source)}</p>"
+
+    out, done, fb, _reasons = ai.rewrite_document(
+        source, chat_fn=chat, fallback=_fallback
+    )
+    assert "[PHRASIA_PROTECT_0]" in seen[0]
+    assert "https://example.com/rota" not in seen[0]
+    assert done == 1 and fb == []
+    assert "https://example.com/rota" in out and "20 minutes" in out
+
+
+def test_missing_placeholder_triggers_repair() -> None:
+    source = "The handover at https://example.com/rota takes 20 minutes for 12 nurses."
+    good = "The handover at https://example.com/rota needs 20 minutes for the 12 nurses."
+    calls: list[str] = []
+
+    def chat(system: str, user: str) -> str:
+        calls.append(user)
+        if len(calls) == 1:
+            # Model drops the placeholder and writes a different URL raw.
+            return "<p>The handover at https://example.com/other needs 20 minutes for the 12 nurses.</p>"
+        return f"<p>{_masked_answer(good, source)}</p>"
+
+    out, done, fb, _reasons = ai.rewrite_document(
+        source, chat_fn=chat, fallback=_fallback
+    )
+    assert len(calls) == 2
+    assert "exactly once" in calls[1]
+    assert done == 1 and fb == []
+    assert "https://example.com/rota" in out
+
+
+def test_duplicated_placeholder_falls_back_locally() -> None:
+    source = "The handover at https://example.com/rota takes 20 minutes for 12 nurses."
+    good = "The handover at https://example.com/rota needs 20 minutes for the 12 nurses."
+    calls: list[str] = []
+
+    def chat(system: str, user: str) -> str:
+        calls.append(user)
+        masked = _masked_answer(good, source)
+        return f"<p>{masked} [PHRASIA_PROTECT_0]</p>"
+
+    out, done, fb, reasons = ai.rewrite_document(
+        source, chat_fn=chat, fallback=_fallback
+    )
+    assert done == 0 and fb == [1]
+    assert len(calls) == 3  # batch + two repair rounds, then local fallback
+    assert out == _fallback(source)
+    assert reasons and "exactly once" in reasons[0]
+
+
+def test_locked_keyword_cannot_be_changed_on_groq_path() -> None:
+    locked = ["CEPZ"]
+    source = "We request final approval to issue his appointment letter for CEPZ."
+    good = "Final approval is requested so we can issue his appointment letter for CEPZ."
+    calls: list[str] = []
+
+    def chat(system: str, user: str) -> str:
+        calls.append(user)
+        if len(calls) == 1:
+            # Locked word replaced raw instead of copying its placeholder.
+            return "<p>Final approval is requested so we can issue his appointment letter for Dhaka.</p>"
+        return f"<p>{_masked_answer(good, source, locked)}</p>"
+
+    out, done, fb, _reasons = ai.rewrite_document(
+        source, chat_fn=chat, fallback=_fallback, locked_keywords=locked
+    )
+    assert done == 1 and fb == []
+    assert "CEPZ" in out and "Dhaka" not in out
+    assert "[PHRASIA_PROTECT_0]" in calls[0]
+
+
+def test_locked_keywords_preserved_by_local_engine() -> None:
+    text = "Furthermore, the weekly support tickets for CEPZ rose sharply this month."
+    out = engine.rewrite(text, tone="casual", strength="heavy", variation=0,
+                         locked_keywords=["CEPZ"])["text"]
+    assert "CEPZ" in out
+
+
+def test_humanize_request_locked_keywords_optional_and_deduped() -> None:
+    from backend.api.schemas import HumanizeRequest
+
+    assert HumanizeRequest(text="hello world this is text").locked_keywords is None
+    req = HumanizeRequest(text="hello world this is text",
+                          locked_keywords=[" CEPZ ", "CEPZ", ""])
+    assert req.locked_keywords == ["CEPZ"]
+
+
 def test_document_rewrite_batches_paragraphs_into_one_call() -> None:
     first = "The nurse starts at 8:30 and the handover takes 20 minutes for 12 nurses in March."
     first_ai = "At 8:30 the nurse starts, and handover takes 20 minutes for 12 nurses in March."
@@ -165,7 +365,7 @@ def test_document_rewrite_batches_paragraphs_into_one_call() -> None:
     def chat(system: str, user: str) -> str:
         calls.append(user)
         parts = [part.strip() for part in ai._TAG.findall(user)]
-        return "\n\n".join(f"<p>{mapping[part]}</p>" for part in parts)
+        return "\n\n".join(f"<p>{_masked_lookup(part, mapping)}</p>" for part in parts)
 
     text = f"{first}\n\n{second}\n\n{third}"
     out, done, fb, reasons = ai.rewrite_document(text, chat_fn=chat, fallback=_fallback)
@@ -180,6 +380,98 @@ def test_batches_split_on_the_character_budget() -> None:
     batches = ai._make_batches(work, max_chars=150)
     assert [len(batch) for batch in batches] == [1, 1, 1]
     assert [batch[0][0] for batch in batches] == [1, 2, 3]
+
+
+def test_default_batch_budget_stays_reasonable() -> None:
+    # The default character budget must keep batches small enough for the
+    # free plan, but large enough to avoid one call per paragraph.
+    assert 2000 <= ai._BATCH_CHARS <= 10000
+    long_doc = [(i, "x" * 900) for i in range(1, 21)]
+    batches = ai._make_batches(long_doc)
+    assert len(batches) < len(long_doc)  # paragraphs do share calls
+    for batch in batches:
+        assert sum(len(text) for _n, text in batch) <= ai._BATCH_CHARS + 900
+
+
+def test_malformed_batch_is_recovered_by_per_paragraph_retry() -> None:
+    first = "The nurse starts at 8:30 and the handover takes 20 minutes for 12 nurses in March."
+    first_ai = "At 8:30 the nurse starts, and handover takes 20 minutes for 12 nurses in March."
+    second = "Library loans fell by 18% in one survey of first-year students in 2024."
+    second_ai = "In one 2024 survey, library loans for first-year students fell by 18%."
+    calls: list[str] = []
+
+    def chat(system: str, user: str) -> str:
+        calls.append(user)
+        if len(calls) == 1:
+            # Wrong paragraph count: one blob for two paragraphs, no usable tags.
+            return "Here are your rewritten paragraphs without any tags at all."
+        # Per-paragraph retries arrive one <p> each and must succeed.
+        parts = [part.strip() for part in ai._TAG.findall(user)]
+        assert len(parts) == 1, "retries must be one paragraph per call"
+        return f"<p>{_masked_lookup(parts[0], {first: first_ai, second: second_ai})}</p>"
+
+    out, done, fb, reasons = ai.rewrite_document(
+        f"{first}\n\n{second}", chat_fn=chat, fallback=_fallback
+    )
+    assert done == 2 and fb == [] and reasons == []
+    assert first_ai in out and second_ai in out
+    # 1 malformed batch + 2 per-paragraph retries, nothing more.
+    assert len(calls) == 3
+
+
+def test_malformed_batch_falls_back_only_for_the_failed_paragraph() -> None:
+    first = "The nurse starts at 8:30 and the handover takes 20 minutes for 12 nurses in March."
+    first_ai = "At 8:30 the nurse starts, and handover takes 20 minutes for 12 nurses in March."
+    second = "Library loans fell by 18% in one survey of first-year students in 2024."
+    calls: list[str] = []
+
+    def chat(system: str, user: str) -> str:
+        calls.append(user)
+        if len(calls) > 1:
+            # After the batch, no call may carry the whole document again.
+            assert not (first in user and second in user)
+        if len(calls) == 1:
+            return "no tags in this reply"
+        parts = [part.strip() for part in ai._TAG.findall(user)]
+        if len(parts) != 1:
+            return "still no tags"
+        if second in user:
+            # This paragraph keeps failing: never send the full document again.
+            assert first not in user
+            return "no tags either"
+        return f"<p>{_masked_lookup(parts[0], {first: first_ai})}</p>"
+
+    out, done, fb, reasons = ai.rewrite_document(
+        f"{first}\n\n{second}", chat_fn=chat, fallback=_fallback
+    )
+    assert done == 1 and fb == [2]
+    assert first_ai in out and second not in out.replace(second, "", 1)
+    assert _fallback(second) in out
+    # Bounded: batch + 2 individual retries + repair/leftover for the
+    # paragraph that kept failing (no full-document resend, ever).
+    assert len(calls) <= 5
+    assert reasons and reasons[0]
+
+
+def test_repair_attempts_stay_bounded_per_paragraph() -> None:
+    source = (
+        "Remote teams often struggle to stay aligned on small decisions. "
+        "Furthermore, a shared document can serve as a single source of truth for "
+        "the whole team."
+    )
+    calls: list[str] = []
+
+    def chat(system: str, user: str) -> str:
+        calls.append(user)
+        # Every reply copies the source, so it can never pass the checks.
+        return f"<p>{source}</p>"
+
+    _out, _done, fb, _reasons = ai.rewrite_document(
+        source, chat_fn=chat, fallback=_fallback
+    )
+    # batch + 2 repair rounds + leftover attempts: never unbounded.
+    assert len(calls) <= 6
+    assert fb == [1]
 
 
 def test_repair_sends_only_the_failing_paragraph() -> None:
@@ -198,7 +490,7 @@ def test_repair_sends_only_the_failing_paragraph() -> None:
             if part == second:
                 answers.append(second_ai if len(calls) > 1 else bad)
             else:
-                answers.append(first_ai)
+                answers.append(_masked_answer(first_ai, first))
         return "\n\n".join(f"<p>{answer}</p>" for answer in answers)
 
     out, done, fb, _reasons = ai.rewrite_document(
@@ -474,6 +766,30 @@ def test_title_may_drop_when_the_name_survives() -> None:
     assert not ai.validate_candidate(
         source, "The executive has resigned and his last day is 13 December."
     )
+
+
+def test_plural_acronym_is_not_a_required_name_but_ed_is() -> None:
+    # Regression: a second _name_set definition once overrode the first and
+    # lost the plural-acronym exclusion, so "CVs" was treated as a name
+    # that must survive verbatim, while all-caps "ED" is a real title/name.
+    source = (
+        "We submitted three CVs as replacements and introduced Tahmid Khan "
+        "to ED Sir on 10 December."
+    )
+    names = ai._name_set(source)
+    assert "cvs" not in names
+    assert "ed" in names
+    assert "sir" not in names  # honorific, like Mr./Dr.
+    with_ed = (
+        "We sent three CV replacements and introduced Tahmid Khan to ED Sir "
+        "on 10 December."
+    )
+    without_ed = (
+        "We sent three CV replacements and introduced Tahmid Khan to Sir "
+        "on 10 December."
+    )
+    assert ai._missing_names(source, with_ed) == []
+    assert ai._missing_names(source, without_ed) == ["ed"]
 
 
 def test_echoed_or_punctuation_only_rewrite_is_rejected() -> None:

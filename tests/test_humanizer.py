@@ -22,7 +22,9 @@ def test_fixture_restructures_sentences() -> None:
     result = humanizer.humanize(FIXTURE, strength="heavy")
     assert result["summary"]["sentences_total"] == 3
     assert result["summary"]["sentences_restructured"] >= 1
-    assert "Through digital tools" not in result["text"] or "through digital tools" in result["text"]
+    # Conservative policy: the "Through digital tools" sentence carries only
+    # a weak triad tell (a real list), so it stays as written.
+    assert "Through digital tools, employees can communicate" in result["text"]
     assert "may" in result["text"]
     assert "isn't" in result["text"] or "is not" in result["text"]
 

@@ -1,6 +1,6 @@
 import { api, errorMessage } from "../api";
 import type {
-  DiffSegment, HumanizeMeta, HumanizeResult, SkillReviewItem,
+  DiffSegment, HumanizeMeta, HumanizeResult, SentenceAlternative, SkillReviewItem,
 } from "../types";
 import {
   button, card, clear, el, fieldWrap, getToggle, groqStatusPill, pageHead, select, setButtonLoading,
@@ -8,23 +8,47 @@ import {
 } from "../ui";
 
 const MAX_WORDS = 1500;
-const DEFAULT_TONE = "casual";
-const DEFAULT_INTENSITY = "medium";
-const TONES = ["casual", "professional", "academic", "marketing", "storytelling"];
-const INTENSITIES = ["light", "medium", "heavy", "ninja"];
-const INTENSITY_HELP: Record<string, string> = {
-  light: "One sentence-level round.",
-  medium: "Up to two rounds; flagged sentences are re-humanized once.",
-  heavy: "Up to three rounds.",
-  ninja: "Up to four rounds with tighter validation.",
+const REGISTERS = ["neutral", "formal", "conversational", "friendly", "concise", "direct", "warm"];
+const PURPOSES = ["general", "academic", "blog", "business", "email", "technical", "personal", "storytelling", "marketing", "readme", "design_doc", "code_comment", "slack"];
+const PURPOSE_LABELS: Record<string, string> = {
+  readme: "README", design_doc: "Design document", code_comment: "Code comment", slack: "Slack/message",
 };
+const STRENGTHS = ["light", "standard", "deep"];
+const STRENGTH_HELP: Record<string, string> = {
+  light: "Conservative edits; keeps most structure.",
+  standard: "Noticeable rewrite of wording and structure.",
+  deep: "Bold restructuring, with the same fact checks.",
+};
+
+function registerForTone(tone: string | undefined): string {
+  const value = (tone ?? "").trim().toLowerCase();
+  if (REGISTERS.includes(value)) return value;
+  const legacy: Record<string, string> = {
+    casual: "conversational",
+    professional: "formal",
+    academic: "formal",
+    marketing: "direct",
+    storytelling: "warm",
+  };
+  return legacy[value] ?? "neutral";
+}
+
+function strengthForMode(mode: string | undefined): string {
+  const value = (mode ?? "").trim().toLowerCase();
+  if (STRENGTHS.includes(value)) return value;
+  if (value === "basic") return "light";
+  if (value === "aggressive") return "standard";
+  if (value === "enhanced" || value === "ninja" || value === "heavy") return "deep";
+  return "standard";
+}
+
+function purposeFor(value: string | undefined): string {
+  const text = (value ?? "").trim().toLowerCase();
+  return PURPOSES.includes(text) ? text : "general";
+}
 
 function appendText(parent: HTMLElement, text: string): void {
   parent.append(document.createTextNode(text));
-}
-
-function strengthFor(intensity: string): string {
-  return intensity === "ninja" ? "heavy" : intensity;
 }
 
 interface IndexedReview extends SkillReviewItem { index: number }
@@ -120,29 +144,120 @@ function renderHighlighted(
   });
 }
 
+const HARD_FACT_CODES = new Set([
+  "missing_number", "missing_percentage", "missing_unit", "changed_date",
+  "missing_url", "changed_url", "changed_quote", "changed_code",
+  "missing_name", "missing_negation", "changed_negation",
+  "missing_quantifier", "changed_quantifier", "missing_modal",
+  "missing_action", "date_event_order_changed", "role_swap",
+]);
+
+function modelLabel(meta: HumanizeMeta): string {
+  const models = meta.groq_models?.length ? meta.groq_models : meta.groq_model ? [meta.groq_model] : [];
+  return models.filter(Boolean).join(", ");
+}
+
+function providerLines(meta: HumanizeMeta): string[] {
+  const note = meta.ai_note ?? "";
+  if (meta.ai_mode === "groq") {
+    const lines = [
+      "Rewritten with Groq and checked locally.",
+      "Groq candidate accepted after fact and grammar checks.",
+      "This text was sent to Groq for rewriting and checked locally before acceptance.",
+    ];
+    if (note.includes("rule engine handled")) {
+      lines.push("Local fallback was used for some paragraphs; see the note above for the reason.");
+    }
+    return lines;
+  }
+  if (meta.ai_mode === "rule" && note.startsWith("Groq could not rewrite")) {
+    return ["Local fallback used because the Groq candidate failed validation."];
+  }
+  if (meta.ai_mode === "rule") {
+    return ["Groq is not configured. The local deterministic engine was used."];
+  }
+  return ["Local pattern signal — not a commercial detector score."];
+}
+
+function fallbackLine(meta: HumanizeMeta): string {
+  const note = meta.ai_note ?? "";
+  if (meta.fallback_used) {
+    return `Fallback: local engine used${meta.fallback_reason ? ` — ${meta.fallback_reason}` : ""}.`;
+  }
+  if (meta.ai_mode === "groq" && note.includes("rule engine handled")) {
+    return "Fallback: local engine handled some paragraphs.";
+  }
+  if (meta.ai_mode === "rule" && note.startsWith("Groq could not rewrite")) {
+    return "Fallback: local engine used because the Groq candidate failed validation.";
+  }
+  if (meta.ai_mode === "rule") {
+    return "Fallback: not applicable — Groq is not configured, so the local engine ran directly.";
+  }
+  return "Fallback: not used.";
+}
+
+function meaningSafetyText(result: HumanizeResult): string {
+  const validation = result.meta.validation;
+  if (validation) {
+    if (!validation.meaning_preserved) {
+      const codes = validation.hard_issue_codes.join(", ") || "hard fact violation";
+      return `Meaning-safety: hard violations found (${codes}) — review before use.`;
+    }
+    return `Meaning-safety: no hard fact violations found by local checks (${validation.warning_count} soft warning${validation.warning_count === 1 ? "" : "s"} to review).`;
+  }
+  const hardCodes = new Set<string>();
+  let warningCount = 0;
+  for (const sentence of result.sentences) {
+    warningCount += sentence.warnings?.length ?? 0;
+    for (const code of sentence.fact_issues ?? []) {
+      if (HARD_FACT_CODES.has(code)) hardCodes.add(code);
+    }
+  }
+  if (hardCodes.size) {
+    return `Meaning-safety: hard violations found (${[...hardCodes].join(", ")}) — review before use.`;
+  }
+  return `Meaning-safety: no hard fact violations found by local checks (${warningCount} soft warning${warningCount === 1 ? "" : "s"} to review).`;
+}
+
 function describeMeta(meta: HumanizeMeta): string {
-  const rounds = meta.rounds ? ` · ${meta.rounds} round${meta.rounds === 1 ? "" : "s"}` : "";
-  return `Local rule engine. No external API, network or model${rounds}.`;
+  const rounds = meta.rounds ? ` ${meta.rounds} local round${meta.rounds === 1 ? "" : "s"}.` : "";
+  return `${providerLines(meta).join(" ")}${rounds}`;
 }
 
 export async function renderHumanize(root: HTMLElement): Promise<void> {
   root.replaceChildren(pageHead(
     "Humanizer",
-    "Deterministic local rewriting. No external API, network or model.",
+    "Rewritten with Groq when configured, otherwise by the local deterministic engine. Every result is checked locally.",
   ));
+
+  let initialPurpose = "general";
+  let initialRegister = "neutral";
+  let initialStrength = "standard";
+  try {
+    const settings = await api.settings();
+    initialPurpose = purposeFor(settings.purpose);
+    initialRegister = registerForTone(settings.tone);
+    initialStrength = strengthForMode(settings.mode);
+  } catch {
+    // Offline or settings unavailable: use neutral defaults.
+  }
 
   const controls = card("mb-4 p-4 md:p-5");
   const grid = el("div", "grid gap-3 sm:grid-cols-2 lg:grid-cols-4");
-  const toneSel = select(TONES.map((value) => ({ value, label: value[0]!.toUpperCase() + value.slice(1) })));
-  toneSel.value = DEFAULT_TONE;
-  grid.append(fieldWrap("Tone", toneSel));
+  const purposeSel = select(PURPOSES.map((value) => ({ value, label: PURPOSE_LABELS[value] ?? value[0]!.toUpperCase() + value.slice(1) })));
+  purposeSel.value = initialPurpose;
+  grid.append(fieldWrap("Purpose", purposeSel));
 
-  const intensitySel = select(INTENSITIES.map((value) => ({
+  const toneSel = select(REGISTERS.map((value) => ({ value, label: value[0]!.toUpperCase() + value.slice(1) })));
+  toneSel.value = initialRegister;
+  grid.append(fieldWrap("Tone / register", toneSel));
+
+  const intensitySel = select(STRENGTHS.map((value) => ({
     value,
     label: value[0]!.toUpperCase() + value.slice(1),
   })));
-  intensitySel.value = DEFAULT_INTENSITY;
-  grid.append(fieldWrap("Intensity", intensitySel));
+  intensitySel.value = initialStrength;
+  grid.append(fieldWrap("Strength", intensitySel));
 
 
   const cleanRow = el("label", "flex items-center gap-3 min-h-[42px] cursor-pointer");
@@ -166,15 +281,12 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
   quoteRow.append(quoteToggle, el("span", "text-sm font-medium text-[var(--color-text)]", "Straight quotes"));
   moreGrid.append(quoteRow);
   more.append(moreGrid);
-  const intensityNote = el("p", "mt-2 text-xs text-[var(--color-text-subtle)]", INTENSITY_HELP[DEFAULT_INTENSITY]!);
+  const intensityNote = el("p", "mt-2 text-xs text-[var(--color-text-subtle)]", STRENGTH_HELP[intensitySel.value] ?? "");
   more.append(intensityNote);
   intensitySel.addEventListener("change", () => {
-    intensityNote.textContent = INTENSITY_HELP[intensitySel.value] ?? "";
+    intensityNote.textContent = STRENGTH_HELP[intensitySel.value] ?? "";
   });
   controls.append(grid, more);
-  // Tone and strength controls stay in the code but off the main screen.
-  controls.classList.add("hidden");
-  controls.setAttribute("aria-hidden", "true");
   root.append(controls);
 
   const workspace = el("div", "grid gap-4 xl:grid-cols-2");
@@ -211,10 +323,10 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
   const txtBtn = button("Download .txt", "secondary", () => void download("txt"));
   const docxBtn = button("Download .docx", "secondary", () => void download("docx"));
   const useBtn = button("Use as input", "secondary", () => useAsInput());
-  for (const item of [copyBtn, txtBtn, docxBtn, useBtn]) item.disabled = true;
-  row.append(humanizeBtn, copyBtn);
+  for (const item of [copyBtn, txtBtn, docxBtn, useBtn, regenerateBtn]) item.disabled = true;
+  // Simple primary screen: Humanize + Copy (output) + Regenerate only.
+  row.append(humanizeBtn, copyBtn, regenerateBtn);
   void groqStatusPill().then((pill) => row.append(pill));
-  regenerateBtn.classList.add("hidden");
 
   const progress = el("div", "mt-3 hidden");
   const progressLabel = el("p", "text-xs font-medium text-[var(--color-text-muted)]", "Starting");
@@ -253,13 +365,11 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
   saveEditBtn.disabled = true;
   saveEditBtn.classList.add("mt-2");
   feedbackCard.append(feedbackRow, editArea, saveEditBtn);
-  feedbackCard.classList.add("hidden");
 
   const styleCard = card("mt-4 p-4 md:p-5");
   styleCard.append(el("h2", "text-base font-semibold text-[var(--color-text)] mb-3", "Style check"));
   const styleHost = el("div");
   styleCard.append(styleHost);
-  styleCard.classList.add("hidden");
 
   const sentenceCard = card("mt-4 p-4 md:p-5");
   sentenceCard.append(el("h2", "text-base font-semibold text-[var(--color-text)] mb-1", "Sentence by sentence"));
@@ -270,12 +380,51 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
   ));
   const sentenceHost = el("div", "space-y-2");
   sentenceCard.append(sentenceHost);
-  sentenceCard.classList.add("hidden");
+  // Feedback/style/sentence cards stay unmounted: simple UI only.
 
   let current: HumanizeResult | null = null;
   let variation = 0;
   let plainOutput = "";
   let staleDiff = false;
+  type AltIntent = "conservative" | "natural" | "concise";
+  interface AltState {
+    intent: AltIntent;
+    status: "idle" | "loading" | "ready" | "error";
+    items: SentenceAlternative[];
+    message?: string;
+  }
+  const alternativeState = new Map<number, AltState>();
+
+  function sentenceSpan(index: number): { start: number; end: number } | null {
+    if (!current) return null;
+    let cursor = 0;
+    for (let i = 0; i < index; i += 1) {
+      const text = current.sentences[i]?.text;
+      if (!text) continue;
+      const found = plainOutput.indexOf(text, cursor);
+      if (found < 0) return null;
+      cursor = found + text.length;
+    }
+    const text = current.sentences[index]?.text;
+    if (!text) return { start: cursor, end: cursor };
+    const start = plainOutput.indexOf(text, cursor);
+    if (start < 0) return null;
+    return { start, end: start + text.length };
+  }
+
+  function replaceSentenceText(index: number, next: string): boolean {
+    if (!current) return false;
+    const span = sentenceSpan(index);
+    if (!span) return false;
+    const before = plainOutput.slice(0, span.start);
+    const pad = span.start === span.end && span.start > 0 ? " " : "";
+    plainOutput = before + pad + next + plainOutput.slice(span.end);
+    return true;
+  }
+
+  function clearAlternatives(index: number): void {
+    alternativeState.delete(index);
+  }
 
   const syncLeft = (): void => {
     const n = wordCount(original.value);
@@ -337,14 +486,123 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
       const note = el("p", "mt-1 text-[11px] text-[var(--color-text-subtle)]",
         `${sentence.validator ?? "passed"}${sentence.remaining_flags?.length ? ` · ${sentence.remaining_flags.join(", ")}` : ""}`);
       row.append(note);
-      const actions = el("div", "mt-2 flex flex-wrap gap-2");
+      if (sentence.warnings?.length) {
+        const seen = new Set<string>();
+        const warnings = sentence.warnings
+          .filter((warning) => {
+            if (!warning?.detail || seen.has(warning.code)) return false;
+            seen.add(warning.code);
+            return true;
+          })
+          .slice(0, 4)
+          .map((warning) => `${warning.code}: ${warning.detail}`);
+        if (warnings.length) {
+          row.append(el("p", "mt-1 rounded-lg border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] text-amber-800",
+            `Meaning check: ${warnings.join("; ")}`));
+        }
+      }
+      const actions = el("div", "mt-2 flex flex-wrap items-center gap-2");
       actions.append(button("Re-humanize", "secondary", () => void rehumanizeSentence(index), { size: "sm" }));
       actions.append(button("Revert", "ghost", () => revertSentence(index), { size: "sm" }));
       actions.append(button("Thumbs up", "ghost", () => void sendSentenceFeedback(index, "accepted"), { size: "sm" }));
       actions.append(button("Thumbs down", "ghost", () => void sendSentenceFeedback(index, "rejected"), { size: "sm" }));
+      const intentSel = select([
+        { value: "conservative", label: "Conservative" },
+        { value: "natural", label: "Natural" },
+        { value: "concise", label: "Concise" },
+      ], "max-w-[9rem]");
+      intentSel.value = alternativeState.get(index)?.intent ?? "natural";
+      intentSel.setAttribute("aria-label", `Alternative style for sentence ${sentence.index ?? index + 1}`);
+      actions.append(intentSel);
+      actions.append(button(
+        "Other options", "ghost",
+        () => void requestAlternatives(index, intentSel.value as AltIntent),
+        { size: "sm" },
+      ));
       row.append(actions);
+      const altHost = el("div", "mt-2");
+      row.append(altHost);
+      renderAlternativeList(index, altHost);
       sentenceHost.append(row);
     });
+  }
+
+  function renderAlternativeList(index: number, host: HTMLElement): void {
+    clear(host);
+    const state = alternativeState.get(index);
+    if (!state) return;
+    if (state.status === "loading") {
+      host.append(el("p", "text-xs text-[var(--color-text-subtle)]", "Finding safe alternatives..."));
+      return;
+    }
+    if (state.status === "error") {
+      host.append(el("p", "text-xs text-[var(--color-danger)]", state.message ?? "Could not load alternatives."));
+      return;
+    }
+    if (!state.items.length) {
+      host.append(el("p", "text-xs text-[var(--color-text-subtle)]",
+        "No safe alternatives for this sentence, so it stays as it is."));
+      return;
+    }
+    const list = el("div", "space-y-2");
+    for (const alt of state.items) {
+      const item = el("div", "rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2");
+      item.append(el("p", "text-sm text-[var(--color-text)]", alt.text));
+      const meta = el("div", "mt-1 flex flex-wrap items-center gap-2");
+      meta.append(el("span", "text-[11px] text-[var(--color-text-subtle)]",
+        `${alt.provider === "ai" ? "Groq" : "Local"} · ${alt.intent} · fit ${Math.round(alt.score)}/100 · ${Math.round(alt.change_ratio * 100)}% changed`));
+      meta.append(button("Use this", "secondary", () => applyAlternative(index, alt), { size: "sm" }));
+      item.append(meta);
+      list.append(item);
+    }
+    host.append(list);
+  }
+
+  async function requestAlternatives(index: number, intent: AltIntent): Promise<void> {
+    if (!current) return;
+    const sentence = current.sentences[index];
+    if (!sentence) return;
+    const text = sentence.text || sentence.source;
+    if (!text.trim()) return;
+    alternativeState.set(index, { intent, status: "loading", items: [] });
+    renderSentences(current);
+    try {
+      const result = await api.alternatives({
+        text,
+        intent,
+        tone: toneSel.value,
+        strength: intensitySel.value,
+        purpose: purposeSel.value,
+        limit: 3,
+      });
+      alternativeState.set(index, { intent, status: "ready", items: result.alternatives ?? [] });
+    } catch (err) {
+      alternativeState.set(index, { intent, status: "error", items: [], message: errorMessage(err) });
+    }
+    if (current) renderSentences(current);
+  }
+
+  function applyAlternative(index: number, alt: SentenceAlternative): void {
+    if (!current) return;
+    const sentence = current.sentences[index];
+    if (!sentence) return;
+    if (!replaceSentenceText(index, alt.text)) {
+      toast("That sentence moved in the text. Apply this alternative manually.", "error");
+      return;
+    }
+    sentence.text = alt.text;
+    sentence.status = "restructured";
+    sentence.restructured = true;
+    sentence.operation = "alternative";
+    sentence.operation_label = alt.provider === "ai" ? "Groq alternative" : "Local alternative";
+    staleDiff = true;
+    plain.value = plainOutput;
+    editArea.value = plainOutput;
+    setDraft(plainOutput);
+    syncRight();
+    renderSentences(current);
+    renderOutput();
+    toast("Alternative applied. Revert restores the original sentence.", "success");
   }
 
   function renderStyle(result: HumanizeResult | null): void {
@@ -358,6 +616,27 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
     const meta = result.meta;
 
     styleHost.append(el("p", "text-sm font-semibold text-[var(--color-text)]", describeMeta(meta)));
+    const model = modelLabel(meta);
+    if (meta.ai_mode === "groq" && model) {
+      styleHost.append(el("p", "mt-1 text-xs text-[var(--color-text-muted)]", `Model used: ${model}.`));
+    }
+    styleHost.append(el("p", "mt-1 text-xs text-[var(--color-text-muted)]", fallbackLine(meta)));
+
+    styleHost.append(el("h3", "mt-4 text-sm font-semibold text-[var(--color-text)]", "Validation report"));
+    const safety = meaningSafetyText(result);
+    styleHost.append(el(
+      "p",
+      safety.includes("hard violations found")
+        ? "mt-1 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs text-red-800"
+        : "mt-1 rounded-lg border border-[var(--color-border)] px-3 py-2 text-xs text-[var(--color-text-muted)]",
+      safety,
+    ));
+    styleHost.append(el(
+      "p",
+      "mt-1 text-xs text-[var(--color-text-muted)]",
+      `Words changed: ${s.words_changed_pct}%. Diff: ${result.diff.changed} changed fragment${result.diff.changed === 1 ? "" : "s"}, ${result.diff.review} needing review.`,
+    ));
+    styleHost.append(el("p", "mt-1 text-xs text-[var(--color-text-subtle)]", "Local pattern signal — not a commercial detector score."));
     if (meta.noop_alarm || meta.few_edits_safe) {
       const reasons = meta.noop_reasons?.slice(0, 6).join(", ") || "meaning guard / content retention / no safe precondition";
       styleHost.append(el("p", "mt-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800",
@@ -369,7 +648,7 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
     const pa = meta.proxy_after as { score?: number } | undefined;
     if (pb && pa && pb.score !== undefined && pa.score !== undefined) {
       styleHost.append(el("p", "mt-1 text-xs text-[var(--color-text-subtle)]",
-        `Local proxy score (not a real detector): ${pb.score} to ${pa.score}.`));
+        `Local pattern signal (not a commercial detector score): ${pb.score} to ${pa.score}.`));
     }
     const tells = meta.surviving_tells;
     if (tells && tells.length) styleHost.append(el("p", "mt-1 text-xs text-[var(--color-text-subtle)]", `Surviving tells: ${tells.join(", ")}.`));
@@ -412,6 +691,24 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
       });
       styleHost.append(reviewList);
     }
+
+    const warnings = result.sentences.flatMap((sentence) =>
+      (sentence.warnings ?? []).map((warning) => ({ ...warning, sentence: sentence.index })));
+    if (warnings.length) {
+      const head = el("h3", "mt-5 text-sm font-semibold text-[var(--color-text)]", "Meaning check");
+      styleHost.append(head, el("p", "mt-1 text-xs text-[var(--color-text-muted)]",
+        "Advisory checks only. Each one names what to compare; none is a detector score."));
+      const list = el("div", "mt-2 space-y-1");
+      const seen = new Set<string>();
+      for (const warning of warnings) {
+        const key = `${warning.sentence}:${warning.code}`;
+        if (seen.has(key)) continue;
+        seen.add(key);
+        list.append(el("p", "rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800",
+          `Sentence ${warning.sentence ?? "?"} · ${warning.code}: ${warning.detail}`));
+      }
+      styleHost.append(list);
+    }
     styleHost.append(el("p", "mt-4 border-t border-[var(--color-border)] pt-3 text-xs text-[var(--color-text-subtle)]", `Sentences restructured: ${s.sentences_restructured} of ${s.sentences_total}. Words changed: ${s.words_changed_pct}%. These are writing-pattern signals, not proof of authorship.`));
   }
 
@@ -431,6 +728,7 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
 
   function applyResult(result: HumanizeResult): void {
     current = result;
+    alternativeState.clear();
     if (result.meta.ai_note) {
       aiNote.textContent = result.meta.ai_note;
       aiNote.classList.remove("hidden");
@@ -442,7 +740,7 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
     plain.value = plainOutput;
     editArea.value = plainOutput;
     setDraft(plainOutput);
-    for (const item of [copyBtn, txtBtn, docxBtn, useBtn, upBtn, downBtn, saveEditBtn]) item.disabled = false;
+    for (const item of [copyBtn, txtBtn, docxBtn, useBtn, regenerateBtn, upBtn, downBtn, saveEditBtn]) item.disabled = false;
     editArea.disabled = false;
     syncRight();
     renderStyle(current);
@@ -460,13 +758,14 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
     try {
       const result = await runJob({
         text,
-        tone: DEFAULT_TONE,
-        strength: strengthFor(DEFAULT_INTENSITY),
+        tone: toneSel.value,
+        strength: intensitySel.value,
         variation,
         clean_invisible: getToggle(cleanToggle),
         replace_dashes: getToggle(dashToggle),
         straight_quotes: getToggle(quoteToggle),
-        intensity: DEFAULT_INTENSITY,
+        intensity: intensitySel.value,
+        purpose: purposeSel.value,
       });
       applyResult(result);
       toast("Rewrite complete.", "success");
@@ -486,17 +785,20 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
     try {
       const result = await api.rehumanize({
         text: oldText || sentence.source,
-        tone: DEFAULT_TONE,
-        strength: strengthFor(DEFAULT_INTENSITY),
+        tone: toneSel.value,
+        strength: intensitySel.value,
         replace_dashes: getToggle(dashToggle),
         straight_quotes: getToggle(quoteToggle),
       });
       if (result.text && result.text !== oldText) {
-        const target = oldText || sentence.source;
-        if (plainOutput.includes(target)) plainOutput = plainOutput.replace(target, result.text);
+        if (!replaceSentenceText(index, result.text)) {
+          toast("That sentence moved in the text. Run Humanize again.", "error");
+          return;
+        }
         sentence.text = result.text;
         sentence.operation = "synonym";
         sentence.operation_label = "Re-humanized";
+        clearAlternatives(index);
         staleDiff = true;
         plain.value = plainOutput;
         editArea.value = plainOutput;
@@ -512,14 +814,15 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
     if (!current) return;
     const sentence = current.sentences[index];
     if (!sentence || !sentence.source) return;
-    const currentText = sentence.text;
-    if (currentText && plainOutput.includes(currentText)) {
-      plainOutput = plainOutput.replace(currentText, sentence.source);
+    if (!replaceSentenceText(index, sentence.source)) {
+      toast("That sentence moved in the text. Run Humanize again.", "error");
+      return;
     }
     sentence.text = sentence.source;
     sentence.operation = "keep";
     sentence.operation_label = "Reverted";
     sentence.validator = "reverted";
+    clearAlternatives(index);
     staleDiff = true;
     plain.value = plainOutput;
     editArea.value = plainOutput;
@@ -541,8 +844,8 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
         operation: sentence.operation ?? "keep",
         source_text: sentence.source,
         final_text: action === "rejected" ? "" : sentence.text,
-        tone: DEFAULT_TONE,
-        strength: strengthFor(DEFAULT_INTENSITY),
+        tone: toneSel.value,
+        strength: intensitySel.value,
       });
       toast(action === "accepted" ? "Sentence saved as an example." : "Feedback recorded.", "success");
     } catch (err) { toast(errorMessage(err), "error"); }
@@ -553,8 +856,8 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
     try {
       const result = await api.rehumanize({
         text: item.snippet,
-        tone: DEFAULT_TONE,
-        strength: strengthFor(DEFAULT_INTENSITY),
+        tone: toneSel.value,
+        strength: intensitySel.value,
         replace_dashes: getToggle(dashToggle),
         straight_quotes: getToggle(quoteToggle),
       });
@@ -591,8 +894,8 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
         sentence_idx: null,
         source_text: original.value,
         final_text: action === "rejected" ? "" : finalText,
-        tone: DEFAULT_TONE,
-        strength: strengthFor(DEFAULT_INTENSITY),
+        tone: toneSel.value,
+        strength: intensitySel.value,
       });
       if (action === "rejected") toast("Noted. No example was saved.", "success");
       else if (result.saved_example) toast("Saved as an example for later prompts.", "success");

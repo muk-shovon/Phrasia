@@ -8,6 +8,7 @@ import type {
   JobStatus,
   PlagiarismReport,
   Reference,
+  SentenceAlternatives,
   SentenceResult,
 } from "./types";
 
@@ -98,6 +99,14 @@ export const api = {
     text: string; tone: string; strength: string;
     replace_dashes: boolean; straight_quotes: boolean;
   }) => request<SentenceResult>("/api/humanize/sentence", json("POST", payload)),
+  alternatives: (payload: {
+    text: string;
+    intent: "conservative" | "natural" | "concise";
+    tone: string;
+    strength: string;
+    purpose?: string;
+    limit?: number;
+  }) => request<SentenceAlternatives>("/api/humanize/alternatives", json("POST", payload)),
   feedback: (payload: {
     action: "accepted" | "rejected" | "edited";
     version_id: number | null;

@@ -13,12 +13,14 @@ from backend.api import jobs
 from backend.api.deps import require_owner
 from backend.api.errors import fail
 from backend.api.schemas import (
+    AlternativesRequest,
     ExportRequest,
     FeedbackRequest,
     HumanizeRequest,
     SentenceRequest,
 )
-from backend.core import humanizer
+from backend.core import alternatives, humanizer
+from backend.api.routes_settings import load_settings
 from backend.core.documents import export_docx, safe_filename
 from backend.core.rewrite_diff import diff_from_alignment
 from backend.db import repository
@@ -44,6 +46,12 @@ def _title(text: str) -> str:
 
 
 def _run_humanize(payload: HumanizeRequest, on_progress: Progress | None = None, owner_id: str = "default") -> dict[str, Any]:
+    # Locked keywords: request value wins when sent (even []), else stored Settings.
+    locked_keywords = (
+        payload.locked_keywords
+        if payload.locked_keywords is not None
+        else list(load_settings().get("locked_keywords") or [])
+    )
     try:
         result = humanizer.humanize(
             payload.text,
@@ -54,6 +62,8 @@ def _run_humanize(payload: HumanizeRequest, on_progress: Progress | None = None,
             replace_dashes=payload.replace_dashes,
             straight_quotes=payload.straight_quotes,
             intensity=payload.intensity,
+            locked_keywords=locked_keywords,
+            purpose=payload.purpose,
             on_progress=on_progress,
         )
     except ValueError as exc:
@@ -123,6 +133,28 @@ def refresh_sentence(payload: SentenceRequest) -> dict[str, Any]:
     except ValueError as exc:
         raise fail(422, str(exc), "invalid_input") from exc
     return result
+
+
+@router.post("/humanize/alternatives")
+def sentence_alternatives(payload: AlternativesRequest) -> dict[str, Any]:
+    """Ranked, fact-checked alternatives for one sentence, on demand."""
+    locked_keywords = (
+        payload.locked_keywords
+        if payload.locked_keywords is not None
+        else list(load_settings().get("locked_keywords") or [])
+    )
+    try:
+        return alternatives.generate(
+            payload.text,
+            intent=payload.intent,
+            tone=payload.tone,
+            strength=payload.strength,
+            purpose=payload.purpose,
+            locked_keywords=locked_keywords,
+            limit=payload.limit,
+        )
+    except ValueError as exc:
+        raise fail(422, str(exc), "invalid_input") from exc
 
 
 @router.post("/feedback", status_code=201)

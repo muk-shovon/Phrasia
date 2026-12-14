@@ -1,25 +1,64 @@
 # Phrasia summary
 
-Phrasia is a **deterministic local humanizing workspace**. It is fully offline-capable. Online deployment means hosting Phrasia itself on your server; it does **not** mean external AI APIs. There is no API key, no outbound network call at runtime, no neural/transformer/ML-framework model, no heavy dependency, no local model download.
+**A meaning-safe natural writing editor powered by Groq and checked locally by Phrasia.**
 
-## Engine
+Groq performs creative rewriting when configured. Phrasia protects facts and validates output locally. The local deterministic engine is the fallback.
 
-Pure lookups and light arithmetic over curated JSON/SQLite assets. `backend/engine/` keeps `clean`, `blocks`, `sentences`, `protect`, `plan`, `rules`, `ranker`, `validators`, `skill.scan`, `apply_skill`, `assemble`. Voice features are removed. Grammatical voice is never changed; passive voice is flagged for review only. Same input + same seed = same output.
+## Modes
 
-The current offline rule engine is intentionally small; later steps add segmentation+tagging, proxy scoring, a larger static asset pipeline, operations, meaning guard, planner and audit loop. Nothing here requires runtime network.
+- **Groq configured** (`GROQ_API_KEY` env var, which wins, or a key saved in
+  Settings; `PHRASIA_GROQ=off` disables it): Humanize sends the text to Groq
+  with the selected purpose, tone/register, strength, and locked keywords,
+  then checks candidates locally before acceptance. Default model
+  `openai/gpt-oss-120b` (`GROQ_MODEL` pins one model; otherwise free-plan
+  fallback models are tried in order). Text is sent to Groq only when Groq
+  mode is enabled/configured.
+- **Local mode** (no key): fully offline deterministic rule+table engine in
+  `backend/engine/`; processing stays on the user's machine; same input +
+  same seed = same output. Grammatical voice is never converted.
 
-## Settings (provider-free)
+## Safety pipeline
 
-`data/settings.json`. Removed hosted/LLM fields are ignored. Kept settings: `mode` (basic/aggressive/enhanced/ninja), `tone`, `variation_mode`, `seed`, `target_score`, `max_rounds`, `skip_extra_rounds_if_clean`, `keep_unchanged_percent`, `locked_keywords`. Buttons: Save settings, Clear history, Clear cache. Safe migration drops `llm_cache`; keeps other data. Old provider settings are ignored.
+Candidates must pass the fact ledger (hard: numbers/dates, names, URLs,
+quotes/citations/code, negations, quantifiers, strong modals, exact actions,
+high-confidence date-action re-pairing and active role swaps), anchor/voice/
+length checks, and grammar sanity. Soft findings (order, roles, added or
+dropped content) are warnings. Failed candidates get one repair attempt with
+typed hints, then fall back per paragraph to the local engine. Free Groq
+limits may trigger repair or fallback instead of failing the document.
 
-## Local data
+Numbers, names, URLs, quotes, code and protected facts are preserved
+whenever possible. Some sentences intentionally remain unchanged when
+rewriting risks meaning.
 
-SQLite `data/phrasia.db`. No `llm_cache`. Voice `style_profiles` table remains removed (backup-then-drop migration). `example_pairs`, `feedback`, references, history stay local. Not everything leaves the machine; nothing does at runtime.
+## Proofread
+
+`POST /api/proofread` compares original vs. rewrite locally: meaning status,
+exact changed values, grammar/layout warnings, style tells, risky sentences,
+and an optional safe-correction suggestion. It never edits text by itself.
+
+## Settings and data
+
+Settings live in local `data/settings.json`. Mode/tone/purpose initialize the
+Humanizer controls; locked keywords are read by the backend when a request
+does not supply its own. The Groq key is write-only: API keys are not shown
+in logs or responses (only `groq_key_set` is returned). The legacy
+`target_score` key stays loadable for old files but is not used as a
+production stopping threshold and is no longer shown in the UI. Calibration
+is a manual log only; the local pattern signal is never scaled to external
+detector percentages.
+
+SQLite `data/phrasia.db` stays local (documents, versions, references,
+feedback, calibration log). The only outbound calls are Groq requests when
+Groq mode is used.
 
 ## Tests
 
-`pytest`, `npm run typecheck`, `npm run build`. No-network test monkeypatches sockets/HTTP. No provider/mock-provider tests.
+`pytest`, `npm run typecheck`, `npm run build`. Tests fake or disable Groq
+and make no real network calls.
 
-## Privacy
+## Honest limits
 
-No external API, no key, no outbound network. Online mode uses your own server; offline mode runs locally. Only your own server receives data in online deployment. Results are a writing aid; third-party detectors are probabilistic; no "guaranteed", "undetectable", or "100% human" claims. School/publisher AI-disclosure rules still apply.
+The local pattern score is not a commercial AI-detector score. No system can
+guarantee that every detector will classify text as human; results are a
+writing aid and disclosure rules still apply.

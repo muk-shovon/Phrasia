@@ -184,6 +184,11 @@ def diff_from_alignment(alignment: list[dict[str, Any]]) -> list[dict[str, Any]]
         low = bool(pair.get("low_change", False))
         flat = bool(pair.get("flat_rhythm", False))
         pair_risks = set(pair.get("risk_flags") or [])
+        pair_warnings = [
+            str(item.get("code", ""))
+            for item in (pair.get("warnings") or [])
+            if isinstance(item, dict) and item.get("code")
+        ]
         allowed_drop = bool(pair.get("allowed_drop", False))
         a = _tokens(src)
         b = _tokens(out)
@@ -213,6 +218,7 @@ def diff_from_alignment(alignment: list[dict[str, Any]]) -> list[dict[str, Any]]
             for m in merged:
                 m["low_change"] = low
                 m["flat_rhythm"] = flat
+                m["warnings"] = pair_warnings
         segs.extend(merged)
         # space between sentences
         segs.append({"type": "equal", "text": " ", "original": " ", "risk": "none", "low_change": False, "sentence_space": True})

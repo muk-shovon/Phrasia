@@ -31,22 +31,46 @@ def test_humanizer_exposes_skill_report_and_options() -> None:
         assert label in source
 
 
+def test_humanizer_sentence_card_uses_stable_identity_and_alternatives() -> None:
+    source = (ROOT / "pages" / "humanize.ts").read_text(encoding="utf-8")
+    # Sentence edits must locate the sentence by ordered position, not by the
+    # first occurrence of its text.
+    assert "function sentenceSpan" in source
+    assert "function replaceSentenceText" in source
+    assert "plainOutput.replace(currentText" not in source
+    assert "plainOutput.replace(target" not in source
+    assert "api.alternatives(" in source
+    assert "Other options" in source
+    for intent in ("conservative", "natural", "concise"):
+        assert f'"value": "{intent}"' in source or f'value: "{intent}"' in source
+
+
+def test_settings_shows_a_masked_key_when_one_is_saved() -> None:
+    source = (ROOT / "pages" / "settings.ts").read_text(encoding="utf-8")
+    assert '"****"' in source or "'****'" in source
+    assert "No API key provided" in source
+    # The mask must never be saved as if it were the key.
+    assert "typedKey !== MASKED_KEY" in source
+
+
 def test_humanizer_main_screen_is_input_humanize_output_copy() -> None:
     source = (ROOT / "pages" / "humanize.ts").read_text(encoding="utf-8")
-    # Tone/strength controls stay in the code but are hidden off the main screen.
-    assert 'controls.classList.add("hidden")' in source
-    assert 'controls.setAttribute("aria-hidden", "true")' in source
-    # The visible action row is only Humanize plus Copy.
-    assert "row.append(humanizeBtn, copyBtn);" in source
-    # Requests always send the current default tone with medium strength.
-    assert 'const DEFAULT_TONE = "casual";' in source
-    assert 'const DEFAULT_INTENSITY = "medium";' in source
-    assert "tone: DEFAULT_TONE," in source
-    assert "strength: strengthFor(DEFAULT_INTENSITY)," in source
-    assert "intensity: DEFAULT_INTENSITY," in source
-    assert "tone: toneSel.value" not in source
-    assert "strength: strengthFor(intensitySel.value)" not in source
-    assert "intensity: intensitySel.value" not in source
+    # Purpose/tone/strength controls are visible, not hidden with aria-hidden.
+    assert 'controls.classList.add("hidden")' not in source
+    assert 'controls.setAttribute("aria-hidden", "true")' not in source
+    assert 'fieldWrap("Purpose", purposeSel)' in source
+    # The visible action row is Humanize, Copy, and Regenerate only.
+    assert "row.append(humanizeBtn, copyBtn, regenerateBtn);" in source
+    # Requests send the selected values, initialised from Settings.
+    assert "tone: toneSel.value," in source
+    assert "strength: intensitySel.value," in source
+    assert "intensity: intensitySel.value," in source
+    assert "purpose: purposeSel.value," in source
+    assert "initialRegister = registerForTone(settings.tone);" in source
+    assert "initialPurpose = purposeFor(settings.purpose);" in source
+    # The old hardcoded defaults are gone.
+    assert 'const DEFAULT_TONE = "casual";' not in source
+    assert 'const DEFAULT_INTENSITY = "medium";' not in source
 
 
 def test_ui_discloses_groq_sends_text() -> None:

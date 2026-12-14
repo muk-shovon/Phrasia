@@ -5,7 +5,7 @@ from typing import Annotated
 
 from pydantic import BaseModel, Field, field_validator
 
-from backend.config import MAX_INPUT_CHARS
+from backend.config import MAX_INPUT_CHARS, PURPOSES
 
 
 class HumanizeRequest(BaseModel):
@@ -17,6 +17,50 @@ class HumanizeRequest(BaseModel):
     clean_invisible: bool = True
     replace_dashes: bool = True
     straight_quotes: bool = True
+    purpose: str = Field(default="general", max_length=40)
+    # Optional: None means "use the stored Settings list".
+    locked_keywords: list[Annotated[str, Field(max_length=120)]] | None = Field(
+        default=None, max_length=200
+    )
+
+    @field_validator("purpose")
+    @classmethod
+    def _normalise_purpose(cls, value: object) -> str:
+        text = str(value or "").strip().lower()
+        return text if text in PURPOSES else "general"
+
+    @field_validator("locked_keywords")
+    @classmethod
+    def _dedupe_locked_keywords(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return value
+        seen: list[str] = []
+        for item in value:
+            text = item.strip()
+            if text and text not in seen:
+                seen.append(text)
+        return seen
+
+
+class ProofreadRequest(BaseModel):
+    """Local proofread: compare a rewrite with its original. Never edits."""
+
+    original: str = Field(min_length=1, max_length=MAX_INPUT_CHARS)
+    rewritten: str = Field(min_length=1, max_length=MAX_INPUT_CHARS)
+    purpose: str = Field(default="general", max_length=40)
+    tone: str = Field(default="neutral", max_length=40)
+
+    @field_validator("purpose")
+    @classmethod
+    def _normalise_purpose(cls, value: object) -> str:
+        text = str(value or "").strip().lower()
+        return text if text in PURPOSES else "general"
+
+    @field_validator("tone")
+    @classmethod
+    def _normalise_tone(cls, value: object) -> str:
+        text = str(value or "").strip().lower()
+        return text or "neutral"
 
 
 class SentenceRequest(BaseModel):
@@ -25,6 +69,44 @@ class SentenceRequest(BaseModel):
     strength: str = Field(default="medium", max_length=20)
     replace_dashes: bool = True
     straight_quotes: bool = True
+
+
+class AlternativesRequest(BaseModel):
+    """Alternatives are generated only when the user explicitly asks."""
+
+    text: str = Field(min_length=1, max_length=2000)
+    intent: str = Field(default="natural", max_length=20)
+    tone: str = Field(default="casual", max_length=40)
+    strength: str = Field(default="medium", max_length=20)
+    purpose: str = Field(default="general", max_length=40)
+    limit: int = Field(default=3, ge=1, le=5)
+    locked_keywords: list[Annotated[str, Field(max_length=120)]] | None = Field(
+        default=None, max_length=200
+    )
+
+    @field_validator("intent")
+    @classmethod
+    def _normalise_intent(cls, value: object) -> str:
+        text = str(value or "").strip().lower()
+        return text if text in {"conservative", "natural", "concise"} else "natural"
+
+    @field_validator("purpose")
+    @classmethod
+    def _normalise_purpose(cls, value: object) -> str:
+        text = str(value or "").strip().lower()
+        return text if text in PURPOSES else "general"
+
+    @field_validator("locked_keywords")
+    @classmethod
+    def _dedupe_locked_keywords(cls, value: list[str] | None) -> list[str] | None:
+        if value is None:
+            return value
+        seen: list[str] = []
+        for item in value:
+            text = item.strip()
+            if text and text not in seen:
+                seen.append(text)
+        return seen
 
 
 class FeedbackRequest(BaseModel):
@@ -41,6 +123,7 @@ class FeedbackRequest(BaseModel):
 class SettingsUpdate(BaseModel):
     mode: str | None = Field(default=None, max_length=20)
     tone: str | None = Field(default=None, max_length=40)
+    purpose: str | None = Field(default=None, max_length=40)
     variation_mode: str | None = Field(default=None, max_length=20)
     seed: int | None = Field(default=None, ge=0, le=2**31 - 1)
     target_score: float | None = Field(default=None, ge=0, le=100)
@@ -49,6 +132,14 @@ class SettingsUpdate(BaseModel):
     keep_unchanged_percent: float | None = Field(default=None, ge=0, le=100)
     locked_keywords: list[Annotated[str, Field(max_length=120)]] | None = Field(default=None, max_length=200)
     groq_api_key: str | None = Field(default=None, max_length=200)
+
+    @field_validator("purpose")
+    @classmethod
+    def _normalise_settings_purpose(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        text = value.strip().lower()
+        return text if text in PURPOSES else "general"
 
     @field_validator("locked_keywords")
     @classmethod

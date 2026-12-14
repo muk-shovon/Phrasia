@@ -1,5 +1,15 @@
 {
-  "rule": "Tone changes voice only. Never invent facts, numbers, names, URLs, quotes, citations or claims.",
+  "rule": "Tone/register changes wording only. Never invent facts, numbers, names, URLs, quotes, citations or claims.",
+  "register_map": {
+    "conversational": "casual",
+    "friendly": "casual",
+    "warm": "casual",
+    "formal": "professional",
+    "neutral": "professional",
+    "concise": "professional",
+    "direct": "professional"
+  },
+  "purposes": ["general", "academic", "blog", "business", "email", "technical", "personal", "storytelling", "marketing", "readme", "design_doc", "code_comment", "slack"],
   "tones": {
     "casual": {
       "contractions": true,

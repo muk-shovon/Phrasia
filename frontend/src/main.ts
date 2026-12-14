@@ -99,8 +99,8 @@ function buildSidebar(activeHash: string): void {
 
   // Footer
   const footer = el("div", "sidebar-footer");
-  footer.append(el("div", "", "Local rule engine. No external API, network or model."));
-  footer.append(el("div", "mt-1 text-[#88994f]/80", "Only the text you rewrite is sent."));
+  footer.append(el("div", "", "Groq when configured; otherwise the local deterministic engine."));
+  footer.append(el("div", "mt-1 text-[#88994f]/80", "Results are checked locally before use."));
   sidebar.append(footer);
 }
 
