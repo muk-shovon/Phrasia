@@ -1,0 +1,30 @@
+{
+  "macro": {
+    "burstiness": 0.16,
+    "diversity": 0.1,
+    "commonness": 0.1,
+    "uniformity": 0.08,
+    "connector": 0.08,
+    "triad": 0.06,
+    "punctuation": 0.05,
+    "lexicon": 0.12
+  },
+  "sentence": {
+    "length": 0.08,
+    "opener": 0.06,
+    "lexicon": 0.14,
+    "triad": 0.05,
+    "predictability": 0.12,
+    "negative_parallel": 0.04,
+    "similarity": 0.06
+  },
+  "micro": {
+    "function": 0.05,
+    "ngrams": 0.05,
+    "hedge_quantifier": 0.04,
+    "start_diversity": 0.05,
+    "punctuation": 0.04
+  },
+  "hand_set": true,
+  "note": "Hand-set weights. No labeled training data shipped; held-out accuracy not measured."
+}

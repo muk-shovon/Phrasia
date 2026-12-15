@@ -1,4 +1,4 @@
-﻿import { errorMessage } from "./api";
+﻿import { api, errorMessage } from "./api";
 
 // ---------------------------------------------------------------------------
 // DOM helpers
@@ -62,6 +62,7 @@ export const ICONS = {
   plagiarism: ico('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/><path d="M8 11h6"/>'),
   detector: ico('<path d="M12 3v18"/><path d="M3 12h18"/><circle cx="12" cy="12" r="7"/>'),
   history: ico('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 3"/>'),
+  settings: ico('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"/>'),
   menu: ico('<line x1="4" x2="20" y1="6" y2="6"/><line x1="4" x2="20" y1="12" y2="12"/><line x1="4" x2="20" y1="18" y2="18"/>'),
   close: ico('<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'),
   collapse: ico('<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/><path d="m15 10-2 2 2 2"/>'),
@@ -254,6 +255,30 @@ export function reportError(target: HTMLElement, err: unknown): void {
   const box = el("div", "rounded-lg border border-[rgba(122,59,46,0.2)] bg-[var(--color-danger-bg)] px-4 py-3 text-sm text-[var(--color-danger)]");
   box.textContent = errorMessage(err);
   target.append(box);
+}
+
+export async function groqStatusPill(): Promise<HTMLElement> {
+  const pill = el("span", "inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-text-muted)]");
+  const dot = el("span", "inline-block h-2.5 w-2.5 rounded-full bg-neutral-400");
+  dot.setAttribute("aria-hidden", "true");
+  const label = el("span", "", "Groq: checking…");
+  pill.append(dot, label);
+  try {
+    const status = (await api.aiStatus()).groq;
+    if (status.working) {
+      dot.className = "inline-block h-2.5 w-2.5 rounded-full bg-green-600";
+      label.textContent = "Groq working";
+    } else {
+      dot.className = "inline-block h-2.5 w-2.5 rounded-full bg-red-600";
+      label.textContent = status.configured ? "Groq not working" : "Groq key not set";
+    }
+    pill.title = status.detail;
+  } catch {
+    dot.className = "inline-block h-2.5 w-2.5 rounded-full bg-red-600";
+    label.textContent = "Groq not working";
+    pill.title = "Could not reach this server to check Groq.";
+  }
+  return pill;
 }
 
 export async function confirmDialog(message: string, confirmLabel = "Confirm", danger = false): Promise<boolean> {

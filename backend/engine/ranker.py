@@ -86,8 +86,13 @@ def features(source: str, candidate: str, *, target: int = 11, previous: str = "
     first_candidate = " ".join(word.lower() for word in _WORD.findall(candidate)[:4])
     ratio = plan.word_count(candidate) / max(plan.word_count(source), 1)
     risk_penalty = config()["risk_penalty"].get(safety, 0.0)
+    distance = 1.0 - similarity(source, candidate) + (0.15 if first_source != first_candidate else 0.0)
     return {
-        "structural_distance": round(1.0 - similarity(source, candidate) + (0.15 if first_source != first_candidate else 0.0), 3),
+        # Negative excess distance: moderate restructuring is free, but
+        # distance beyond it is penalized (with a positive weight), so a
+        # minimal edit that removes a tell beats a wholesale rewrite and
+        # changing words is never rewarded by itself.
+        "structural_distance": round(-max(0.0, distance - 0.35), 3),
         "rhythm_fit": plan.rhythm_fit(plan.word_count(candidate), target),
         "pattern_reduction": round(float(pattern_count(source) - pattern_count(candidate)), 3),
         "length_window": 1.0 if 0.8 <= ratio <= 1.2 else 0.0,

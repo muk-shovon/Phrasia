@@ -1,357 +1,128 @@
-<div align="center">
-
 # Phrasia
 
-### Your private workspace for clearer, more considered writing.
+**A meaning-safe natural writing editor powered by Groq and checked locally by Phrasia.**
 
-A local-first writing toolkit for humanizing text, checking it against your own references, spotting common writing patterns, and keeping a local history of your work.
+Phrasia rewrites English text in the browser, checks every result against the original locally before accepting it, and lets you proofread the outcome.
 
-<p>
-  <img src="https://img.shields.io/badge/Python-3.11%2B-3776AB?style=for-the-badge&logo=python&logoColor=white" alt="Python 3.11+" />
-  <img src="https://img.shields.io/badge/TypeScript-Frontend-3178C6?style=for-the-badge&logo=typescript&logoColor=white" alt="TypeScript frontend" />
-  <img src="https://img.shields.io/badge/Storage-SQLite-003B57?style=for-the-badge&logo=sqlite&logoColor=white" alt="SQLite storage" />
-  <img src="https://img.shields.io/badge/License-MIT-6A994E?style=for-the-badge" alt="MIT License" />
-</p>
+Groq performs creative rewriting when configured. Phrasia protects facts and validates output locally. The local deterministic engine is the fallback.
 
-<p>
-  <a href="#-features">Features</a> ·
-  <a href="#-quick-start">Quick start</a> ·
-  <a href="#-how-it-works">How it works</a> ·
-  <a href="#-developer-setup">Development</a> ·
-  <a href="#-faq">FAQ</a>
-</p>
+## How rewriting works
 
-</div>
+### Groq flow (when configured)
 
----
+- Add a key in **Settings → Groq API key**, or set `GROQ_API_KEY` in the
+  server environment (the environment variable wins over the saved key).
+  Set `PHRASIA_GROQ=off` to disable Groq even with a key present.
+- Text is sent to Groq only when Groq mode is enabled/configured. That happens when you click Humanize (or request sentence alternatives) with a key set. Without a key, nothing leaves your machine.
+- The prompt carries your selected **purpose, tone/register, strength, and
+  locked keywords** (`backend/engine/data/humanize_guide.md`). The default
+  model is `openai/gpt-oss-120b`; `GROQ_MODEL` pins a single model, otherwise
+  free-plan fallbacks (`qwen/qwen3.8-27b`, `openai/gpt-oss-20b`) are tried in
+  order. The models that actually answered are shown in the result status.
+- API keys are not shown in logs or responses. The settings API returns only
+  `groq_key_set: true/false`; the key itself lives in the local
+  `data/settings.json` and is sent only as an Authorization header to Groq.
 
-## What is Phrasia?
+### Validation flow (local, always)
 
-Phrasia is a **private, offline writing workspace** with four local tools. Its writing logic runs in a rule-based Python engine: it does not use an AI service, does not require an API key, and makes no external network requests after the initial dependency installation.
+Every Groq candidate is checked locally paragraph by paragraph before it can
+be accepted: structured fact-ledger comparison (numbers, dates, names, URLs,
+quotes, citations, code, negations, quantifiers, modals, exact actions),
+anchor/voice/length checks, and grammar sanity. Hard fact problems reject
+the candidate and trigger a repair call with specific hints; soft problems
+(entity/date/temporal order, roles, added or dropped content) surface as
+warnings in the validation report. The same ledger powers the warnings shown
+per sentence in the UI.
 
-The web interface is written in TypeScript and is included as a prebuilt bundle, so you do not need Node.js to run the application.
+### Fallback flow
 
-## ✨ Features
+- If a Groq candidate fails validation after repair, that paragraph falls
+  back to the local deterministic engine; if no paragraph can be rewritten by
+  Groq, the whole document uses the local engine. The status text says which
+  happened and why.
+- Free Groq limits may trigger repair or fallback. Rate limits (429) are paced per model, retried with the alternate model, and finally handled by the local engine instead of failing the document.
+- Without a key, the local engine is the only path: deterministic rule+table rewriting, same input + same seed = same output. Local mode keeps processing on the user's machine.
 
-<table>
-  <tr>
-    <td width="50%">
-      <h3>✍️ Humanizer</h3>
-      Rewrite sentences with adjustable tone and strength. Review changed wording, meaning-risk markers, pattern counts, and passages that may need another look.
-    </td>
-    <td width="50%">
-      <h3>🔎 Plagiarism</h3>
-      Compare text with reference documents in your own local library. Similarity results are limited to the references you have added.
-    </td>
-  </tr>
-  <tr>
-    <td width="50%">
-      <h3>📊 Style Signal</h3>
-      Highlight common writing patterns from the local pattern catalog. It is a writing aid, not an authorship detector.
-    </td>
-    <td width="50%">
-      <h3>🗂️ History</h3>
-      Keep source and rewritten versions on your computer. Review or remove locally stored documents and versions.
-    </td>
-  </tr>
-</table>
+### Proofread flow
 
-### Built around local use
+**Proofread** compares the current rewrite with the original locally and
+reports meaning changes, exact changed numbers/names/quotes/URLs/negations/
+quantifiers/modals, grammar and layout warnings, style tells, and risky
+sentences. It never changes text on its own: when a purely mechanical fix is
+safe it returns a corrected suggestion that you apply (or revert) yourself.
 
-- **No AI service** — rewriting is handled by a deterministic, rule-based Python engine.
-- **No API key** — no external AI credentials are needed.
-- **Local storage** — document history is stored in SQLite on your computer.
-- **Local exports** — text and DOCX export stay local.
-- **No web-wide plagiarism search** — comparisons use only your own reference library.
+## Honest limits
 
-> **A note on results:** Phrasia is a style-improvement tool, not a guarantee about any AI-writing or plagiarism detector. It intentionally leaves sentences unchanged when it cannot apply a safe rule.
+- Results are a writing aid. The local pattern score is not a commercial AI-detector score. It is a heuristic writing-pattern signal.
+- No system can guarantee that every detector will classify text as human.
+  Third-party detectors are probabilistic and may still flag output. School
+  and publisher AI-disclosure rules still apply.
+- Some sentences intentionally remain unchanged when rewriting risks meaning.
+- Numbers, names, URLs, quotes, code and protected facts are preserved whenever possible. Hard violations reject a candidate rather than shipping it.
+- Grammatical voice is never converted by the local engine, and Groq
+  candidates must keep the original voice to be accepted.
 
-## 🚀 Quick start
-
-### Requirements
-
-- Python **3.11, 3.12, or 3.13** — [Download Python](https://www.python.org/downloads/)
-- Internet access for the first Python dependency installation only
-- Node.js **20 or newer** only if you are developing the frontend
-
-**Windows:** During Python installation, enable **Add python.exe to PATH**.
-
-### 1. Get the project
-
-Clone the repository:
-
-```bash
-git clone https://github.com/muk-shovon/Phrasia.git
-cd Phrasia
-```
-
-Or download the repository ZIP and extract it.
-
-### 2. Start Phrasia
+## Run
 
 ```bash
 python run.py
 ```
 
-On Windows, you can also use:
-
-```powershell
-py -3 run.py
-```
-
-That is all. On the first run, the launcher creates a `.venv` environment and installs the required Python dependencies. It then opens Phrasia at:
-
-**http://127.0.0.1:8000**
-
-Later runs reuse the existing environment. If port `8000` is already occupied, Phrasia checks the next available ports through `8010`.
-
-## ⚙️ Manual setup
-
-Use these steps if you prefer to manage the virtual environment yourself.
-
-<details>
-<summary><strong>Windows PowerShell</strong></summary>
-
-```powershell
-py -3 -m venv .venv
-.venv\Scripts\Activate.ps1
-python -m pip install --default-timeout=100 -r requirements.txt
-python run.py
-```
-
-If script activation is blocked for the current PowerShell window:
-
-```powershell
-Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass
-```
-
-</details>
-
-<details>
-<summary><strong>Windows Command Prompt</strong></summary>
-
-```bat
-py -3 -m venv .venv
-.venv\Scripts\activate.bat
-python -m pip install --default-timeout=100 -r requirements.txt
-python run.py
-```
-
-</details>
-
-<details>
-<summary><strong>macOS or Linux</strong></summary>
+Works fully offline with no key (local engine only). Python-only end users
+can use the committed `frontend/dist/`; contributors use Node 20 for
+typecheck/build.
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
-python -m pip install --default-timeout=100 -r requirements.txt
-python run.py
-```
-
-</details>
-
-## 🧭 Explore the workspace
-
-| Tool | What it does |
-|---|---|
-| **Humanizer** | Paste text, select a tone and strength, and review the rewrite, changed wording, meaning-risk markers, pattern counts, and passages that still need attention. Controls include prose dashes, straight quotation marks, and invisible-character cleanup. |
-| **Plagiarism** | Add reference documents to your local library and compare text against those references. Phrasia does not search the web. |
-| **Style Signal** | Inspect matches from the same local pattern catalog used by the Humanizer. Results do not establish who wrote a document. |
-| **History** | Open or remove locally stored documents and versions. History is backed by the SQLite database in `data/`. |
-
-## 🧠 How it works
-
-Phrasia uses a rule-based writing pass rather than a hosted language model.
-
-1. Cleans and protects the input.
-2. Scans a versioned pattern catalog.
-3. Applies safe automatic edits.
-4. Ranks conservative structural candidates.
-5. Validates retained facts.
-6. Scans the final text again.
-
-Automatic edits cover prose dashes, chat residue, stock closers, decorative bold, selected overused words, and similar patterns. Context-dependent cases — such as vague claims, unsupported authority, and source-limit language — are left unchanged and marked for review.
-
-The engine deliberately avoids rewriting a sentence when no safe rule applies. This makes its output less fluent than a language model in some cases, but keeps the process deterministic and reviewable.
-
-## 🛠️ Launcher options
-
-You can pass these options when starting the application:
-
-```bash
-python run.py --no-browser
-python run.py --host 0.0.0.0
-python run.py --no-bootstrap
-```
-
-| Option | Description |
-|---|---|
-| `--no-browser` | Start the server without automatically opening a browser. |
-| `--host ADDRESS` | Change the bind address from the private default, `127.0.0.1`. |
-| `--no-bootstrap` | Disable automatic virtual-environment creation and dependency installation. |
-
-The default host keeps the application private to the local machine. Only expose it on a network you trust.
-
-## 💾 Local data and backups
-
-Phrasia automatically creates its local database at:
-
-```text
-data/phrasia.db
-```
-
-The `data/` directory is excluded from Git.
-
-- **Back up:** Close Phrasia and copy the entire `data/` folder.
-- **Restore:** Close Phrasia and replace `data/` with your backup.
-- **Reset:** Close Phrasia and delete `data/`. The next start creates a new database.
-
-## 🔄 Updating
-
-If you installed Phrasia with Git:
-
-```bash
-git pull
-python run.py
-```
-
-The launcher installs dependency updates when packages are missing. To apply changed version ranges immediately, activate `.venv` and run the installation command from the manual setup section.
-
-## 🧑‍💻 Developer setup
-
-### Backend environment
-
-```bash
-python -m venv .venv
-python -m pip install -r requirements.txt -r requirements-dev.txt
-```
-
-### Frontend dependencies
-
-```bash
+pytest
 cd frontend
-npm ci
+npm.cmd run typecheck   # Windows; npm run typecheck on macOS/Linux
+npm.cmd run build
 ```
 
-### Run the development servers
+On Windows use `npm.cmd`, not `npm.ps1`. The test suite fakes or disables
+Groq and uses no real network calls.
 
-Use two terminals.
+## Settings
 
-**Terminal 1 — Python backend:**
+`data/settings.json` on this machine. The Settings page initializes the
+Humanizer controls (mode → strength, tone/register, purpose), and the
+backend reads **locked keywords** from Settings whenever a request does not
+supply its own. Other stored preferences (variation, seed, rounds) are kept
+for compatibility.
 
-```bash
-python run.py --no-browser
-```
+- **Mode:** Basic / Aggressive / Enhanced / Deep (maps to rewrite strength).
+- **Tone/register** and **Purpose** guide the Groq prompt and the local
+  engine; they never change facts.
+- **Groq API key:** write-only. Saved keys display as `****` and are never
+  returned by the API.
+- **Locked keywords:** words/phrases that must never change. Numbers, names,
+  citations, code, quotes, URLs, and technical terms are also protected.
+- The old `target_score` key remains loadable in existing settings files
+  (and accepted by the API) but is no longer shown in the UI: the production
+  rewrite does not use it as a stopping threshold, so presenting one would
+  be misleading. Calibration rows are a manual log only — the local pattern
+  signal is never scaled to, or trained on, external detector percentages.
 
-**Terminal 2 — frontend:**
+Buttons: **Save settings**, **Clear history**, **Clear cache**,
+**Remove Groq key**.
 
-```bash
-cd frontend
-npm run dev
-```
+## Engine and data
 
-### Run checks
+- Groq client: `backend/core/groq.py` (urllib only) with pacing/retries.
+- AI rewriting/validation: `backend/core/ai.py`; fact ledger:
+  `backend/core/fact_ledger.py`; local engine: `backend/engine/` (clean,
+  blocks, sentences, protect, plan, rules, ranker, validators, skill scan,
+  planner, audit). `backend/engine/data/ai_patterns.json` is the
+  26-section pattern catalog (`docs/reference/humanizer-SKILL.md`).
+- Sentence alternatives are ranked by local quality signals
+  (`backend/core/quality.py`) and only generated on request.
+- SQLite `data/phrasia.db` stores documents, versions, references,
+  analyses, feedback, and calibration logs locally. Nothing is sent
+  anywhere except the Groq calls described above when you use Groq mode.
 
-```bash
-python -m pytest
-cd frontend
-npm run typecheck
-npm run build
-```
+## Docs
 
-`frontend/dist/` is committed deliberately so users can run Phrasia without Node.js. Maintainers should rebuild and commit this directory before a release whenever the frontend changes.
-
-## 📁 Project structure
-
-```text
-Phrasia/
-├── backend/                 Python API, SQLite repository, and writing engine
-│   └── engine/data/         Versioned rule and language data
-├── data/                    Local runtime database; not committed
-├── docs/                    Reference and third-party documentation
-├── frontend/
-│   ├── src/                 TypeScript, HTML, and CSS sources
-│   └── dist/                Committed browser bundle
-├── tests/                   Python tests and fixtures
-├── run.py                   Cross-platform launcher and first-run setup
-├── requirements.txt         Runtime Python dependencies
-└── requirements-dev.txt     Test-only Python dependencies
-```
-
-## 🧰 Troubleshooting
-
-| Problem | What to do |
-|---|---|
-| `python` is not found | Install Python 3.11–3.13 from [python.org](https://www.python.org/downloads/) and enable **Add python.exe to PATH**. On macOS/Linux, try `python3 run.py`. |
-| PowerShell blocks activation | Run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy Bypass`, then activate again. Automatic setup does not require activation. |
-| Pip is slow or reports a network error | Retry with `python -m pip install --default-timeout=100 -r requirements.txt`. |
-| Wrong Python version | Run `python --version` and install Python 3.11, 3.12, or 3.13. |
-| `venv` is unavailable on Debian/Ubuntu | Run `sudo apt install python3-venv`, then start Phrasia again. |
-| `externally-managed-environment` | Do not install into the system Python. Use `python run.py` or activate `.venv` first. |
-| Port 8000 is in use | Phrasia checks ports 8001 through 8010. Close the other service if all are occupied. |
-| Blank page or missing `dist` | Use a complete release or clone. Developers can run `cd frontend`, `npm ci`, and `npm run build`. |
-| Windows console text looks garbled | Use Windows Terminal, or run `chcp 65001` before starting. The launcher also configures UTF-8 output. |
-| The folder is not writable | Move Phrasia to Documents, Downloads, or another user-owned folder instead of Program Files. |
-| Database is locked or corrupt | Close every Phrasia process, back up `data/`, then rename or remove `data/phrasia.db` and restart. |
-
-## ❔ FAQ
-
-<details>
-<summary><strong>Does Phrasia send my text anywhere?</strong></summary>
-
-No. Rewriting, reference comparison, style scanning, and storage run on your computer.
-
-</details>
-
-<details>
-<summary><strong>Does it need an API key?</strong></summary>
-
-No. Phrasia does not use an external AI service.
-
-</details>
-
-<details>
-<summary><strong>Does a low plagiarism result cover the internet?</strong></summary>
-
-No. It covers only the references in your local library. Phrasia does not perform a web-wide search.
-
-</details>
-
-<details>
-<summary><strong>Can I use it without Node.js?</strong></summary>
-
-Yes. The committed frontend bundle is served by Python. Node.js 20 or newer is needed only when changing the frontend.
-
-</details>
-
-<details>
-<summary><strong>Can I bind it to another interface?</strong></summary>
-
-Yes. Use `--host ADDRESS`. The default is private to the local machine; only expose it on a network you trust.
-
-</details>
-
-## 📚 Project documentation
-
-- [Project plan](PLAN.md)
-- [Audit](AUDIT.md)
-- [Decisions](DECISIONS.md)
-- [Changelog](CHANGELOG.md)
-- [Contributing](CONTRIBUTING.md)
-- [Historical notes](docs/NOTES.md)
-- [Third-party notices](docs/THIRD_PARTY.md)
-
-## 📄 License
-
-Phrasia is available under the [MIT License](LICENSE).
-
----
-
-<div align="center">
-
-**Phrasia** · Private writing tools, running locally.
-
-<sub>Built for thoughtful writing and human review.</sub>
-
-</div>
+`SUMMARY.md`, `DECISIONS.md`, `CHANGELOG.md`, `docs/NOTES.md`,
+`docs/THIRD_PARTY.md`, `docs/DATA_SOURCES.md`. `AUDIT.md` and `PLAN.md`
+are historical records of an earlier refactor; this README describes the
+current system.

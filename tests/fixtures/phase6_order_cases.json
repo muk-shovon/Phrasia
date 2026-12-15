@@ -1,0 +1,70 @@
+{
+  "role_swap": {
+    "source": "Ada gave Bob the book.",
+    "candidate": "Bob gave Ada the book.",
+    "hard": ["role_swap"],
+    "soft": ["possible_subject_object_change"],
+    "forbid_hard": ["changed_number", "missing_name"]
+  },
+  "swapped_dates": {
+    "source": "Ada approved the budget on 10 December, then she signed it on 13 December.",
+    "candidate": "Ada approved the budget on 13 December, then she signed it on 10 December.",
+    "hard": ["date_event_order_changed"],
+    "soft": ["possible_event_order_change"],
+    "forbid_hard": ["changed_date"]
+  },
+  "changed_temporal_order": {
+    "source": "First the team planned, then it shipped, and finally it reviewed.",
+    "candidate": "Finally the team planned, then it shipped, and first it reviewed.",
+    "soft": ["possible_temporal_order_change"],
+    "forbid_hard": ["date_event_order_changed", "role_swap"]
+  },
+  "changed_before_after": {
+    "source": "The team met before the review.",
+    "candidate": "The team met after the review.",
+    "soft": ["possible_event_order_change", "possible_temporal_order_change"],
+    "forbid_hard": ["date_event_order_changed", "role_swap"]
+  },
+  "added_claim": {
+    "source": "The team met on Monday.",
+    "candidate": "The team met on Monday and celebrated a record profit.",
+    "soft": ["added_claim"],
+    "forbid_hard": ["role_swap", "date_event_order_changed"]
+  },
+  "synonym_paraphrase": {
+    "source": "The report was short and clear.",
+    "candidate": "The report was brief and plain.",
+    "forbid_hard": ["role_swap", "date_event_order_changed"],
+    "forbid_soft": ["added_claim", "content_dropped"]
+  },
+  "passive_paraphrase": {
+    "source": "Ada gave Bob the book.",
+    "candidate": "Bob was given the book by Ada.",
+    "forbid_hard": ["role_swap"],
+    "forbid_soft": ["added_claim", "content_dropped"]
+  },
+  "merged_paragraph": {
+    "source": "Ada approved the budget on 10 December.\n\nShe signed it on 13 December.",
+    "candidate": "Ada approved the budget on 10 December, and she signed it on 13 December.",
+    "forbid_hard": ["role_swap", "date_event_order_changed"],
+    "soft": ["layout_change"]
+  },
+  "split_paragraph": {
+    "source": "Ada approved the budget on 10 December, and she signed it on 13 December.",
+    "candidate": "Ada approved the budget on 10 December.\n\nShe signed it on 13 December.",
+    "forbid_hard": ["role_swap", "date_event_order_changed"],
+    "soft": ["layout_change"]
+  },
+  "action_object_pair": {
+    "source": "Ada approved the budget.",
+    "candidate": "Ada approved the schedule.",
+    "soft": ["possible_action_object_change"],
+    "forbid_hard": ["role_swap", "date_event_order_changed"]
+  },
+  "entity_order": {
+    "source": "The package went from Ada to Bob.",
+    "candidate": "The package went from Bob to Ada.",
+    "soft": ["possible_entity_order_change"],
+    "forbid_hard": ["role_swap", "date_event_order_changed"]
+  }
+}

@@ -22,7 +22,9 @@ def test_fixture_restructures_sentences() -> None:
     result = humanizer.humanize(FIXTURE, strength="heavy")
     assert result["summary"]["sentences_total"] == 3
     assert result["summary"]["sentences_restructured"] >= 1
-    assert "Through digital tools" not in result["text"] or "through digital tools" in result["text"]
+    # Conservative policy: the "Through digital tools" sentence carries only
+    # a weak triad tell (a real list), so it stays as written.
+    assert "Through digital tools, employees can communicate" in result["text"]
     assert "may" in result["text"]
     assert "isn't" in result["text"] or "is not" in result["text"]
 
@@ -35,11 +37,14 @@ def test_unsafe_sentence_is_kept_unchanged() -> None:
     assert result["alignment"][0]["low_change"] is True
 
 
-def test_banned_word_in_source_is_replaced() -> None:
+def test_banned_word_is_flagged_not_weakened() -> None:
+    """Strength-shifting swaps are review-only; no `crucial` -> `key` downgrade."""
     result = humanizer.humanize("Ultimately, this is crucial for teams.")
     assert "ultimately" not in result["text"].lower()
-    assert "crucial" not in result["text"].lower()
-    assert "important" in result["text"].lower()
+    assert "crucial" in result["text"].lower()
+    assert "key" not in result["text"].lower()
+    assert "main" not in result["text"].lower()
+    assert any(item["snippet"].lower() == "crucial" for item in result["report"]["review"])
 
 
 def test_banned_word_inside_quote_is_kept() -> None:

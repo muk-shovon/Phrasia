@@ -1,0 +1,30 @@
+{
+  "removed": [
+    {
+      "source_table": "synonyms.json",
+      "word": "important",
+      "reason": "unsafe adjective swap in predicative/to-verb frames; no safe replacement",
+      "risk": 2,
+      "removed": true
+    },
+    {
+      "source_table": "words.json",
+      "word": "key",
+      "replacement": "main",
+      "reason": "key/main are not safe substitutions; main predicative/to-verb is invalid",
+      "risk": 2,
+      "removed": true
+    }
+  ],
+  "restricted": [
+    {
+      "source_table": "words.json",
+      "word": "crucial",
+      "replacement": "important",
+      "reason": "would chain into key/main; use key or leave unchanged",
+      "risk": 1,
+      "removed": false
+    }
+  ],
+  "policy": "every replacement requires frame_precondition + POS + risk; risk>=2 review-only"
+}

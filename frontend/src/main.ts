@@ -1,10 +1,12 @@
 ﻿import "./style.css";
 
+import { captureTokenFromUrl } from "./api";
 import { ICONS, el } from "./ui";
 import { renderDetector } from "./pages/detector";
 import { renderHistory } from "./pages/history";
 import { renderHumanize } from "./pages/humanize";
 import { renderPlagiarism } from "./pages/plagiarism";
+import { renderSettings } from "./pages/settings";
 
 type Page = (root: HTMLElement) => Promise<void>;
 
@@ -21,6 +23,7 @@ const ROUTES: Route[] = [
   { hash: "#/plagiarism", label: "Plagiarism",   helper: "Local reference check", icon: ICONS.plagiarism, page: renderPlagiarism },
   { hash: "#/detector",   label: "Style Signal", helper: "Pattern highlights",  icon: ICONS.detector,   page: renderDetector },
   { hash: "#/history",    label: "History",      helper: "Documents and versions", icon: ICONS.history,  page: renderHistory },
+  { hash: "#/settings",   label: "Settings",     helper: "Local humanizing", icon: ICONS.settings, page: renderSettings },
 ];
 
 const DEFAULT_HASH = "#/humanize";
@@ -96,8 +99,8 @@ function buildSidebar(activeHash: string): void {
 
   // Footer
   const footer = el("div", "sidebar-footer");
-  footer.append(el("div", "", "Local, private, single-owner."));
-  footer.append(el("div", "mt-1 text-[#88994f]/80", "Your writing stays on this machine."));
+  footer.append(el("div", "", "Groq when configured; otherwise the local deterministic engine."));
+  footer.append(el("div", "mt-1 text-[#88994f]/80", "Results are checked locally before use."));
   sidebar.append(footer);
 }
 
@@ -137,6 +140,7 @@ document.getElementById("mobile-drawer-close")?.addEventListener("click", closeM
 document.getElementById("mobile-drawer-backdrop")?.addEventListener("click", closeMobileDrawer);
 document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeMobileDrawer(); });
 
+captureTokenFromUrl();
 window.addEventListener("hashchange", () => void navigate());
 if (!window.location.hash) {
   history.replaceState(null, "", `${window.location.pathname}${window.location.search}${DEFAULT_HASH}`);

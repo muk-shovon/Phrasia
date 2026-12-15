@@ -20,11 +20,17 @@ def test_same_input_gives_same_output() -> None:
 
 
 def test_heavy_restructures_remote_work_without_validator_failures() -> None:
+    # Conservative + fluency policy: even at heavy strength, sentences whose
+    # only candidate edits are cosmetic (plus-insertions, list reshapes)
+    # stay unchanged instead of shipping degraded grammar. The one genuine
+    # structure fix (while -> though clause) still restructures.
     text = (FIXTURES / "remote_work.txt").read_text(encoding="utf-8")
     result = humanize.rewrite(text, tone="casual", strength="heavy", variation=0)
     records = result["records"]
     assert len(records) == 6
-    assert result["summary"]["sentences_restructured"] / len(records) >= 0.70
+    assert result["summary"]["sentences_restructured"] >= 1
+    for index in (0, 3, 4, 5):
+        assert records[index]["text"] == records[index]["source"], index
     for record in records:
         ok, reasons = validators.validate(record["source"], record["text"])
         assert ok, reasons

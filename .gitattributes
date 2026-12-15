@@ -7,5 +7,6 @@
 *.woff2 binary
 
 frontend/dist/** text eol=lf linguist-generated=true whitespace=cr-at-eol
+backend/engine/assets/** text eol=lf linguist-generated=true
 docs/** linguist-documentation=true
 tests/fixtures/** linguist-vendored=true

@@ -43,6 +43,11 @@ def _parse_args() -> argparse.Namespace:
     parser.add_argument("--no-browser", action="store_true", help="Do not open a browser window.")
     parser.add_argument("--host", default="127.0.0.1", help="Bind address (default: 127.0.0.1).")
     parser.add_argument(
+        "--no-host-check",
+        action="store_true",
+        help="Disable host binding security checks (not recommended for production).",
+    )
+    parser.add_argument(
         "--no-bootstrap",
         action="store_true",
         help="Do not create a virtual environment or install missing dependencies.",
@@ -138,6 +143,24 @@ def _ensure_dependencies(no_bootstrap: bool) -> Optional[int]:
     return completed.returncode
 
 
+_LOOPBACK_HOSTS = {"127.0.0.1", "localhost", "::1"}
+
+
+def _check_host(host: str, no_host_check: bool) -> bool:
+    """Refuse to expose the app beyond loopback without authentication."""
+    if host in _LOOPBACK_HOSTS:
+        return True
+    if no_host_check:
+        print(f"Warning: binding to {host} with host checks disabled.")
+        return True
+    if not os.environ.get("PHRASIA_AUTH_TOKEN"):
+        print(f"Refusing to bind to {host}: set PHRASIA_AUTH_TOKEN first, or keep --host 127.0.0.1.")
+        print("Phrasia has no remote authentication unless a token is configured.")
+        return False
+    print(f"Warning: Phrasia is reachable on {host}. Put it behind a TLS-terminating reverse proxy.")
+    return True
+
+
 def _free_port(host: str) -> Optional[int]:
     for port in range(8000, 8011):
         try:
@@ -168,6 +191,8 @@ def main() -> int:
     if not _check_python():
         return 1
     args = _parse_args()
+    if not _check_host(args.host, args.no_host_check):
+        return 1
 
     dependency_result = _ensure_dependencies(args.no_bootstrap)
     if dependency_result is not None:

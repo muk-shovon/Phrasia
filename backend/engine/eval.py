@@ -83,7 +83,7 @@ def evaluate(path: Path, *, variation: int = 0) -> dict[str, Any]:
         "mean_similarity": round(sum(float(r["similarity"]) for r in records) / max(len(records), 1), 3),
         "banned_left": _banned_left(result["text"]),
         "rhythm_met": not plan.is_flat_run(lengths),
-        "validator_rejections": sum(1 for record in records if not validators.validate(record["source"], record["text"])[0]),
+        "validator_rejections": sum(1 for record in records if not validators.validate(record["source"], record["text"], content_min=humanize._rule_content_min(str(record.get("operation", record.get("rules", ["synonym"])[0] if record.get("rules") else "synonym"))))[0]),
         "grammar_flags": sum(1 for record in records if not validators.grammar_sanity(record["text"])),
         "meaning_failures": sum(
             1 for record in records

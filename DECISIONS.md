@@ -1,21 +1,48 @@
 ﻿# Decisions
 
-- Pure Python rewriting: rules, validators, ranker and an optional local trigram model. No network or hosted model.
-- Safety first: numbers, names, URLs, code, quotes, hedges and negations are preserved; unsafe candidates are rejected and the source sentence stays.
-- One synchronous `/api/humanize` call returns text, sentence records, diff and style check.
-- SQLite in `data/phrasia.db` stores documents, versions and references. `require_owner()` is a no-op; the server binds to 127.0.0.1.
-- Style signals use our own pattern list only: no verdict, percentage or detector name.
-- `ai_patterns.json` is the single catalog; the Humanizer, Style check and Style Signal page all call `skill.scan()`.
-- Tier A is deterministic editing, tier B is validator-and-ranker editing, and tier C is review only. Section 26 is skipped because the app has no thread context.
-- Sections 1–5 and 22 act on one sighting. A weak signal needs two other sections in its paragraph or three sightings in the document.
-- With Replace dashes enabled, every prose em/en dash is replaced even when it is the only signal; code, links and paths stay protected.
-- A deletion is recorded by rule and is rejected when its span contains a number, name, link, protected text, quote, hedge or negation.
+Current decisions. An earlier step that removed hosted providers entirely
+(see `CHANGELOG.md` history) is superseded by the optional-Groq design below.
 
-## Public release defaults
-
-- The simplest end-user path is `python run.py`. When dependencies are unavailable, the launcher creates `.venv`, installs `requirements.txt`, and restarts itself with that environment through a subprocess.
-- `frontend/dist/` is committed deliberately. It is generated release output, but this exception lets users run the app with Python alone; Node.js remains a contributor requirement.
-- Runtime and development dependencies use compatible ranges. The installed local versions set the lower bounds, and the next major versions are excluded.
-- MIT is the default project license.
-- Generic generated and runtime files use `.gitignore`; project-specific local-only files use the private `.git/info/exclude` file.
-- CI checks Windows and Linux with Python 3.11 and 3.13 plus Node.js 20, running the Python and frontend validation commands on pushes and pull requests.
+- **Positioning:** "A meaning-safe natural writing editor powered by Groq and checked locally by Phrasia."
+- **Groq is the primary creative rewriter when configured.** Key from
+  `GROQ_API_KEY` (wins) or the local Settings file; `PHRASIA_GROQ=off`
+  disables it. Default model `openai/gpt-oss-120b`; `GROQ_MODEL` pins a
+  single model, otherwise `qwen/qwen3.8-27b` then `openai/gpt-oss-20b` are
+  fallbacks. Text leaves the machine only for Groq calls the user initiates
+  in Groq mode. The key is write-only: never logged, never returned by the
+  API (only `groq_key_set`), displayed masked in the UI.
+- **Local checks are the acceptance gate.** The fact ledger's hard issues
+  (numbers/dates/times, names, URLs, quotes/citations/code, negations,
+  quantifiers, strong modals, exact actions, high-confidence date-action
+  re-pairing, active proper-name role swaps) reject candidates; soft issues
+  (order, roles, hedges, added/dropped content) are warnings. Anchor, voice,
+  length, and grammar checks also apply. This includes purpose, tone/
+  register, strength, and locked keywords in the Groq prompt.
+- **The local deterministic engine is the fallback**, per paragraph and for
+  whole documents, and the only path without a key. It is seed-deterministic
+  (`variation`/seed); Groq results are not reproducible.
+- **Repair before fallback.** A rejected candidate gets one repair call with
+  typed `failure_hints`; free-plan 429s are paced per model and retried on
+  the alternate model before the local engine takes over.
+- **Grammatical voice is never converted.** The local engine never converts
+  active↔passive; Groq candidates must preserve voice to be accepted.
+  Passive constructions are flagged for review only.
+- **Proofread is report-only.** `POST /api/proofread` never edits text;
+  safe mechanical corrections are returned as suggestions for the user to
+  apply or revert, and never touch quotes/code/URLs.
+- **No detector claims.** The local pattern signal is a heuristic
+  writing-pattern score, not a commercial AI-detector score. No system can
+  guarantee that every detector will classify text as human. Calibration
+  rows are a manual log: the diagnostic mean ratio is reported for
+  information only and is never used to scale or train the local signal.
+- **Settings:** mode/tone/purpose from Settings initialize the Humanizer
+  controls; locked keywords are read server-side when a request omits them.
+  The legacy `target_score` key remains loadable and API-accepted for old
+  settings files, but it is not shown in the UI and is not a production
+  stopping threshold (the planner parameter that once used it is not on the
+  production path).
+- **Data stays local** in SQLite `data/phrasia.db` (documents, versions,
+  references, feedback, calibration log). Safe migration drops the obsolete
+  `llm_cache` table and ignores unknown settings keys without errors.
+- **Verification:** `pytest -q`, `npm run typecheck`, `npm run build`.
+  Tests fake/disable Groq and make no real network calls.
