@@ -206,7 +206,8 @@ def humanize(
     meta["strength"] = strength_name
     model = groq_client.model_name()
     meta["groq_model"] = model
-    if not groq_client.configured():
+    groq_attempted = groq_client.configured()
+    if not groq_attempted:
         meta["ai_mode"] = "rule"
         meta["ai_note"] = "No Groq API key is set, so the local rule engine was used."
     else:
@@ -342,6 +343,46 @@ def humanize(
             "allowed_drop": bool(record.get("allowed_drop", False)),
         })
     meta["validation"] = _validation_summary(public_records)
+    if groq_attempted:
+        # Hard final gate: every eligible prose sentence in every attempted
+        # paragraph must be genuinely changed. A partial rewrite is a
+        # controlled error, never a fake success.
+        src_paras = [chunk.strip() for chunk, is_para in ai_engine.paragraph_parts(text) if is_para]
+        out_paras = [chunk.strip() for chunk, is_para in ai_engine.paragraph_parts(final_text) if is_para]
+        aggregate: dict[str, Any] = {
+            "eligible": 0, "changed": 0, "protected_spans": 0,
+            "unchanged": [], "fake_changes": [], "hard_violations": [],
+            "fluency_breaks": [], "retries": int(getattr(ai_engine, "_LAST_RETRY_COUNT", 0)),
+            "passed": True,
+        }
+        if len(src_paras) != len(out_paras):
+            aggregate["passed"] = False
+        for src_para, out_para in zip(src_paras, out_paras):
+            if ai_engine.is_engine_only(src_para):
+                continue
+            diag = ai_engine.final_changed_gate(
+                src_para, out_para, locked_keywords=tuple(locked_keywords or ())
+            )
+            aggregate["eligible"] += int(diag["eligible"])  # type: ignore[arg-type]
+            aggregate["changed"] += int(diag["changed"])  # type: ignore[arg-type]
+            aggregate["protected_spans"] += int(diag["protected_spans"])  # type: ignore[arg-type]
+            aggregate["unchanged"].extend(diag["unchanged"])  # type: ignore[arg-type]
+            aggregate["fake_changes"].extend(diag["fake_changes"])  # type: ignore[arg-type]
+            for code in diag["hard_violations"]:  # type: ignore[union-attr]
+                if code not in aggregate["hard_violations"]:
+                    aggregate["hard_violations"].append(code)
+            for code in diag["fluency_breaks"]:  # type: ignore[union-attr]
+                if code not in aggregate["fluency_breaks"]:
+                    aggregate["fluency_breaks"].append(code)
+            if not diag["passed"]:
+                aggregate["passed"] = False
+        aggregate["unchanged"] = aggregate["unchanged"][:10]
+        aggregate["fake_changes"] = aggregate["fake_changes"][:10]
+        meta["changed_coverage"] = aggregate
+        if not aggregate["passed"]:
+            raise ValueError(
+                "Humanization could not produce a valid changed result; please retry"
+            )
     return {
         "text": final_text,
         "sentences": public_records,

@@ -113,10 +113,12 @@ def cosmetic_only(source: str, candidate: str) -> bool:
         return all(tag in {"equal", "delete"} for tag, *_rest in matcher.get_opcodes())
     if set(added) <= _COSMETIC_WORDS and sum(added.values()) <= 3:
         return True
-    # Word-order preserving replacements only (equal/replace opcodes).
+    # Word-order preserving replacements only (equal/replace opcodes). The
+    # threshold stays low: one or two swapped words is a fake change, but a
+    # broader rephrasing (several replacements/insertions) is a real one.
     matcher = difflib.SequenceMatcher(None, src_words, cand_words, autojunk=False)
     if all(tag in {"equal", "replace"} for tag, *_rest in matcher.get_opcodes()):
-        return change_ratio(source, candidate) < 0.35
+        return change_ratio(source, candidate) < 0.20
     return False
 
 

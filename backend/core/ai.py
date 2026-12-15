@@ -172,7 +172,9 @@ GROQ_OPERATING_PROCEDURE = (
     "1. Understand the source paragraph.\n"
     "2. Mark protected facts and propositions.\n"
     "3. Identify every eligible prose sentence to rewrite.\n"
-    "4. Rewrite each with minimal necessary natural changes.\n"
+    "4. Rewrite each with a genuine structural change (clause order, "
+    "subject/verb construction, or a clean merge/split); a synonym swap "
+    "or deleted intensifier alone does not count as changed.\n"
     "5. Check that no new detail, purpose, evaluation or relationship was added.\n"
     "6. Check that ordinary words were not replaced by showy synonyms.\n"
     "7. Check sentence rhythm and paragraph flow, then read the complete "
@@ -472,6 +474,58 @@ def _sentence_alignment(source: str, candidate: str) -> list[dict[str, object]]:
             "changed": not exact and not cosmetic,
         })
     return rows
+
+
+def final_changed_gate(
+    source: str,
+    candidate: str,
+    *,
+    locked_keywords: object = (),
+) -> dict[str, object]:
+    """Hard final gate: every eligible prose sentence genuinely changed.
+
+    Runs fact/proposition hard checks, fluency breaks, and sentence-level
+    changed coverage (exact or cosmetic-only changes do not count).
+    Protected spans are exempt as spans, not as sentences: prose around
+    them must still change. Returns structured diagnostics; ``passed``
+    is False when coverage is incomplete, a fake change is detected, a
+    fluency break exists, or a hard fact issue is present.
+    """
+    del locked_keywords  # spans are already protected/masked upstream
+    eligible = _eligible_source_sentences(source)
+    eligible_set = set(eligible)
+    rows = [row for row in _sentence_alignment(source, candidate)
+            if str(row["source"]) in eligible_set]
+    changed = sum(1 for row in rows if row["changed"])
+    unchanged = [str(row["source"]) for row in rows if row["exact"]]
+    fake = [str(row["source"]) for row in rows if row["cosmetic"]]
+    breaks = validators.fluency_breaks(source, candidate)
+    hard_codes = sorted({
+        issue.code for issue in fact_ledger.validate(source, candidate)
+        if issue.severity == "hard"
+    }) if candidate and candidate.strip() else ["empty"]
+    protected_count = 0
+    try:
+        _masked, spans = protect.extract(source or "")
+        protected_count = len(spans)
+    except Exception:
+        protected_count = 0
+    passed = (
+        changed == len(rows)
+        and not breaks
+        and not hard_codes
+        and bool(candidate and candidate.strip())
+    )
+    return {
+        "eligible": len(rows),
+        "changed": changed,
+        "unchanged": unchanged,
+        "fake_changes": fake,
+        "protected_spans": protected_count,
+        "hard_violations": hard_codes,
+        "fluency_breaks": breaks,
+        "passed": passed,
+    }
 
 
 def _unchanged_tell_sentences(source: str, candidate: str) -> list[str]:
@@ -1056,8 +1110,14 @@ def _rewrite_leftovers(
     tone: object = None,
     strength: object = "standard",
 ) -> str | None:
-    """Rewrite only copied eligible sentences, then splice them back."""
-    kept = _coverage_unchanged(source, candidate)
+    """Rewrite copied or cosmetic-only eligible sentences, then splice back."""
+    eligible = set(_eligible_source_sentences(source))
+    targets = [
+        (str(row["source"]), str(row["candidate"]))
+        for row in _sentence_alignment(source, candidate)
+        if str(row["source"]) in eligible and (row["exact"] or row["cosmetic"])
+    ]
+    kept = [src for src, _best in targets]
     if not kept:
         return None
     masked_kept: list[str] = []
@@ -1100,8 +1160,17 @@ def _rewrite_leftovers(
             for a, b in zip(kept, rewrites)
         ):
             continue
-        spliced = _splice_sentences(candidate, kept, rewrites)
+        mapping = {
+            _sentence_key(best): new.strip()
+            for (_src, best), new in zip(targets, rewrites)
+            if new.strip()
+        }
+        spliced = " ".join(
+            mapping.get(_sentence_key(part), part) for part in sentences.texts(candidate)
+        )
         if _coverage_unchanged(source, spliced):
+            continue
+        if not final_changed_gate(source, spliced)["passed"]:
             continue
         if validate_candidate(source, spliced):
             return spliced
@@ -1128,6 +1197,7 @@ def _accept_paragraph(source: str, candidate: str) -> str | None:
 # Above this over-edit score a rewrite is treated as over-edited, so the
 # safe local rewrite wins instead of chasing maximum change.
 _OVER_EDIT_LIMIT = 50.0
+_LAST_RETRY_COUNT = 0
 
 
 # Repair trigger is deliberately above the ranking limit: over-edit scores
@@ -1260,6 +1330,18 @@ def _final_audit_hint(
             "cosmetic edit only: remove inserted connectors/synonym swaps "
             "or rewrite the full sentence naturally"
         )
+    else:
+        eligible_now = set(_eligible_source_sentences(source))
+        cosmetic_rows = [
+            str(row["source"]) for row in _sentence_alignment(source, candidate)
+            if row["cosmetic"] and str(row["source"]) in eligible_now
+        ]
+        if cosmetic_rows:
+            parts.append(
+                "cosmetic sentence change only ("
+                + "; ".join(s[:60] for s in cosmetic_rows[:2])
+                + "): restructure those sentences naturally"
+            )
     stripped = (candidate or "").lstrip()
     first_alpha = next((ch for ch in stripped if ch.isalpha()), "")
     if first_alpha.islower() and first_alpha != "i":
@@ -1335,7 +1417,13 @@ def _rank_pool(
     local_best = next((item for item in ranked if item.provider == "local"), None)
     accepted = ai_best
     if ai_best is not None and ai_best.signals.over_edit_score > _OVER_EDIT_LIMIT:
-        accepted = local_best or ai_best
+        # The safe local rewrite only wins when it is itself a valid changed
+        # result; a partial local fallback must not beat a full-coverage AI
+        # candidate just because the AI side was penalized for over-editing.
+        if local_best is not None and final_changed_gate(source, local_best.text)["passed"]:
+            accepted = local_best
+        else:
+            accepted = ai_best
     if accepted is not None and accepted is not ranked[0]:
         rest = [item for item in ranked if item is not accepted]
         return [accepted, *rest]
@@ -1376,6 +1464,7 @@ def rewrite_document(
             output[index] = fallback(source)
     work = [(number, source) for number, source in sources.items() if number not in output]
     ai_done = 0
+    retry_count = 0
     fallback_indexes: list[int] = []
     fallback_reasons: list[str] = []
     processed = total - len(work)
@@ -1497,6 +1586,7 @@ def rewrite_document(
                 masked, spans = _mask_paragraph(source, locked_keywords)
                 masked_pending.append((number, masked, hints))
                 repair_spans[number] = spans
+            retry_count += 1
             try:
                 reply = chat_fn(
                     system_prompt(
@@ -1574,12 +1664,49 @@ def rewrite_document(
                 source, pool, strength=strength, purpose=purpose, tone=tone
             )
             chosen = ranked[0] if ranked else None
-            if (
-                chosen is not None
-                and chosen.provider == "ai"
-                and not validators.fluency_breaks(source, chosen.text)
-            ):
-                output[number] = chosen.text
+            chosen_text = chosen.text if chosen is not None and chosen.provider == "ai" else fallback_text
+            if not final_changed_gate(source, chosen_text)["passed"] and not final_changed_gate(source, fallback_text)["passed"]:
+                # Neither the best AI candidate nor the local fallback changed
+                # every eligible sentence: one last whole-paragraph Groq
+                # regeneration with the coverage failure named explicitly.
+                retry_count += 1
+                unchanged_now = _coverage_unchanged(source, chosen_text)
+                cov_hint = (
+                    "changed coverage incomplete: these eligible sentences came "
+                    "back unchanged: " + " / ".join(s[:80] for s in unchanged_now[:3])
+                )
+                masked_final, spans_final = _mask_paragraph(source, locked_keywords)
+                try:
+                    reply = chat_fn(
+                        system_prompt(
+                            retry=True, hints=[cov_hint],
+                            purpose=purpose, tone=tone, strength=strength,
+                        ),
+                        _repair_message([(number, masked_final, [cov_hint])], stronger=True),
+                    )
+                    final_parts = _parse_tagged(reply, 1)
+                except AiRewriteFailed:
+                    final_parts = None
+                if final_parts:
+                    restored_final = _restore_paragraph(final_parts[0], spans_final)
+                    accepted_final = _strict_accept(source, restored_final) if restored_final else None
+                    if accepted_final and not _final_audit_hint(
+                        source, accepted_final, purpose=purpose,
+                        locked_keywords=locked_keywords or (),
+                    ) and final_changed_gate(source, accepted_final)["passed"]:
+                        output[number] = accepted_final
+                        ai_done += 1
+                        continue
+            acceptable_ai = next(
+                (
+                    item for item in ranked
+                    if item.provider == "ai"
+                    and final_changed_gate(source, item.text)["passed"]
+                ),
+                None,
+            )
+            if acceptable_ai is not None:
+                output[number] = acceptable_ai.text
                 ai_done += 1
             else:
                 fallback_indexes.append(number)
@@ -1601,4 +1728,6 @@ def rewrite_document(
             continue
         index += 1
         rebuilt.append(output.get(index, chunk))
+    global _LAST_RETRY_COUNT
+    _LAST_RETRY_COUNT = retry_count
     return "".join(rebuilt), ai_done, fallback_indexes, fallback_reasons

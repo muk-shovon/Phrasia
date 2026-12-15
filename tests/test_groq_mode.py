@@ -131,12 +131,12 @@ def test_groq_mode_rewrites_and_discloses(monkeypatch: pytest.MonkeyPatch) -> No
 def test_groq_retry_once_then_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
     bad = "Library loans fell by 44% in one survey of first-year students in 2024."
     calls = _install_fake(monkeypatch, {PARA_A: PARA_A_AI, PARA_B: [bad, bad, bad, bad]})
-    result = humanizer.humanize(f"{PARA_A}\n\n{PARA_B}")
-    expected = engine.rewrite(PARA_B, tone="casual", strength="medium", variation=0)["text"]
-    assert PARA_A_AI in result["text"]
-    assert expected in result["text"]
-    assert "keep every number exactly" in result["meta"]["ai_note"]
-    assert len(calls) == 3  # one batched call, two repair rounds for PARA_B
+    # The local fallback for PARA_B is only a cosmetic synonym swap, so the
+    # final changed-coverage gate rejects the whole result instead of
+    # returning a partially changed fake success.
+    with pytest.raises(ValueError, match="could not produce a valid changed result"):
+        humanizer.humanize(f"{PARA_A}\n\n{PARA_B}")
+    assert len(calls) == 4  # batch + two repair rounds + final coverage regeneration
 
 
 def test_groq_retry_can_succeed(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -147,17 +147,15 @@ def test_groq_retry_can_succeed(monkeypatch: pytest.MonkeyPatch) -> None:
     assert PARA_B_AI in result["text"]
 
 
-def test_groq_limit_hit_falls_back_without_raising(
+def test_groq_limit_hit_returns_controlled_error(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     _install_fake(monkeypatch, {}, limit_hit=True)
-    result = humanizer.humanize(PARA_B)
-    expected = engine.rewrite(PARA_B, tone="casual", strength="medium", variation=0)["text"]
-    assert result["text"] == expected
-    assert result["meta"]["ai_mode"] == "rule"
-    assert "Groq" in result["meta"]["ai_note"]
-    assert "rate limit" in result["meta"]["ai_note"]
-    assert "rule engine" in result["meta"]["ai_note"]
+    # Rate-limited Groq + cosmetic-only local fallback cannot pass the final
+    # changed-coverage gate, so the API surfaces a controlled retry error
+    # instead of a fake success with unchanged prose.
+    with pytest.raises(ValueError, match="could not produce a valid changed result"):
+        humanizer.humanize(PARA_B)
 
 
 def test_no_key_never_calls_groq(monkeypatch: pytest.MonkeyPatch) -> None:

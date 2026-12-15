@@ -45,7 +45,7 @@ def test_prompt_carries_procedure_and_prohibitions() -> None:
         "1. Understand the source paragraph",
         "2. Mark protected facts and propositions",
         "3. Identify every eligible prose sentence to rewrite",
-        "4. Rewrite each with minimal necessary natural changes",
+        "4. Rewrite each with a genuine structural change",
         "5. Check that no new detail, purpose, evaluation or relationship was added",
         "6. Check that ordinary words were not replaced by showy synonyms",
         "7. Check sentence rhythm and paragraph flow",

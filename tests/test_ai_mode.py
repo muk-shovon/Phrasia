@@ -304,7 +304,7 @@ def test_duplicated_placeholder_falls_back_locally() -> None:
         source, chat_fn=chat, fallback=_fallback
     )
     assert done == 0 and fb == [1]
-    assert len(calls) == 3  # batch + two repair rounds, then local fallback
+    assert len(calls) == 4  # batch + two repair rounds + final coverage regeneration, then local fallback
     assert out == _fallback(source)
     assert reasons and "exactly once" in reasons[0]
 
@@ -447,9 +447,9 @@ def test_malformed_batch_falls_back_only_for_the_failed_paragraph() -> None:
     assert done == 1 and fb == [2]
     assert first_ai in out and second not in out.replace(second, "", 1)
     assert _fallback(second) in out
-    # Bounded: batch + 2 individual retries + repair/leftover for the
-    # paragraph that kept failing (no full-document resend, ever).
-    assert len(calls) <= 5
+    # Bounded: batch + 2 individual retries + repair/leftover + final
+    # coverage regeneration for the paragraph that kept failing.
+    assert len(calls) <= 6
     assert reasons and reasons[0]
 
 

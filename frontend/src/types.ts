@@ -169,6 +169,17 @@ export interface HumanizeMeta {
   register?: string;
   strength?: string;
   validation?: ValidationSummary;
+  changed_coverage?: {
+    eligible: number;
+    changed: number;
+    protected_spans: number;
+    unchanged: string[];
+    fake_changes: string[];
+    hard_violations: string[];
+    fluency_breaks: string[];
+    retries: number;
+    passed: boolean;
+  };
 }
 
 export interface AppSettings {

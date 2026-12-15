@@ -258,6 +258,10 @@ _VERB_STEMS = {
     "depend", "exist", "occur", "happen", "appear", "seem", "last",
     "mean", "add", "create", "build", "form", "offer", "fit", "suit",
     "contribute", "expand", "highlight", "foster", "raise", "elevate",
+    "possess", "feed", "craft", "graze", "drink", "belong", "comprise",
+    "consist", "feature", "boast", "function", "act", "reside", "dwell",
+    "spread", "range", "vary", "differ", "matter", "count", "weigh",
+    "measure", "wear", "dress", "inhabit", "flourish", "thrive",
 }
 _IRREGULAR_VERBS = {
     "fell", "ate", "gave", "took", "made", "sold", "bought", "brought",
