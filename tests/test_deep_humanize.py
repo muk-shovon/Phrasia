@@ -135,8 +135,10 @@ def test_final_audit_flags_retained_ai_vocabulary_from_source() -> None:
     hint = ai._final_audit_hint(source, source)
     assert hint is not None and "AI vocabulary" in hint
     assert "nutritious" in hint and "processed" in hint
-    # Precise technical contexts may legitimately need such terms.
-    assert ai._final_audit_hint(source, source, purpose="technical") is None
+    # Precise technical contexts may legitimately need such terms: the vocab
+    # flag is exempt there (the unchanged-coverage flag still applies).
+    technical_hint = ai._final_audit_hint(source, source, purpose="technical")
+    assert technical_hint is None or "AI vocabulary" not in technical_hint
 
 
 def test_purpose_guidance_is_context_specific() -> None:

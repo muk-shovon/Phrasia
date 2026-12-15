@@ -416,6 +416,64 @@ def unchanged_sentences(source: str, candidate: str, limit: int = 2) -> list[str
     return kept
 
 
+def _eligible_source_sentences(text: str) -> list[str]:
+    """Prose sentences that must change: at least four words outside any
+    protected span, and not a heading or list item. Protected spans inside
+    a sentence do not exempt the prose around them."""
+    eligible: list[str] = []
+    for sentence in sentences.texts(text or ""):
+        stripped = sentence.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        if re.match(r"^(?:[-*•]|\d+[.)])\s+", stripped):
+            continue
+        masked, _spans = _mask_paragraph(stripped)
+        masked = _PLACEHOLDER_RE.sub(" ", masked)
+        if len(_words_lower(masked)) >= 4:
+            eligible.append(stripped)
+    return eligible
+
+
+def _coverage_unchanged(source: str, candidate: str) -> list[str]:
+    """Eligible source sentences returned word-for-word in the candidate."""
+    cand_keys = {_sentence_key(part) for part in sentences.texts(candidate)}
+    return [
+        sentence for sentence in _eligible_source_sentences(source)
+        if _sentence_key(sentence) in cand_keys
+    ]
+
+
+def _sentence_alignment(source: str, candidate: str) -> list[dict[str, object]]:
+    """Map each source sentence to its best-overlap candidate sentence.
+
+    ``changed`` is True only when the source sentence is absent verbatim
+    and its best counterpart is not a cosmetic-only edit.
+    """
+    cand_sents = sentences.texts(candidate)
+    cand_keys = {_sentence_key(part) for part in cand_sents}
+    rows: list[dict[str, object]] = []
+    for src in sentences.texts(source):
+        src_set = set(_words_lower(src))
+        best = ""
+        best_score = -1.0
+        for cand in cand_sents:
+            cand_set = set(_words_lower(cand))
+            union = src_set | cand_set
+            score = len(src_set & cand_set) / len(union) if union else 0.0
+            if score > best_score:
+                best, best_score = cand, score
+        exact = _sentence_key(src) in cand_keys
+        cosmetic = bool(best) and not exact and quality.cosmetic_only(src, best)
+        rows.append({
+            "source": src,
+            "candidate": best,
+            "exact": exact,
+            "cosmetic": cosmetic,
+            "changed": not exact and not cosmetic,
+        })
+    return rows
+
+
 def _unchanged_tell_sentences(source: str, candidate: str) -> list[str]:
     """Copied sentences that still carry a tier-A AI-pattern tell.
 
@@ -961,8 +1019,8 @@ def _strict_accept(source: str, candidate: str) -> str | None:
     if _words_lower(source) == _words_lower(candidate):
         # Identical is acceptable only when the paragraph has no eligible
         # prose sentence at all (protected spans / very short fragments).
-        return candidate.strip() if not unchanged_sentences(source, source, limit=1) else None
-    if unchanged_sentences(source, candidate, limit=1):
+        return candidate.strip() if not _eligible_source_sentences(source) else None
+    if _coverage_unchanged(source, candidate):
         return None
     return _accept_paragraph(source, candidate)
 
@@ -999,7 +1057,7 @@ def _rewrite_leftovers(
     strength: object = "standard",
 ) -> str | None:
     """Rewrite only copied eligible sentences, then splice them back."""
-    kept = unchanged_sentences(source, candidate, limit=99)
+    kept = _coverage_unchanged(source, candidate)
     if not kept:
         return None
     masked_kept: list[str] = []
@@ -1043,7 +1101,7 @@ def _rewrite_leftovers(
         ):
             continue
         spliced = _splice_sentences(candidate, kept, rewrites)
-        if unchanged_sentences(source, spliced, limit=1):
+        if _coverage_unchanged(source, spliced):
             continue
         if validate_candidate(source, spliced):
             return spliced
@@ -1051,12 +1109,18 @@ def _rewrite_leftovers(
 
 
 def _accept_paragraph(source: str, candidate: str) -> str | None:
+    """Accept a candidate (or merged repair) only at full changed coverage.
+
+    A hybrid that copies unchanged eligible source sentences into the
+    rewrite is not an accepted final output, however safe each kept
+    sentence is locally.
+    """
     if not candidate or not candidate.strip():
         return None
-    if validate_candidate(source, candidate):
+    if validate_candidate(source, candidate) and not _coverage_unchanged(source, candidate):
         return candidate.strip()
     merged, changed = merge_accepted(source, candidate)
-    if changed:
+    if changed and not _coverage_unchanged(source, merged):
         return merged.strip()
     return None
 
@@ -1178,6 +1242,13 @@ def _final_audit_hint(
                 "replace AI vocabulary with plain words or delete ("
                 + ", ".join(sorted(retained)) + ")"
             )
+    unchanged = _coverage_unchanged(source, candidate)
+    if unchanged:
+        parts.append(
+            f"{len(unchanged)} eligible sentence(s) unchanged: "
+            + " / ".join(sentence[:60] for sentence in unchanged[:2])
+            + "; rewrite every eligible sentence naturally"
+        )
     breaks = validators.fluency_breaks(source, candidate)
     if breaks:
         parts.append(
@@ -1232,7 +1303,10 @@ def _rank_pool(
         key = _sentence_key(candidate)
         if key in seen:
             continue
-        if provider == "ai" and not _anchor_checks_ok(source, candidate):
+        if provider == "ai" and (
+            not _anchor_checks_ok(source, candidate)
+            or _coverage_unchanged(source, candidate)
+        ):
             continue
         seen.add(key)
         safe.append((candidate, provider))
