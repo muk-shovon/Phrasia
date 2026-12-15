@@ -81,8 +81,6 @@ def cosmetic_only(source: str, candidate: str) -> bool:
     src_words, cand_words = _words(source), _words(candidate)
     if not src_words or not cand_words or src_words == cand_words:
         return False
-    if len(sentences.texts(source)) != len(sentences.texts(candidate)):
-        return False
     try:
         pattern_reduction = len(skill_scan.scan(source, _SCAN_OPTIONS)) - len(
             skill_scan.scan(candidate, _SCAN_OPTIONS))
@@ -93,6 +91,17 @@ def cosmetic_only(source: str, candidate: str) -> bool:
     from collections import Counter
 
     added = Counter(cand_words) - Counter(src_words)
+    removed = Counter(src_words) - Counter(cand_words)
+    if len(sentences.texts(source)) != len(sentences.texts(candidate)):
+        # Split/merge-only change: same words apart from inserted
+        # connectors/pronouns and dropped relative pronouns/intensifiers.
+        allowed_added = _COSMETIC_WORDS | {"it", "they", "he", "she", "we", "you", "this", "that"}
+        allowed_removed = {"which", "that", "who", "very", "really", "just", "quite", "also", "plus"}
+        return (
+            set(added) <= allowed_added
+            and set(removed) <= allowed_removed
+            and sum(added.values()) <= 4
+        )
     if not added:
         # Deletion-only edits that remove no tell are cosmetic too (and may
         # be weak deletions of meaning-bearing modifiers). Pure reordering

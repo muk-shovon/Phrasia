@@ -147,7 +147,7 @@ def test_cell_reference_placeholder_is_preserved() -> None:
 
     def chat(system: str, user: str) -> str:
         calls.append(user)
-        return "<p>Use [PHRASIA_PROTECT_0] when you need an absolute cell reference.</p>"
+        return "<p>When you need an absolute cell reference, use [PHRASIA_PROTECT_0].</p>"
 
     out, done, fb, _reasons = ai.rewrite_document(
         source, chat_fn=chat, fallback=lambda paragraph: paragraph
