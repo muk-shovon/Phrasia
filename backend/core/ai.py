@@ -106,6 +106,10 @@ COMPACT_RULES = (
     "- Keep the same meaning, length and grammatical voice; keep negations, "
     "quantifiers and modals.\n"
     "- Remove filler openers, stock phrases, hedging and inflated words.\n"
+    "- Remove AI patterns: significance inflation, vague authority "
+    "(experts say), superficial -ing tails, generic conclusions, empty "
+    "morals, forced triads, false ranges, stacked qualifiers.\n"
+    "- Use is/has instead of serves as, stands as, boasts or features.\n"
     "- Keep the author's rhythm; vary length and openings only where the "
     "source is mechanically uniform.\n"
     "- Add no opinions, examples or facts that are not in the source.\n"
@@ -169,33 +173,19 @@ _STRENGTH_GUIDANCE = {
 # pattern catalogue; this procedure carries the operating rules.
 GROQ_OPERATING_PROCEDURE = (
     "\n\nOperating procedure:\n"
-    "1. Understand the source paragraph.\n"
-    "2. Mark protected facts and propositions.\n"
-    "3. Identify every eligible prose sentence to rewrite.\n"
-    "4. Rewrite each with a genuine structural change (clause order, "
-    "subject/verb construction, or a clean merge/split); a synonym swap "
-    "or deleted intensifier alone does not count as changed.\n"
-    "5. Check that no new detail, purpose, evaluation or relationship was added.\n"
-    "6. Check that ordinary words were not replaced by showy synonyms.\n"
-    "7. Check sentence rhythm and paragraph flow, then read the complete "
-    "rewrite against the original before returning it.\n"
-    "8. Return only the final text.\n"
-    "Explicit prohibitions: Do not rewrite every sentence. Do not replace "
-    "ordinary words with unusual synonyms. Do not add detail that is not in "
-    "the source. Do not make the text more specific unless the source "
-    "already contains that specificity. Do not introduce \"used to...\" "
-    "explanations or implied purposes not stated in the source. Do not "
-    "transform a simple noun phrase into an ornamental appositive just to "
-    "make it look different. Do not add words such as nutritious, "
-    "primarily, assorted, processed, domesticated or notable unless they "
-    "are necessary and supported by the source; if the source itself "
-    "contains them as decoration, delete them or use the plain word — "
-    "preserve the proposition, not the AI wording. Prefer the ordinary word "
-    "when it is already clear. Prefer one clean structural change over many "
-    "lexical substitutions. Every eligible prose sentence must change "
-    "naturally; protected/non-prose spans may stay exact. Keep repeated "
-    "nouns when repeating the noun is "
-    "clearer than cycling synonyms."
+    "1. Read the paragraph and mark protected facts and propositions.\n"
+    "2. Rewrite every eligible prose sentence with a genuine structural change "
+    "(clause order, subject/verb construction, or a clean merge/split); a synonym "
+    "swap, a deleted intensifier or a punctuation change alone does not count.\n"
+    "3. Check that no new detail, purpose, evaluation or relationship was added, "
+    "that ordinary words stayed ordinary, and that facts, voice, negation and "
+    "quantifiers still match.\n"
+    "4. Read the complete rewrite against the original, then return only the text.\n"
+    "Prohibitions: do not add detail or specificity the source lacks; do not add "
+    "implied purposes or \"used to...\" explanations; do not turn a noun phrase "
+    "into an ornamental appositive; do not add words like nutritious, primarily, "
+    "assorted, processed, domesticated or notable unless the source supports them; "
+    "do not cycle synonyms for repeated nouns."
 )
 
 
@@ -894,8 +884,11 @@ _FENCED = re.compile(r"```[a-zA-Z0-9_-]*\s*(.*?)```", re.S)
 def document_system_prompt(
     *, purpose: object = "general", tone: object = None, strength: object = "standard"
 ) -> str:
+    # Compact contract (not the full guide): the free-plan token budget must
+    # stretch to repairs, and the compact rules + operating procedure carry
+    # the same hard requirements.
     return (
-        system_prompt(purpose=purpose, tone=tone, strength=strength)
+        system_prompt(compact=True, purpose=purpose, tone=tone, strength=strength)
         + "\n\n" + _DOC_INSTRUCTIONS
     )
 
@@ -1360,6 +1353,37 @@ def _final_audit_hint(
     return "final audit: " + "; ".join(parts) + ", without changing facts or upgrading ordinary words"
 
 
+def _assemble_best_sentences(source: str, candidates: list[str]) -> str | None:
+    """Assemble one sentence per source sentence from the best candidates.
+
+    Used only when no single candidate passes the final gate: each eligible
+    source sentence takes its first genuinely-changed, anchor-passing
+    counterpart from any tried candidate. The assembly is returned only
+    when the full final gate passes on it.
+    """
+    eligible = set(_eligible_source_sentences(source))
+    alignments = [_sentence_alignment(source, cand) for cand in candidates]
+    assembled: list[str] = []
+    for index, src in enumerate(sentences.texts(source)):
+        chosen: str | None = None
+        for rows in alignments:
+            if index >= len(rows):
+                continue
+            row = rows[index]
+            if row["changed"] and _anchor_checks_ok(src, str(row["candidate"])):
+                chosen = str(row["candidate"])
+                break
+        if chosen is None:
+            # No candidate changed this sentence acceptably: keep the first
+            # candidate's counterpart so the gate can judge the whole text.
+            chosen = str(alignments[0][index]["candidate"]) if alignments and index < len(alignments[0]) else src
+        assembled.append(chosen)
+    text = " ".join(part for part in assembled if part.strip())
+    if not text or text in candidates:
+        return None
+    return text if final_changed_gate(source, text)["passed"] else None
+
+
 def _rank_pool(
     source: str,
     pool: list[tuple[str, str]],
@@ -1635,13 +1659,23 @@ def rewrite_document(
                 if tried
                 else ""
             )
+            # Free candidates first: merging, anchoring and stitching the
+            # sentences already returned costs no Groq call. Only ask for a
+            # fresh leftover rewrite when none of those clears the gate.
+            best_anchor = _best_anchor_accepted(source, tried)
+            merged = _accept_paragraph(source, candidate) if candidate else None
+            assembled = _assemble_best_sentences(source, tried) if tried else None
+            cheap_candidates = [item for item in (assembled, merged, best_anchor) if item]
+            cheap_ok = any(
+                final_changed_gate(source, item)["passed"] for item in cheap_candidates
+            )
             fixed = (
                 _rewrite_leftovers(
                     source, candidate, chat_fn, alt_chat_fn,
                     locked_keywords=locked_keywords,
                     purpose=purpose, tone=tone, strength=strength,
                 )
-                if candidate
+                if candidate and not cheap_ok
                 else None
             )
             # Rank every candidate that survived the hard gate. The local
@@ -1652,12 +1686,8 @@ def rewrite_document(
             ]
             if fixed:
                 pool.append((fixed, "ai"))
-            best_anchor = _best_anchor_accepted(source, tried)
-            if best_anchor:
-                pool.append((best_anchor, "ai"))
-            merged = _accept_paragraph(source, candidate) if candidate else None
-            if merged:
-                pool.append((merged, "ai"))
+            for item in cheap_candidates:
+                pool.append((item, "ai"))
             fallback_text = fallback(source)
             pool.append((fallback_text, "local"))
             ranked = _rank_pool(

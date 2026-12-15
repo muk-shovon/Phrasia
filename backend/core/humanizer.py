@@ -207,6 +207,7 @@ def humanize(
     model = groq_client.model_name()
     meta["groq_model"] = model
     groq_attempted = groq_client.configured()
+    limit_reason = ""
     if not groq_attempted:
         meta["ai_mode"] = "rule"
         meta["ai_note"] = "No Groq API key is set, so the local rule engine was used."
@@ -241,7 +242,11 @@ def humanize(
             strength=strength_name,
         )
         limit_reason = next(
-            (reason for reason in fb_reasons if "rate limit" in reason), ""
+            (
+                reason for reason in fb_reasons
+                if "rate limit" in reason or "daily limit" in reason
+            ),
+            "",
         )
         if ai_done == 0:
             meta["ai_mode"] = "rule"
@@ -380,6 +385,10 @@ def humanize(
         aggregate["fake_changes"] = aggregate["fake_changes"][:10]
         meta["changed_coverage"] = aggregate
         if not aggregate["passed"]:
+            if limit_reason:
+                # The provider stopped answering mid-document (free-plan cap):
+                # name that cause instead of blaming the rewrite checks.
+                raise ValueError(f"Groq could not finish this text: {limit_reason}")
             raise ValueError(
                 "Humanization could not produce a valid changed result; please retry"
             )

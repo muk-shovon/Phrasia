@@ -30,34 +30,30 @@ def _run(source: str, answers: list[str]) -> tuple[str, int, list[int], list[str
 
 
 def test_prompt_carries_procedure_and_prohibitions() -> None:
-    prompt = " ".join(ai.system_prompt().split())
+    full = " ".join(ai.system_prompt().split())
+    compact = " ".join(ai.system_prompt(compact=True).split())
+    # The operating procedure is shared by the full and repair prompts.
     for phrase in (
-        "Do not rewrite every sentence",
-        "Do not replace ordinary words with unusual synonyms",
-        "Do not add detail that is not in the source",
-        "more specific unless the source already contains that specificity",
+        "mark protected facts and propositions",
+        "genuine structural change",
         "ornamental appositive",
         "nutritious, primarily, assorted, processed, domesticated or notable",
-        "Prefer one clean structural change over many lexical substitutions",
-        "Every eligible prose sentence must change",
-        "Keep repeated nouns when repeating the noun is clearer",
-        "read the complete rewrite against the original before returning it",
-        "1. Understand the source paragraph",
-        "2. Mark protected facts and propositions",
-        "3. Identify every eligible prose sentence to rewrite",
-        "4. Rewrite each with a genuine structural change",
-        "5. Check that no new detail, purpose, evaluation or relationship was added",
-        "6. Check that ordinary words were not replaced by showy synonyms",
-        "7. Check sentence rhythm and paragraph flow",
-        "8. Return only the final text",
+        "Read the complete rewrite against the original",
+        "do not cycle synonyms for repeated nouns",
     ):
-        assert phrase in prompt, phrase
+        assert phrase in full, phrase
+        assert phrase in compact, phrase
+    # The short contract carries the hard coverage requirement.
+    assert "Every eligible prose sentence must change" in compact
+    assert len(ai.system_prompt(compact=True)) <= 2800  # stays inside the token budget
     for stale in (
+        "Do not rewrite every sentence",
         "Rebuild every sentence",
         "Not one sentence may come back word for word",
         "every sentence must be worded and structured differently",
     ):
-        assert stale not in prompt, stale
+        assert stale not in full, stale
+        assert stale not in compact, stale
 
 
 def test_cow_regression_rejects_embellished_candidate() -> None:

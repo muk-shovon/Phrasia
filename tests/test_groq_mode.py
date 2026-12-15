@@ -153,9 +153,71 @@ def test_groq_limit_hit_returns_controlled_error(
     _install_fake(monkeypatch, {}, limit_hit=True)
     # Rate-limited Groq + cosmetic-only local fallback cannot pass the final
     # changed-coverage gate, so the API surfaces a controlled retry error
-    # instead of a fake success with unchanged prose.
-    with pytest.raises(ValueError, match="could not produce a valid changed result"):
+    # instead of a fake success with unchanged prose. The message names the
+    # real cause (the provider limit) instead of blaming the rewrite checks.
+    with pytest.raises(ValueError, match="Groq could not finish this text") as exc:
         humanizer.humanize(PARA_B)
+    assert "rate limit" in str(exc.value)
+
+
+def test_partial_daily_cap_interruption_names_the_cause(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A cap hit after some paragraphs succeeded must still explain the 422."""
+    from backend.core import ai as ai_engine
+
+    def fake_rewrite(text, **kwargs):
+        first = text.split("\n\n")[0]
+        return (
+            f"{first}\n\n{text.split(chr(10) + chr(10))[1]}",
+            1,
+            [2],
+            ["the free-plan daily limit was reached. Try again in 900 seconds."],
+        )
+
+    monkeypatch.setattr(ai_engine, "rewrite_document", fake_rewrite)
+    monkeypatch.setattr(groq, "configured", lambda: True)
+    with pytest.raises(ValueError, match="Groq could not finish this text") as exc:
+        humanizer.humanize(f"{PARA_A}\n\n{PARA_B}")
+    assert "daily limit" in str(exc.value)
+
+
+def test_daily_request_cap_blocks_the_model_and_fails_fast(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("GROQ_API_KEY", "test-key-not-real")
+    monkeypatch.setenv("GROQ_MODEL", "openai/gpt-oss-120b")
+    monkeypatch.setenv("PHRASIA_GROQ_PACE", "1")
+    groq._BLOCKED.clear()
+    groq._WINDOWS.clear()
+    groq._HEADER_STATE.clear()
+    slept: list[float] = []
+    monkeypatch.setattr(groq.time, "sleep", lambda seconds: slept.append(seconds))
+    seen: list[str] = []
+
+    def fake_urlopen(request: urllib.request.Request, timeout: float = 60.0):
+        payload = json.loads((request.data or b"{}").decode("utf-8"))
+        seen.append(payload["model"])
+        raise urllib.error.HTTPError(
+            request.full_url, 429, "Too Many Requests",
+            {
+                "retry-after": "865",
+                "x-ratelimit-remaining-requests": "0",
+                "x-ratelimit-reset-requests": "24h0m0s",
+            },
+            io.BytesIO(b"{}"),
+        )
+
+    monkeypatch.setattr(groq, "_urlopen", fake_urlopen)
+    with pytest.raises(ai.AiRewriteFailed, match="daily limit"):
+        groq.chat("Rewrite this.", PARA_B)
+    assert slept == []
+    assert seen == ["openai/gpt-oss-120b"]  # the second attempt is skipped
+    # The next request must not spend another provider request at all.
+    with pytest.raises(ai.AiRewriteFailed, match="daily limit"):
+        groq.chat("Rewrite this.", PARA_B)
+    assert seen == ["openai/gpt-oss-120b"]
+    groq._BLOCKED.clear()
 
 
 def test_no_key_never_calls_groq(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -216,6 +278,110 @@ def test_429_waits_before_the_final_retry(monkeypatch: pytest.MonkeyPatch) -> No
     assert groq.chat("Rewrite this.", PARA_B) == "ok"
     assert slept == [3.0]
     assert seen[-1] == "openai/gpt-oss-120b"
+
+
+def test_full_primary_bucket_uses_a_ready_model_without_sleeping(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A full primary window must not stall a request another model can take."""
+    monkeypatch.setenv("GROQ_API_KEY", "test-key-not-real")
+    monkeypatch.delenv("GROQ_MODEL", raising=False)
+    monkeypatch.setenv("PHRASIA_GROQ_PACE", "1")
+    groq._WINDOWS.clear()
+    groq._HEADER_STATE.clear()
+    groq._record_usage(7900, model="openai/gpt-oss-120b")
+    slept: list[float] = []
+    monkeypatch.setattr(groq.time, "sleep", lambda seconds: slept.append(seconds))
+    seen: list[str] = []
+
+    def fake_urlopen(request: urllib.request.Request, timeout: float = 60.0):
+        payload = json.loads((request.data or b"{}").decode("utf-8"))
+        seen.append(payload["model"])
+        return _FakeResponse(
+            json.dumps({"choices": [{"message": {"content": "ok"}}]}).encode("utf-8")
+        )
+
+    monkeypatch.setattr(groq, "_urlopen", fake_urlopen)
+    assert groq.chat("Rewrite this.", PARA_B) == "ok"
+    assert slept == []
+    assert seen == ["qwen/qwen3.8-27b"]
+    groq._WINDOWS.clear()
+    groq._HEADER_STATE.clear()
+
+
+def test_long_pacing_estimate_probes_the_api_instead_of_sleeping(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A stale header/local estimate must not cost the user a long stall."""
+    monkeypatch.setenv("GROQ_API_KEY", "test-key-not-real")
+    monkeypatch.setenv("GROQ_MODEL", "openai/gpt-oss-120b")
+    monkeypatch.setenv("PHRASIA_GROQ_PACE", "1")
+    groq._WINDOWS.clear()
+    groq._HEADER_STATE.clear()
+    groq._note_headers(
+        "openai/gpt-oss-120b",
+        {"x-ratelimit-remaining-tokens": "0", "x-ratelimit-reset-tokens": "865s"},
+    )
+    assert groq._wait_seconds(1000, model="openai/gpt-oss-120b") > 300
+    slept: list[float] = []
+    monkeypatch.setattr(groq.time, "sleep", lambda seconds: slept.append(seconds))
+    seen: list[str] = []
+
+    def fake_urlopen(request: urllib.request.Request, timeout: float = 60.0):
+        payload = json.loads((request.data or b"{}").decode("utf-8"))
+        seen.append(payload["model"])
+        return _FakeResponse(
+            json.dumps({"choices": [{"message": {"content": "ok"}}]}).encode("utf-8")
+        )
+
+    monkeypatch.setattr(groq, "_urlopen", fake_urlopen)
+    assert groq.chat("Rewrite this.", PARA_B) == "ok"
+    assert slept == []
+    assert seen == ["openai/gpt-oss-120b"]
+    groq._WINDOWS.clear()
+    groq._HEADER_STATE.clear()
+
+
+def test_fresh_short_token_window_is_waited_out(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The provider's own short token window is accurate, so sleep it out."""
+    monkeypatch.setenv("GROQ_API_KEY", "test-key-not-real")
+    monkeypatch.setenv("GROQ_MODEL", "openai/gpt-oss-120b")
+    monkeypatch.setenv("PHRASIA_GROQ_PACE", "1")
+    groq._WINDOWS.clear()
+    groq._HEADER_STATE.clear()
+    groq._note_headers(
+        "openai/gpt-oss-120b",
+        {"x-ratelimit-remaining-tokens": "10", "x-ratelimit-reset-tokens": "2s"},
+    )
+    slept: list[float] = []
+    monkeypatch.setattr(groq.time, "sleep", lambda seconds: slept.append(seconds))
+    seen: list[str] = []
+
+    def fake_urlopen(request: urllib.request.Request, timeout: float = 60.0):
+        payload = json.loads((request.data or b"{}").decode("utf-8"))
+        seen.append(payload["model"])
+        return _FakeResponse(
+            json.dumps({"choices": [{"message": {"content": "ok"}}]}).encode("utf-8")
+        )
+
+    monkeypatch.setattr(groq, "_urlopen", fake_urlopen)
+    assert groq.chat("Rewrite this.", PARA_B) == "ok"
+    assert len(slept) == 1 and 1.0 <= slept[0] <= 2.1
+    assert seen == ["openai/gpt-oss-120b"]
+    groq._WINDOWS.clear()
+    groq._HEADER_STATE.clear()
+
+
+def test_payload_keeps_the_model_defaults_for_reasoning(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """gpt-oss echoes the source when its reasoning is forced to the minimum."""
+    calls = _install_fake(monkeypatch, {PARA_B: PARA_B_AI})
+    groq.chat("Rewrite this.", PARA_B)
+    assert "reasoning_effort" not in calls[0]
+    assert "max_tokens" not in calls[0]
 
 
 def test_pacing_waits_only_when_the_minute_budget_is_used(

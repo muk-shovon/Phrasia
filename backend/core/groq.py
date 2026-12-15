@@ -22,7 +22,17 @@ DEFAULT_MODEL = "openai/gpt-oss-120b"
 # Free-plan limits are per model, so a second model is a real second bucket.
 FALLBACK_MODELS = ("qwen/qwen3.8-27b", "openai/gpt-oss-20b")
 _TPM = 8000
-_MAX_WAIT = 20.0
+# Wait out one full per-minute window instead of failing the request: the
+# job UI polls for up to ten minutes, and repairs need budget headroom.
+_MAX_WAIT = 30.0
+# Below this the primary model is preferred over switching models: a couple of
+# seconds of pacing is cheaper than a style change mid-document.
+_SHORT_WAIT = 5.0
+# Above this a pacing estimate is only a guess (stale header snapshot, cached
+# daily reset, or a model whose real limit is higher), so the request probes
+# the API instead of sleeping. A 429 costs milliseconds; a wrong 30 second
+# stall costs the user half a minute on every request.
+_PROBE_WAIT = 5.0
 # Free-plan limits are per model, so pacing state is kept per model too:
 # a full bucket on model A must never delay model B. All windows and
 # header snapshots live under _LOCK.
@@ -180,6 +190,27 @@ def _note_headers(model: str, headers: Any) -> None:
         _HEADER_STATE[model] = (remaining, time.monotonic() + reset_seconds)
 
 
+def _note_request_cap(model: str, headers: Any) -> None:
+    """Block a model whose free *daily request* quota is used up.
+
+    Groq's free plan counts requests per model per day, not just tokens per
+    minute. Once the counter is zero the model cannot answer again for hours,
+    so every further attempt is wasted time. Short per-minute limits are
+    ignored here; they are handled by ``retry-after``.
+    """
+    try:
+        remaining = headers.get("x-ratelimit-remaining-requests")
+    except AttributeError:
+        return
+    if remaining is None or str(remaining).strip() != "0":
+        return
+    seconds = _retry_after_seconds(headers)
+    if seconds is None or seconds < _BLOCK_MIN_SECONDS:
+        return
+    with _LOCK:
+        _BLOCKED[model] = time.monotonic() + seconds
+
+
 def _parse_duration(text: str) -> float | None:
     """Parse Groq's duration strings ("7.66s", "2m59.56s", "1h2m3s")."""
     match = re.fullmatch(
@@ -191,6 +222,23 @@ def _parse_duration(text: str) -> float | None:
     minutes = float(match.group(2) or 0)
     seconds = float(match.group(3) or 0)
     return hours * 3600 + minutes * 60 + seconds
+
+
+def _fresh_header(model: str | None = None) -> bool:
+    """True when the provider's token snapshot is unexpired and short-lived.
+
+    Only that kind of snapshot is worth sleeping for: it is the provider's own
+    number for a window that resets inside ``_MAX_WAIT``. A daily-cap snapshot
+    (hours) is not a wait, it is a hard stop.
+    """
+    name = model or model_name()
+    now = time.monotonic()
+    with _LOCK:
+        snapshot = _HEADER_STATE.get(name)
+    if snapshot is None:
+        return False
+    _remaining, reset_at = snapshot
+    return now < reset_at <= now + _MAX_WAIT
 
 
 def _wait_seconds(tokens: int, model: str | None = None) -> float:
@@ -230,6 +278,10 @@ def _wait_seconds(tokens: int, model: str | None = None) -> float:
 
 
 _STATUS_CACHE: dict[str, tuple[float, bool, str]] = {}
+# Models whose free daily request quota is used up: model -> unblock time.
+# Probing those again cannot succeed, it only burns time and requests.
+_BLOCKED: dict[str, float] = {}
+_BLOCK_MIN_SECONDS = 300.0
 
 
 def check_working(*, timeout: float = 5.0) -> dict[str, Any]:
@@ -294,13 +346,41 @@ def chat(
         raise AiRewriteFailed("no API key is set")
     estimate = _estimate_tokens(system, user) + _output_estimate(user)
     chain = [model] if model else model_chain()
+    now = time.monotonic()
+    live = [name for name in chain if _BLOCKED.get(name, 0.0) <= now]
+    if not live:
+        wait = min(_BLOCKED.get(name, now) for name in chain) - now
+        raise AiRewriteFailed(
+            "the free-plan daily limit was reached. "
+            f"Try again in {int(wait) + 1} seconds."
+        )
+    chain = live
+    if len(chain) > 1:
+        # Free-plan limits are per model. Waiting 20-30s for the primary's
+        # window while a fallback model has room is the slowest part of a
+        # request, so start on a ready model instead of sleeping. A short
+        # wait is still taken on the primary to keep the style consistent.
+        waits = {name: _wait_seconds(estimate, name) for name in chain}
+        if waits.get(chain[0], 0.0) > _SHORT_WAIT:
+            ready = [name for name in chain if waits.get(name, 0.0) <= _SHORT_WAIT]
+            if ready:
+                chain = ready + [name for name in chain if name not in ready]
     # One extra try on the first model after a short wait, in case the window
     # has rolled over by then.
     attempts = chain + chain[:1]
     last_wait = ""
     pending_wait = 0.0
     for position, model in enumerate(attempts):
+        if _BLOCKED.get(model, 0.0) > time.monotonic():
+            # A 429 earlier in this same call showed its daily quota is gone.
+            continue
         wait = pending_wait or _wait_seconds(estimate, model)
+        if not pending_wait and wait > _PROBE_WAIT and not _fresh_header(model):
+            # A long wait is only trusted when the provider's own header says
+            # the token window really resets that soon. A long local estimate,
+            # a stale snapshot or a daily-cap snapshot would stall the request
+            # for nothing, so probe the API instead (a 429 costs milliseconds).
+            wait = 0.0
         pending_wait = 0.0
         if wait > _MAX_WAIT:
             raise AiRewriteFailed(
@@ -336,6 +416,7 @@ def chat(
                 retry_after = None
                 if exc.headers is not None:
                     _note_headers(model, exc.headers)
+                    _note_request_cap(model, exc.headers)
                     retry_after = _retry_after_seconds(exc.headers)
                 if retry_after is not None:
                     last_wait = f" Try again in {int(retry_after) + 1} seconds."
@@ -375,6 +456,14 @@ def chat(
         _record_usage(used or estimate, model)
         _record_model(model)
         return content
+    now = time.monotonic()
+    blocked = [name for name in chain if _BLOCKED.get(name, 0.0) > now]
+    if blocked:
+        wait = min(_BLOCKED[name] for name in blocked) - now
+        raise AiRewriteFailed(
+            "the free-plan daily limit was reached. "
+            f"Try again in {int(wait) + 1} seconds."
+        )
     raise AiRewriteFailed("the free-plan rate limit was reached." + last_wait)
 
 

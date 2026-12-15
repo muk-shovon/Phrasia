@@ -63,6 +63,18 @@ def test_cosmetic_sentence_is_regenerated_by_leftover_pass() -> None:
     assert ai.final_changed_gate(source, out)["passed"]
 
 
+def test_assembly_combines_best_sentences_from_candidates() -> None:
+    source = (
+        "The library opens on Sundays. "
+        "It gives us milk, which is a nourishing food."
+    )
+    cand_a = "On Sundays, the library opens. It gives us milk, which is a nourishing food."
+    cand_b = "The library opens on Sundays. Cows produce nourishing milk for us."
+    assembled = ai._assemble_best_sentences(source, [cand_a, cand_b])
+    assert assembled == "On Sundays, the library opens. Cows produce nourishing milk for us."
+    assert ai.final_changed_gate(source, assembled)["passed"]
+
+
 def test_gate_rejects_deletion_only_fake_change() -> None:
     source = "The cow is a very useful domestic animal. It has four legs and a long tail."
     candidate = "The cow is a useful domestic animal. It has four legs and a long tail."
