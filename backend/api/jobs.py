@@ -115,11 +115,25 @@ def start(runner: JobRunner) -> str:
             job.message = "Rewrite complete"
             job.current = job.total or 1
             job.total = job.total or 1
-        except ValueError:
+        except HTTPException as exc:
+            # Controlled API errors (e.g. the final changed-coverage gate)
+            # must surface their real message, not the generic local error.
+            detail = exc.detail if isinstance(exc.detail, dict) else {}
+            err = detail.get("error") if isinstance(detail, dict) else None
             job.status = "error"
             job.stage = "error"
             job.message = "Rewrite failed"
-            job.error = "Invalid input provided."
+            if isinstance(err, dict):
+                job.error = str(err.get("message") or "Request failed.")
+                job.code = str(err.get("code") or "request_failed")
+            else:
+                job.error = "Request failed."
+                job.code = "request_failed"
+        except ValueError as exc:
+            job.status = "error"
+            job.stage = "error"
+            job.message = "Rewrite failed"
+            job.error = str(exc) or "Invalid input provided."
             job.code = "invalid_input"
         except Exception:  # unexpected local failures land here
             logger.exception("Humanize job failed", extra={"job_id": job.id})

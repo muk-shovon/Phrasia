@@ -93,6 +93,34 @@ def test_protected_only_sentence_is_exempt() -> None:
     assert diag["protected_spans"] >= 1
 
 
+def test_job_surfaces_gate_message_instead_of_generic_local_error() -> None:
+    import time
+
+    from fastapi import HTTPException
+
+    from backend.api import jobs
+
+    def runner(progress):
+        raise HTTPException(
+            status_code=422,
+            detail={"error": {
+                "code": "invalid_input",
+                "message": "Humanization could not produce a valid changed result; please retry",
+            }},
+        )
+
+    job_id = jobs.start(runner)
+    job = None
+    for _ in range(100):
+        job = jobs.get(job_id)
+        if job is not None and job.status == "error":
+            break
+        time.sleep(0.05)
+    assert job is not None and job.status == "error"
+    assert job.error == "Humanization could not produce a valid changed result; please retry"
+    assert job.code == "invalid_input"
+
+
 def test_humanize_raises_controlled_error_on_partial_output(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(groq, "configured", lambda: True)
     monkeypatch.setattr(
