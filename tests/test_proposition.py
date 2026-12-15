@@ -35,7 +35,7 @@ def test_guide_and_prompts_require_preserving_the_proposition() -> None:
     assert "who or what" in guide
     assert "cause, contrast or condition" in guide
     assert "minimum wording" in guide
-    assert "keep the sentence unchanged" in guide
+    assert "safest natural restructuring" in guide
     compact = " ".join(ai.COMPACT_RULES.split())
     assert "Preserve the proposition" in compact
     doc = " ".join(ai._DOC_INSTRUCTIONS.split())

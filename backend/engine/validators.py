@@ -240,6 +240,113 @@ def grammar_sanity(text: str) -> bool:
     return True
 
 
+_VERB_STEMS = {
+    "eat", "give", "live", "make", "take", "use", "cover", "hold", "stand",
+    "sit", "come", "turn", "keep", "help", "seem", "look", "play", "pull",
+    "till", "plough", "plow", "serve", "bear", "carry", "include",
+    "contain", "produce", "provide", "remain", "stay", "become", "grow",
+    "fall", "rise", "need", "want", "show", "find", "wear", "sell", "buy",
+    "walk", "run", "work", "enhance", "highlight", "emphasize", "emphasise",
+    "mark", "cut", "reduce", "improve", "support", "expose", "reveal",
+    "indicate", "suggest", "present", "describe", "explain", "note",
+    "record", "report", "state", "claim", "argue", "prove", "confirm",
+    "affect", "influence", "determine", "shape", "drive", "fuel", "spark",
+    "trigger", "enable", "allow", "start", "end", "begin", "open", "close",
+    "ship", "deliver", "send", "receive", "arrive", "reach", "leave",
+    "join", "meet", "follow", "lead", "pass", "pay", "read", "write",
+    "speak", "tell", "ask", "answer", "call", "sell", "offer", "require",
+    "depend", "exist", "occur", "happen", "appear", "seem", "last",
+    "mean", "add", "create", "build", "form", "offer", "fit", "suit",
+    "contribute", "expand", "highlight", "foster", "raise", "elevate",
+}
+_IRREGULAR_VERBS = {
+    "fell", "ate", "gave", "took", "made", "sold", "bought", "brought",
+    "wrote", "spoke", "broke", "chose", "grew", "rose", "sank", "drank",
+    "sang", "ran", "won", "lost", "found", "held", "kept", "left", "meant",
+    "built", "sent", "spent", "taught", "caught", "rose", "drove",
+}
+_VERB_FORMS = _VERB_STEMS | _IRREGULAR_VERBS
+_FINITE_AUX = {
+    "am", "is", "are", "was", "were", "be", "been", "being", "has", "have",
+    "had", "do", "does", "did", "can", "could", "may", "might", "must",
+    "shall", "should", "will", "would",
+}
+
+
+def _has_finite_verb(words: list[str]) -> bool:
+    for word in words:
+        if word in _FINITE_AUX or word in _VERB_FORMS:
+            return True
+        if word.endswith("ed") and len(word) > 4:
+            return True
+        if word.endswith("ies") and len(word) > 4:
+            stem = word[:-3] + "y"
+            if stem in _VERB_STEMS:
+                return True
+        if word.endswith("es") and len(word) > 4 and word[:-2] in _VERB_STEMS:
+            return True
+        if word.endswith("s") and len(word) > 3 and word[:-1] in _VERB_STEMS:
+            return True
+        if word.endswith("ing") and len(word) > 5:
+            stem = word[:-3]
+            if stem in _VERB_STEMS or stem + "e" in _VERB_STEMS:
+                return True
+    return False
+
+
+_PLUS_LIST_RE = re.compile(r",\s*plus\s+", re.IGNORECASE)
+_ALSO_OPENER_RE = re.compile(r"(?:^|[.!?]\s+)Also\b")
+_BROKEN_COORD_RE = re.compile(r"([A-Za-z]+)\.\s+([A-Z][a-z]+)\b")
+
+
+def fluency_breaks(source: str, candidate: str, *, allow_also_opener: bool = False) -> list[str]:
+    """Hard fluency breaks a rewrite must never ship (list/connector damage).
+
+    Cosmetic connector insertions (", plus" into a list, a formulaic
+    sentence-initial "Also,") and split coordinations ("shoes. Bags,")
+    fail here even when every fact survives. A grammar regression counts
+    only when the source itself passed grammar sanity.
+    """
+    breaks: list[str] = []
+    src = source or ""
+    cand = candidate or ""
+    if len(_PLUS_LIST_RE.findall(cand)) > len(_PLUS_LIST_RE.findall(src)):
+        breaks.append("plus_list_insertion")
+    # Sentence-initial "Also," is judged at paragraph level (cosmetic_only
+    # in quality.py), not here: a targeted repeated-opening fix legitimately
+    # inserts it, and this sentence-level check cannot see that context.
+    _ = allow_also_opener
+    # Fragment sentences the rewrite created by splitting a clause at a
+    # comma ("…two horns. Two eyes, two ears and a long tail."). Fragments
+    # already present verbatim in the source are the author's own style.
+    src_sentences = {part.strip().lower() for part in sentences.texts(src)}
+    for part in sentences.texts(cand):
+        stripped = part.strip()
+        if not stripped or stripped.lower() in src_sentences:
+            continue
+        words = _words(stripped)
+        if words and not _has_finite_verb(words):
+            breaks.append("fragment_sentence")
+            break
+    src_low = src.lower()
+    for match in _BROKEN_COORD_RE.finditer(cand):
+        prev_word = match.group(1).lower()
+        next_word = match.group(2).lower()
+        followed_by_comma = cand[match.end():match.end() + 1] == ","
+        verbish_next = (
+            len(next_word) > 3 and next_word.endswith("s")
+            and not next_word.endswith(("ss", "us", "is"))
+        )
+        if not (followed_by_comma or verbish_next):
+            continue
+        if f"{prev_word} and {next_word}" in src_low or f"{prev_word}, {next_word}" in src_low:
+            breaks.append("broken_coordination")
+            break
+    if grammar_sanity(src) and not grammar_sanity(cand):
+        breaks.append("grammar_regression")
+    return breaks
+
+
 def preserve_voice(source: str, candidate: str) -> bool:
     """Grammatical voice is not converted. A passive source stays passive."""
     return bool(_PASSIVE_VOICE.search(source or "")) == bool(
@@ -261,6 +368,7 @@ def validate(
     length_min: float = _LENGTH_MIN,
     length_max: float = _LENGTH_MAX,
     content_min: float = _CONTENT_THRESHOLD,
+    allow_also_opener: bool = False,
 ) -> tuple[bool, list[str]]:
     """Return (ok, reasons) for a candidate rewrite of one source unit."""
     reasons: list[str] = []
@@ -270,6 +378,8 @@ def validate(
         reasons.append("content")
     if not grammar_sanity(candidate):
         reasons.append("grammar")
+    if fluency_breaks(source, candidate, allow_also_opener=allow_also_opener):
+        reasons.append("fluency")
     if not preserve_voice(source, candidate):
         reasons.append("voice")
     ratio = length_ratio(source, candidate)

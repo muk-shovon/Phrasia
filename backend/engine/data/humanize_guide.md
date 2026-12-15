@@ -2,11 +2,11 @@
 
 Rewrite the text so it reads like a person wrote it. Keep what it says; change how it says it.
 
-Edit like a careful human editor, not a paraphrase machine. Deep humanization means every AI-pattern sentence is properly rebuilt; it does not mean every sentence must change. A sentence that already reads like a person can stay as written. Swapping an ordinary word for a rarer synonym is not editing; it is a defect.
+Edit like a careful human editor, not a paraphrase machine. Deep humanization means every eligible prose sentence is properly rebuilt; it does not mean every word changes. A sentence that already reads like a person must still change naturally when it is eligible prose. Protected/non-prose spans may stay exact. Swapping an ordinary word for a rarer synonym is not editing; it is a defect.
 
 ## Preserve the proposition
 
-Before editing, fix the proposition: who or what, action or state, actor, receiver, when, where, quantity, certainty, polarity, cause, contrast or condition. Wording may change only when the proposition stays identical. Never change actor, action, receiver, order, time, quantity, negation, certainty, technical meaning or claim. Synonym replacement is never the strategy: understand, decide if structure helps, change the minimum wording, compare again. If unsure, keep the sentence unchanged.
+Before editing, fix the proposition: who or what, action or state, actor, receiver, when, where, quantity, certainty, polarity, cause, contrast or condition. Wording may change only when the proposition stays identical. Never change actor, action, receiver, order, time, quantity, negation, certainty, technical meaning or claim. Synonym replacement is never the strategy: understand, decide if structure helps, change the minimum wording, compare again. If unsure, choose the safest natural restructuring; protected spans stay exact.
 
 ## Do not upgrade the words
 
@@ -19,7 +19,7 @@ Before editing, fix the proposition: who or what, action or state, actor, receiv
 
 Content:
 - **Significance inflation, puffery, generic conclusions, empty morals.** "a testament to", "the future looks bright", naming what an example proved. Cut praise and verdicts when the fact carries the point.
-- **Vague or unsupported authority; superficial -ing analysis; unsupported specificity.** Unnamed "experts say/studies show", trailing "highlighting/ensuring" clauses, invented detail or examples. Keep the claim or fact; drop borrowed authority, interpretation and invented specifics.
+- **Vague or unsupported authority; superficial -ing analysis; unsupported specificity.** Unnamed "experts say/studies show", trailing "highlighting/ensuring" clauses, invented detail. Keep claim; drop authority and invented specifics.
 Language:
 - **AI vocabulary when unnecessary.** "delve, leverage, utilize, pivotal, seamless, robust, tapestry, testament, synergy, landscape, showcase, foster": use the plain word, delete, or state the actual fact. A precise technical use can stay.
 - **Copula avoidance; stacked qualifiers; excessive hedging.** "serves as/stands as/boasts/features/functions as" becomes "is/has" when clearer; "could potentially/might arguably" collapses to one hedge at the source's certainty.
@@ -53,6 +53,6 @@ Exceptions: do not remove a phrase that carries real meaning; do not remove deli
 - Keep grammatical voice. If the original sentence is passive, keep it passive.
 - Keep headings, layout, and titles attached to the same name.
 - Keep the exact action: if someone resigned, do not turn it into leaving, retiring or departing.
-- Add no articles before names or titles: write "introduced him to ED Sir", not "the ED Sir".
+- Add no articles before names/titles.
 - Keep the meaning: the rewrite must support the same claims as the original.
-- If every rewrite would change a fact, keep it as is; otherwise find another structure.
+- Protected/non-prose spans stay exact. Every eligible prose sentence must change naturally; find the safest structure that preserves every fact.

@@ -18,19 +18,16 @@ def _assert_all_items_kept(text: str) -> None:
 
 
 def test_safe_triad_is_reshaped_without_dropping_an_item() -> None:
+    # A bare noun triad has no clause to split into, and a cosmetic
+    # ", plus <item>" tail is rejected by the fluency gate: left alone.
     candidates = triad_reshape.apply(SAFE, Context())
-    assert candidates
-    for candidate in candidates:
-        assert candidate.operation == "triad_reshape"
-        assert candidate.risk == 1
-        _assert_all_items_kept(candidate.text)
-    assert any("plus" in candidate.text.lower() for candidate in candidates)
+    assert candidates == []
 
 
 def test_third_item_can_move_into_a_following_clause() -> None:
     source = "The plan covers cost, the team ships fast, and the audit starts Monday."
     candidates = triad_reshape.apply(source, Context())
-    assert len(candidates) >= 2
+    assert len(candidates) == 1
     moved = [candidate for candidate in candidates if ". The audit starts Monday." in candidate.text]
     assert moved
     assert "the audit starts monday" in moved[0].text.lower()
@@ -67,11 +64,14 @@ def test_locked_and_document_terms_keep_the_three_item_count() -> None:
 
 
 def test_operation_is_registered() -> None:
-    assert operations.apply_operation("triad_reshape", SAFE, Context())
+    clause = "The plan covers cost, safety, and the budget must be approved by Friday."
+    assert operations.apply_operation("triad_reshape", clause, Context())
     assert "triad_reshape" in operations.OPERATIONS
 
 
 def test_rewrite_keeps_items_and_removes_the_triad_tell() -> None:
     result = humanize.rewrite(SAFE, intensity="heavy", strength="heavy")
     _assert_all_items_kept(result["text"])
-    assert "triad-sentence" not in set(result["meta"]["surviving_tells"])
+    # No safe reshape exists for a bare noun list (no plus-tail, no clause
+    # to split): the sentence is preserved exactly, tell and all.
+    assert result["text"] == SAFE

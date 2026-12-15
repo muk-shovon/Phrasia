@@ -68,7 +68,9 @@ def test_tier_b_candidates_use_the_ranker() -> None:
     )
     assert contrast["text"] == "It's a short delay."
     triad = humanize.rewrite("The plan covers speed, safety, and cost.", strength="heavy")
-    assert triad["text"] == "The plan covers speed and safety, plus cost."
+    # A bare noun triad is left alone: the old ", plus cost" reshape was a
+    # cosmetic connector insertion the fluency gate now rejects.
+    assert triad["text"] == "The plan covers speed, safety, and cost."
     openings = humanize.rewrite(
         "She noted the door. She noted the lock on it. She filed both away.",
         strength="heavy",

@@ -1,10 +1,12 @@
 """Triad reshape. Break forced three-item lists; never drop an item.
 
-`A, B, and C` can become `A and B, plus C`, or the third item can be moved
-into a following clause when it is a real clause. At most one triad per
-paragraph is reshaped. If any item carries a number, name, negation, hedge,
-quantifier, locked keyword, protected token or document term, the three-item
-count is meaning-needed and the triad is left alone.
+The third item can be moved into a following sentence only when it is a
+real clause with its own finite verb. A bare noun list is left alone: a
+cosmetic ", plus C" tail is exactly the degraded edit the fluency gate
+rejects. At most one triad per paragraph is reshaped. If any item carries
+a number, name, negation, hedge, quantifier, locked keyword, protected
+token or document term, the three-item count is meaning-needed and the
+triad is left alone.
 """
 from __future__ import annotations
 
@@ -149,14 +151,6 @@ def apply(text: str, context: Context | None = None) -> list[Candidate]:
         return []
     a, b, c, stop = parsed
     out: list[Candidate] = []
-    plus = f"{a} and {b}, plus {c}{stop}".replace("..", ".")
-    if _safe(text, plus):
-        out.append(Candidate(
-            text=plus,
-            operation="triad_reshape",
-            risk=_RISK,
-            detail="third item moved into a following plus-clause",
-        ))
     if _standalone_clause(c):
         split_text = f"{a} and {b}. {c[0].upper() + c[1:]}{stop}".replace("..", ".")
         if _safe(text, split_text):

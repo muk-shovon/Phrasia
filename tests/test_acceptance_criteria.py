@@ -10,9 +10,9 @@ from backend.engine import validators
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def test_natural_sentence_unchanged_is_accepted() -> None:
+def test_natural_sentence_unchanged_is_rejected() -> None:
     source = "The library opens on Sundays. Students return their books before the desk closes at six."
-    assert ai._strict_accept(source, source) is not None
+    assert ai._strict_accept(source, source) is None
     tell_source = (
         "Furthermore, a shared document can serve as a single source of truth "
         "for the whole team, ensuring that everyone has access to the latest updates."

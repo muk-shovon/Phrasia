@@ -15,7 +15,7 @@ from statistics import pstdev
 from typing import Iterable
 
 from backend.core import fact_ledger
-from backend.engine import proxy, sentences
+from backend.engine import proxy, sentences, validators
 from backend.engine.lexicon import guess
 from backend.engine.skill import scan as skill_scan
 
@@ -61,6 +61,54 @@ _EVALUATIVE_WORDS = {
 }
 _APPOSITIVES_RE = re.compile(r",\s+(?:a|an|the)\s+[^,]{2,60},")
 _PURPOSE_RE = re.compile(r"\bused to\b|\bserves?\s+(?:as|to)\b")
+
+
+_COSMETIC_WORDS = {
+    "also", "plus", "moreover", "furthermore", "additionally", "besides",
+    "instead", "serves", "range", "various", "primarily", "mainly",
+    "especially", "notably",
+}
+
+
+def cosmetic_only(source: str, candidate: str) -> bool:
+    """True when a candidate only swaps words / inserts connectors.
+
+    No sentence-count or word-order structure change, and no pattern-tell
+    reduction: the edit makes the text look different without making it
+    read better. A tell-fixing synonym swap (utilize -> use) is not
+    cosmetic because it reduces the pattern count.
+    """
+    src_words, cand_words = _words(source), _words(candidate)
+    if not src_words or not cand_words or src_words == cand_words:
+        return False
+    if len(sentences.texts(source)) != len(sentences.texts(candidate)):
+        return False
+    try:
+        pattern_reduction = len(skill_scan.scan(source, _SCAN_OPTIONS)) - len(
+            skill_scan.scan(candidate, _SCAN_OPTIONS))
+    except Exception:
+        pattern_reduction = 0
+    if pattern_reduction > 0:
+        return False
+    from collections import Counter
+
+    added = Counter(cand_words) - Counter(src_words)
+    if not added:
+        # Deletion-only edits that remove no tell are cosmetic too (and may
+        # be weak deletions of meaning-bearing modifiers). Pure reordering
+        # (insert+delete opcodes, e.g. a fronted clause) is structural.
+        removed = Counter(src_words) - Counter(cand_words)
+        if not (0 < sum(removed.values()) <= 3):
+            return False
+        matcher = difflib.SequenceMatcher(None, src_words, cand_words, autojunk=False)
+        return all(tag in {"equal", "delete"} for tag, *_rest in matcher.get_opcodes())
+    if set(added) <= _COSMETIC_WORDS and sum(added.values()) <= 3:
+        return True
+    # Word-order preserving replacements only (equal/replace opcodes).
+    matcher = difflib.SequenceMatcher(None, src_words, cand_words, autojunk=False)
+    if all(tag in {"equal", "replace"} for tag, *_rest in matcher.get_opcodes()):
+        return change_ratio(source, candidate) < 0.35
+    return False
 
 
 def _unsupported_new_details(source: str, candidate: str) -> bool:
@@ -433,7 +481,9 @@ def rank_key(
     return (
         0 if _protected(source, candidate) else 1,
         1 if unchanged_count(source, candidate) else 0,
+        1 if validators.fluency_breaks(source, candidate) else 0,
         1 if _unsupported_new_details(source, candidate) else 0,
+        1 if cosmetic_only(source, candidate) else 0,
         -round(signals_value.meaning_score, 1),
         -round(signals_value.grammar_score, 1),
         -round(signals_value.naturalness_score, 1),

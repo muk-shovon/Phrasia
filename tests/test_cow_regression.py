@@ -39,13 +39,13 @@ def test_prompt_carries_procedure_and_prohibitions() -> None:
         "ornamental appositive",
         "nutritious, primarily, assorted, processed, domesticated or notable",
         "Prefer one clean structural change over many lexical substitutions",
-        "Preserve natural sentences unchanged",
+        "Every eligible prose sentence must change",
         "Keep repeated nouns when repeating the noun is clearer",
         "read the complete rewrite against the original before returning it",
         "1. Understand the source paragraph",
         "2. Mark protected facts and propositions",
-        "3. Identify only the sentences that genuinely need improvement",
-        "4. Rewrite those sentences with minimal necessary changes",
+        "3. Identify every eligible prose sentence to rewrite",
+        "4. Rewrite each with minimal necessary natural changes",
         "5. Check that no new detail, purpose, evaluation or relationship was added",
         "6. Check that ordinary words were not replaced by showy synonyms",
         "7. Check sentence rhythm and paragraph flow",
@@ -80,10 +80,12 @@ def test_cow_regression_rejects_embellished_candidate() -> None:
     assert fact_ledger.hard_issues(source, out) == []
 
 
-def test_simple_natural_sentence_may_stay_unchanged() -> None:
+def test_simple_natural_sentence_must_change_naturally() -> None:
     source = "The library opens on Sundays."
-    out, done, fb, _reasons, calls = _run(source, [source])
-    assert out == source
+    changed = "On Sundays, the library opens."
+    out, done, fb, _reasons, calls = _run(source, [changed])
+    assert out == changed
+    assert out != source
     assert done == 1 and fb == []
     assert len(calls) == 1
 
@@ -94,10 +96,11 @@ def test_milk_sentence_keeps_foods_without_embellishment() -> None:
         "The nutritious milk they produce is commonly processed into dairy "
         "products such as curd, butter, ghee and cheese."
     )
-    out, done, fb, _reasons, calls = _run(source, [embellished, source])
+    restructured = "Milk provides the basis for foods such as curd, butter, ghee and cheese."
+    out, done, fb, _reasons, calls = _run(source, [embellished, restructured])
     assert len(calls) == 2
     assert "final audit" in calls[1] or "over-edited" in calls[1]
-    assert out == source
+    assert out == restructured
     assert done == 1 and fb == []
     for term in ("nutritious", "processed", "dairy products"):
         assert term not in out.lower(), term
@@ -105,10 +108,25 @@ def test_milk_sentence_keeps_foods_without_embellishment() -> None:
         assert food in out.lower(), food
 
 
+def test_weak_deletion_of_nourishing_is_rejected_and_repaired() -> None:
+    source = "It gives us milk, which is a nourishing food."
+    weak = "It gives us milk, which is a food."
+    hint = ai._final_audit_hint(source, weak)
+    assert hint is not None and "weak deletion" in hint
+    good = "It gives us milk. The milk is nourishing."
+    out, done, fb, _reasons, calls = _run(source, [weak, good])
+    assert len(calls) == 2
+    assert "weak deletion" in calls[1]
+    assert out == good
+    assert done == 1 and fb == []
+    assert "nourishing" in out.lower()
+
+
 def test_oxen_sentence_is_preserved_without_new_use() -> None:
     source = "The males, known as oxen, are harnessed to pull carts."
-    out, done, fb, _reasons, _calls = _run(source, [source])
-    assert out == source
+    changed = "Male cows are harnessed as oxen to pull carts."
+    out, done, fb, _reasons, _calls = _run(source, [changed])
+    assert out == changed
     assert done == 1 and fb == []
     for term in ("oxen", "harnessed", "carts"):
         assert term in out.lower(), term
@@ -116,8 +134,10 @@ def test_oxen_sentence_is_preserved_without_new_use() -> None:
 
 def test_kafka_name_is_preserved() -> None:
     source = "The report uses Kafka as the message backbone."
-    out, done, fb, _reasons, _calls = _run(source, [source])
+    changed = "Kafka is used as the message backbone in the report."
+    out, done, fb, _reasons, _calls = _run(source, [changed])
     assert "Kafka" in out
+    assert out == changed
     assert done == 1 and fb == []
 
 

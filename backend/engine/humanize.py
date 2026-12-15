@@ -449,6 +449,7 @@ def _apply_structural(
                     candidate,
                     content_min=0.55,
                     length_max=1.4 if op in {"repeated_opening", "triad_reshape"} else 1.2,
+                    allow_also_opener=op == "repeated_opening",
                 )
             if not ok:
                 continue
@@ -605,6 +606,7 @@ def _rewrite_offline(
                         length_min=0.6 if rule["id"] == "merge-shared-subject" else validators._LENGTH_MIN,
                         length_max=1.8 if rule["id"] == "skill-passive-needed" else 1.2,
                         content_min=_rule_content_min(str(rule["id"])),
+                        allow_also_opener=str(rule["id"]) == "repeated_opening",
                     )
                     if (
                         not ok

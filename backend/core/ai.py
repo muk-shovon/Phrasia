@@ -80,11 +80,11 @@ RETRY_SUFFIX = (
     "quantifier or the length, or it barely changed anything. Keep every number, "
     "name, URL, quote and code span exactly as in the original, keep a similar "
     "length, keep every quantifier and negation (any, all, no, not, never, only), "
-    "keep passive sentences passive. Fix the sentences that carry AI "
-    "patterns instead of returning the original wholesale: rebuild those "
-    "sentences, and let sentences that already read naturally stay as "
-    "written. Do not swap ordinary words for rarer synonyms, and add no "
-    "detail the source does not state."
+    "keep passive sentences passive. Every eligible prose sentence must "
+    "still change naturally instead of returning the original wholesale: "
+    "rebuild it with a clean structure or phrasing change. Do not swap "
+    "ordinary words for rarer synonyms, and add no detail the source "
+    "does not state."
 )
 
 
@@ -92,13 +92,13 @@ RETRY_SUFFIX = (
 # free plan only allows 8,000 tokens per minute, so repairs use these rules.
 COMPACT_RULES = (
     "Rewrite the text so it reads like a careful person wrote it.\n"
-    "- Rebuild the sentences that carry AI patterns; a sentence that already "
-    "reads naturally may stay exactly as written.\n"
+    "- Every eligible prose sentence must change naturally (structure, "
+    "clause order or phrasing); protected/non-prose spans stay exact.\n"
     "- Ordinary words stay ordinary: do not swap common words for rarer "
     "synonyms, and add no detail the source does not state.\n"
     "- Preserve the proposition: actor, action, receiver, event order, time, "
     "quantity, negation, certainty and cause/contrast/condition stay the "
-    "same; if unsure, keep the sentence.\n"
+    "same; if unsure, choose the safest natural restructuring.\n"
     "- Keep every fact, name, number, date, quote, URL and code span exactly.\n"
     "- Keep titles and honorifics (Mr., Mrs., Ms., Dr., Sir) with their name.\n"
     "- Keep the exact action of each verb: resigned stays resigned.\n"
@@ -161,7 +161,7 @@ _REGISTER_GUIDANCE = {
 }
 _STRENGTH_GUIDANCE = {
     "light": "Rewrite strength light: conservative edits, prefer clarity fixes and keep most sentence structures.",
-    "standard": "Rewrite strength standard: rebuild AI-like sentences thoroughly (structure, rhythm, filler) while leaving natural sentences close to the source; no synonym upgrades or added detail.",
+    "standard": "Rewrite strength standard: every eligible sentence rebuilt thoroughly (structure, rhythm, filler) in plain easy English, natural sentences staying close in wording; no synonym upgrades or added detail.",
     "deep": "Rewrite strength deep: restructure AI-like sentences boldly (merge, split and vary openings where mechanical), still keeping every fact, ordinary wording and source specificity.",
 }
 
@@ -171,8 +171,8 @@ GROQ_OPERATING_PROCEDURE = (
     "\n\nOperating procedure:\n"
     "1. Understand the source paragraph.\n"
     "2. Mark protected facts and propositions.\n"
-    "3. Identify only the sentences that genuinely need improvement.\n"
-    "4. Rewrite those sentences with minimal necessary changes.\n"
+    "3. Identify every eligible prose sentence to rewrite.\n"
+    "4. Rewrite each with minimal necessary natural changes.\n"
     "5. Check that no new detail, purpose, evaluation or relationship was added.\n"
     "6. Check that ordinary words were not replaced by showy synonyms.\n"
     "7. Check sentence rhythm and paragraph flow, then read the complete "
@@ -190,8 +190,9 @@ GROQ_OPERATING_PROCEDURE = (
     "contains them as decoration, delete them or use the plain word — "
     "preserve the proposition, not the AI wording. Prefer the ordinary word "
     "when it is already clear. Prefer one clean structural change over many "
-    "lexical substitutions. Preserve natural sentences unchanged when no "
-    "improvement is needed. Keep repeated nouns when repeating the noun is "
+    "lexical substitutions. Every eligible prose sentence must change "
+    "naturally; protected/non-prose spans may stay exact. Keep repeated "
+    "nouns when repeating the noun is "
     "clearer than cycling synonyms."
 )
 
@@ -325,7 +326,7 @@ def failure_hints(source: str, candidate: str) -> list[str]:
         hints.append(
             "keep the exact action of these verbs: " + ", ".join(missing_actions)
         )
-    kept = _unchanged_tell_sentences(source, candidate)
+    kept = unchanged_sentences(source, candidate)
     if kept:
         hints.append(
             "these sentences were kept word for word; rewrite them: "
@@ -751,10 +752,10 @@ def rewrite_paragraphs(
 
 
 _DOC_INSTRUCTIONS = (
-    "Edit every paragraph below, in the same order. Rebuild the sentences "
-    "that carry AI patterns (stock openers, filler, inflated words, "
-    "mechanical rhythm); a sentence that already reads naturally may be "
-    "returned as written, but do not return a whole paragraph unchanged. "
+    "Edit every paragraph below, in the same order. Every eligible prose "
+    "sentence must be rewritten naturally (structure, clause order or "
+    "phrasing) in plain easy English; protected/non-prose spans may stay "
+    "exact. Do not return any eligible sentence or paragraph unchanged. "
     "Keep ordinary words ordinary: do not swap common words for rarer "
     "synonyms or add detail the source does not state. Preserve each "
     "proposition: who does what to whom, when, where, how much, negation, "
@@ -767,7 +768,7 @@ _DOC_INSTRUCTIONS = (
     "tools enable seamless collaboration.</p>\n"
     "<p>Teams today need tools that work. Good tools also make working together "
     "easier.</p>\n\n"
-    "A sentence with an AI pattern may not come back word for word. Vary "
+    "No eligible prose sentence may come back word for word. Vary "
     "sentence lengths only where the source is mechanically uniform. "
     "Placeholders like [PHRASIA_PROTECT_0] are protected "
     "text: copy each exactly once, in the same paragraph and in the same "
@@ -928,17 +929,18 @@ def _repair_message(
 ) -> str:
     lines = [
         "Rewrite each paragraph below from scratch, using only its facts. "
-        "Rebuild the sentences that carry AI patterns; sentences that "
-        "already read naturally may stay as written, but do not return a "
-        "whole paragraph unchanged. Keep ordinary words ordinary: no rarer "
+        "Every eligible prose sentence must change naturally (structure, "
+        "clause order or phrasing) in plain easy English; protected spans "
+        "stay exact. Keep ordinary words ordinary: no rarer "
         "synonyms, no added detail. Wrap each rewritten paragraph in "
         "paragraph tags, in the same order, and return nothing else.",
     ]
     if stronger:
         lines.append(
-            "The last attempt copied sentences that still contain AI "
-            "patterns. Rebuild those sentences; keep natural wording "
-            "elsewhere and do not swap ordinary words for rarer synonyms."
+            "The last attempt left eligible sentences unchanged or copied "
+            "sentences that still contain AI patterns. Rewrite every "
+            "eligible sentence naturally this time; do not swap ordinary "
+            "words for rarer synonyms or insert filler connectors."
         )
     lines.append("")
     for number, (_index, source, hints) in enumerate(failing, start=1):
@@ -949,16 +951,18 @@ def _repair_message(
 
 
 def _strict_accept(source: str, candidate: str) -> str | None:
-    """Accept when no AI-pattern sentence came back word for word.
+    """Accept only when every eligible prose sentence actually changed.
 
-    Natural sentences may stay exactly as written; only copied sentences
-    that still carry a tell are sent back for repair.
+    Eligible = at least five words and no protected span (see
+    ``unchanged_sentences``); protected/non-prose content may stay exact.
+    A changed-but-cosmetic sentence is handled downstream by the over-edit
+    and final-audit gates, not here.
     """
     if _words_lower(source) == _words_lower(candidate):
-        # A paragraph with no strong tell needs no rewrite at all; returning
-        # it unchanged is the correct conservative result.
-        return candidate.strip() if _strong_tell_count(source) == 0 else None
-    if _unchanged_tell_sentences(source, candidate):
+        # Identical is acceptable only when the paragraph has no eligible
+        # prose sentence at all (protected spans / very short fragments).
+        return candidate.strip() if not unchanged_sentences(source, source, limit=1) else None
+    if unchanged_sentences(source, candidate, limit=1):
         return None
     return _accept_paragraph(source, candidate)
 
@@ -994,8 +998,8 @@ def _rewrite_leftovers(
     tone: object = None,
     strength: object = "standard",
 ) -> str | None:
-    """Rewrite only copied sentences that still carry a tell, then splice back."""
-    kept = _unchanged_tell_sentences(source, candidate)
+    """Rewrite only copied eligible sentences, then splice them back."""
+    kept = unchanged_sentences(source, candidate, limit=99)
     if not kept:
         return None
     masked_kept: list[str] = []
@@ -1039,7 +1043,7 @@ def _rewrite_leftovers(
         ):
             continue
         spliced = _splice_sentences(candidate, kept, rewrites)
-        if _unchanged_tell_sentences(source, spliced):
+        if unchanged_sentences(source, spliced, limit=1):
             continue
         if validate_candidate(source, spliced):
             return spliced
@@ -1150,6 +1154,19 @@ def _final_audit_hint(
             "remove unsupported embellishment words ("
             + ", ".join(sorted(added)) + ")"
         )
+    # Weak deletion: a meaning-bearing modifier dropped, leaving a bare
+    # generic noun ("a nourishing food" -> "a food").
+    cand_low = (candidate or "").lower()
+    for match in re.finditer(r"\b(a|an|the)\s+([a-z]+)\s+([a-z]+)\b", (source or "").lower()):
+        art, adj, noun = match.group(1), match.group(2), match.group(3)
+        if adj in {"very", "really", "quite", "just", "so", "too", "even", "still"}:
+            continue
+        if f"{art} {noun}" in cand_low and f"{art} {adj}" not in cand_low:
+            parts.append(
+                f"weak deletion: '{adj}' dropped leaving '{art} {noun}'; "
+                "preserve the modifier or restructure the sentence"
+            )
+            break
     if normalize_purpose(purpose) not in _TECHNICAL_PURPOSES:
         locked = {str(word).strip().lower() for word in (locked_keywords or ()) if str(word).strip()}
         retained = {
@@ -1161,6 +1178,17 @@ def _final_audit_hint(
                 "replace AI vocabulary with plain words or delete ("
                 + ", ".join(sorted(retained)) + ")"
             )
+    breaks = validators.fluency_breaks(source, candidate)
+    if breaks:
+        parts.append(
+            "fluency break (" + ", ".join(breaks) + "): rewrite the full "
+            "sentence naturally or keep the source wording"
+        )
+    if quality.cosmetic_only(source, candidate):
+        parts.append(
+            "cosmetic edit only: remove inserted connectors/synonym swaps "
+            "or rewrite the full sentence naturally"
+        )
     stripped = (candidate or "").lstrip()
     first_alpha = next((ch for ch in stripped if ch.isalpha()), "")
     if first_alpha.islower() and first_alpha != "i":
@@ -1472,7 +1500,11 @@ def rewrite_document(
                 source, pool, strength=strength, purpose=purpose, tone=tone
             )
             chosen = ranked[0] if ranked else None
-            if chosen is not None and chosen.provider == "ai":
+            if (
+                chosen is not None
+                and chosen.provider == "ai"
+                and not validators.fluency_breaks(source, chosen.text)
+            ):
                 output[number] = chosen.text
                 ai_done += 1
             else:
@@ -1480,7 +1512,12 @@ def rewrite_document(
                 fallback_reasons.append(
                     repair_failure or "; ".join(hints[:3]) or "the rewrite failed its checks"
                 )
-                output[number] = fallback_text
+                # Prefer the unchanged source over a degraded hybrid when
+                # even the local fallback text breaks fluency.
+                output[number] = (
+                    source if validators.fluency_breaks(source, fallback_text)
+                    else fallback_text
+                )
         processed += len(batch)
     rebuilt: list[str] = []
     index = 0

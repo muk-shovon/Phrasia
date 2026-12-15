@@ -49,22 +49,24 @@ def test_guide_prefers_natural_sentences_and_plain_words() -> None:
 
 def test_prompts_no_longer_force_every_sentence_to_change() -> None:
     compact = " ".join(ai.COMPACT_RULES.split())
-    assert "already reads naturally may stay" in compact
+    assert "Every eligible prose sentence must change" in compact
     assert "rarer synonyms" in compact
     assert "Rebuild every sentence" not in ai.COMPACT_RULES
     doc = " ".join(ai._DOC_INSTRUCTIONS.split())
-    assert "may be returned as written" in doc
+    assert "must be rewritten naturally" in doc
+    assert "may stay exact" in doc
     assert "Not one sentence may come back word for word" not in doc
 
 
-def test_strict_accept_keeps_clean_sentence_but_rejects_tell_sentence() -> None:
+def test_strict_accept_rejects_any_unchanged_eligible_sentence() -> None:
     assert ai.validate_candidate(SOURCE, KEPT_CLEAN)
-    assert ai._strict_accept(SOURCE, KEPT_CLEAN) is not None
+    # Even with no tell, an unchanged eligible sentence must be rewritten.
+    assert ai._strict_accept(SOURCE, KEPT_CLEAN) is None
     assert ai.validate_candidate(SOURCE, KEPT_TELL)
     assert ai._strict_accept(SOURCE, KEPT_TELL) is None
 
 
-def test_strict_accept_keeps_real_list_sentence_with_weak_tell() -> None:
+def test_strict_accept_rejects_unchanged_list_sentence() -> None:
     source = (
         "Furthermore, a shared document can serve as a single source of truth "
         "for the whole team. As herbivores, they mainly graze on grass, hay, "
@@ -75,9 +77,9 @@ def test_strict_accept_keeps_real_list_sentence_with_weak_tell() -> None:
         "to look. As herbivores, they mainly graze on grass, hay, leaves, "
         "straw, and various grains."
     )
-    # The list sentence scans only for a weak triad tell; it is real content,
-    # so keeping it word for word is correct editing, not a skipped sentence.
-    assert ai._strict_accept(source, candidate) is not None
+    # Real list or not, an eligible prose sentence may not return unchanged;
+    # it needs a natural structural change, not a word-for-word copy.
+    assert ai._strict_accept(source, candidate) is None
 
 
 def test_synonym_heavy_candidate_scores_more_over_edited() -> None:

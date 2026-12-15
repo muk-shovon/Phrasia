@@ -103,6 +103,8 @@ def apply(text: str, context: Context | None = None) -> list[Candidate]:
         candidate,
         content_min=0.9,
         length_max=1.4,
+        # Targeted fix only: guard_reasons already proved a repeated opener.
+        allow_also_opener=True,
     )
     if not ok:
         return []

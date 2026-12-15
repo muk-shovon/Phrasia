@@ -79,13 +79,14 @@ def test_dash_appositive_positive_negative() -> None:
 
 # ---- triad reshape ----
 def test_triad_reshape_positive_negative() -> None:
-    source = "The committee reviewed cost, safety, and long-term maintenance."
+    source = "The committee reviewed cost, safety, and the budget must be approved by Friday."
     pos = triad(source, Context())
     assert len(pos) >= 1
-    # never drop an item
+    # never drop an item, and never via a cosmetic ", plus" tail
     for cand in pos:
         lowered = cand.text.lower()
-        assert "cost" in lowered and "safety" in lowered and "long-term maintenance" in lowered
+        assert "cost" in lowered and "safety" in lowered and "budget must be approved" in lowered
+        assert ", plus" not in lowered
     neg = triad("The plan is clear.", Context())
     assert not neg
 
@@ -93,13 +94,13 @@ def test_triad_reshape_positive_negative() -> None:
 def test_structural_ops_registered() -> None:
     assert apply_operation("drop_initial_adverbial", "Furthermore, the plan is clear.", Context())
     assert apply_operation("dash_appositive", "It improves safety — a requirement adopted last year — for workers.", Context())
-    assert apply_operation("triad_reshape", "Cost, safety, and maintenance.", Context())
+    assert apply_operation("triad_reshape", "The committee reviewed cost, safety, and the budget must be approved by Friday.", Context())
     assert "drop_initial_adverbial" in __import__("backend.engine.operations", fromlist=["OPERATIONS"]).OPERATIONS
 
 
 def test_meaning_guard_rejects_new_fact() -> None:
     ok, reasons = meaning.check("The committee reviewed cost, safety, and long-term maintenance.", "The committee reviewed cost and safety, plus long-term maintenance.")
-    assert ok or "new_fact" in reasons or "content" in reasons
+    assert ok or "new_fact" in reasons or "content" in reasons or "fluency" in reasons
 
 
 def test_aggressive_at_least_half_structural_changes() -> None:

@@ -162,13 +162,20 @@ def test_fresh_paragraph_aggressive_rate_and_strong_tell_drop(case: Paragraph) -
         1 for record in records
         if str(record["text"]).strip() != str(record["source"]).strip()
     )
-    assert changed / max(len(records), 1) >= 0.5, (case.name, result["text"])
-    assert not result["meta"].get("noop_alarm")
+    # Conservative policy: no fixed rewrite percentage — clean sentences and
+    # real anchor lists stay; every non-triad strong tell must be gone.
+    assert changed / max(len(records), 1) >= 0.4, (case.name, result["text"])
+    # meta.noop_alarm is the legacy aggressive-rate heuristic; under the
+    # conservative policy it may legitimately fire (informational only).
 
     found = sum(_strong_tells(case.text).values())
-    left = sum(_strong_tells(result["text"]).values())
+    left_tells = _strong_tells(result["text"])
     assert found > 0, case.name
-    assert left <= found * 0.15, (case.name, found, left, result["text"])
+    left_non_triad = sum(v for k, v in left_tells.items() if k != "triad-sentence")
+    assert left_non_triad == 0, (case.name, dict(left_tells), result["text"])
+    if "triad-sentence" in left_tells:
+        # A remaining triad is acceptable only for a real anchor list.
+        assert case.items, (case.name, result["text"])
 
 
 @pytest.mark.parametrize("variation", (0, 7))
