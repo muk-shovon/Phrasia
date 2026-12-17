@@ -1,0 +1,731 @@
+{
+  "meta": {
+    "run_at": "2026-12-17T04:23:01.642530+00:00",
+    "timestamp": "20261217T042301Z",
+    "label": "",
+    "config_sha256": "39970cbf2c0bbf9c90641a3481fb3059f1333ca5cf9f9c0c6d7bf5f854afc05a",
+    "config": {
+      "dataset": "eval/data/prompts.v1.jsonl",
+      "run": {
+        "label": "",
+        "seed": 12345,
+        "split": "all",
+        "subset": null,
+        "smoke_ids": [],
+        "ids": [],
+        "limit": null,
+        "tone": "neutral",
+        "strength": "standard",
+        "purpose": "general",
+        "variation": 0,
+        "level": null,
+        "allow_unshipped_level": false,
+        "progress_every": 25
+      },
+      "provider": {
+        "mode": "local"
+      },
+      "rewrite": {
+        "candidates": 1,
+        "max_provider_calls": null,
+        "rerank": null
+      },
+      "metrics": {
+        "proxy_pass_threshold": 40.0,
+        "external_detectors": [],
+        "semantic": {
+          "embedding_url": null,
+          "nli_url": null,
+          "timeout_seconds": 20,
+          "lexical_similarity": true
+        },
+        "bootstrap": {
+          "iterations": 1000,
+          "confidence": 0.95
+        },
+        "style_signal": {
+          "enabled": true,
+          "threshold": 0.5,
+          "bootstrap_iterations": 500
+        }
+      },
+      "pricing": {
+        "input_usd_per_million": 0.0,
+        "output_usd_per_million": 0.0
+      },
+      "gate": {
+        "max_hard_violation_rate": 0.3,
+        "max_soft_violation_rate": 0.5,
+        "min_fact_recall": 0.9,
+        "max_error_rate": 0.0,
+        "max_hard_violation_increase": 0.0,
+        "min_fact_recall_delta": -0.02,
+        "max_soft_violation_increase": 0.05,
+        "max_error_increase": 0.05,
+        "max_grammar_error_delta_increase": 0.05
+      },
+      "label": "baseline-local"
+    },
+    "dataset": "D:\\GitHub\\Phrasia\\eval\\data\\prompts.v1.jsonl",
+    "dataset_sha256": "8b720526b3a6614bd47c7c04dc052c9d2e9f5a23b24cb020877a736dad7b6451",
+    "git_sha": "12a4cb37d8571f2bef45ff6c5d6ab034de4dbc41",
+    "seed": 12345,
+    "provider_mode": "local",
+    "provider_available": {
+      "groq_configured": true,
+      "groq_models": [
+        "openai/gpt-oss-120b",
+        "qwen/qwen3.8-27b",
+        "openai/gpt-oss-20b"
+      ],
+      "groq_disabled": false
+    },
+    "duration_seconds": 173.543,
+    "finished_at": "20261217T042555Z"
+  },
+  "counts": {
+    "total": 220,
+    "by_source_type": {
+      "ai": 20,
+      "human": 200
+    },
+    "by_domain": {
+      "academic": 3,
+      "blog": 3,
+      "business": 6,
+      "casual": 1,
+      "economics": 30,
+      "education": 1,
+      "email": 2,
+      "environment": 2,
+      "essays": 30,
+      "food": 1,
+      "general": 3,
+      "health": 2,
+      "history": 1,
+      "literature": 60,
+      "marketing": 2,
+      "non_native": 3,
+      "politics": 30,
+      "science": 31,
+      "storytelling": 2,
+      "technical": 3,
+      "technology": 2,
+      "travel": 2
+    },
+    "by_length_bucket": {
+      "long": 36,
+      "medium": 88,
+      "short": 96
+    },
+    "by_split": {
+      "dev": 180,
+      "heldout": 40
+    },
+    "words": 65540
+  },
+  "status": {
+    "ok": 220,
+    "error": 0
+  },
+  "metrics": {
+    "proxy_pass_rate": {
+      "value": 0.5273,
+      "mean": 0.527,
+      "ci_low": 0.459,
+      "ci_high": 0.591,
+      "n": 220
+    },
+    "hard_violation_rate": {
+      "value": 0.2591,
+      "mean": 0.259,
+      "ci_low": 0.2,
+      "ci_high": 0.318,
+      "n": 220
+    },
+    "soft_violation_rate": {
+      "value": 0.4455,
+      "mean": 0.445,
+      "ci_low": 0.377,
+      "ci_high": 0.509,
+      "n": 220
+    },
+    "unchanged_rate": {
+      "value": 0.0636,
+      "mean": 0.064,
+      "ci_low": 0.032,
+      "ci_high": 0.1,
+      "n": 220
+    },
+    "fallback_rate": {
+      "value": 0.0,
+      "mean": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "n": 220
+    },
+    "repair_rate": {
+      "value": 0.0,
+      "mean": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "n": 220
+    },
+    "changed_coverage_rate": {
+      "value": null,
+      "ci_low": null,
+      "ci_high": null,
+      "n": 0
+    },
+    "error_rate": {
+      "value": 0.0,
+      "mean": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "n": 220
+    },
+    "fact_recall": {
+      "value": 0.983,
+      "ci_low": 0.977,
+      "ci_high": 0.988,
+      "n": 209
+    },
+    "fact_precision": {
+      "value": 0.985,
+      "ci_low": 0.981,
+      "ci_high": 0.989,
+      "n": 209
+    },
+    "changed_share": {
+      "value": 0.033,
+      "ci_low": 0.024,
+      "ci_high": 0.045,
+      "n": 220
+    },
+    "sentence_changed_rate": {
+      "value": 0.404,
+      "ci_low": 0.367,
+      "ci_high": 0.442,
+      "n": 220
+    },
+    "grammar_error_delta": {
+      "value": -0.073,
+      "ci_low": -0.127,
+      "ci_high": -0.018,
+      "n": 220
+    },
+    "readability_delta": {
+      "value": 5.684,
+      "ci_low": 4.624,
+      "ci_high": 6.855,
+      "n": 220
+    },
+    "perplexity_delta": {
+      "value": -23.614,
+      "ci_low": -39.695,
+      "ci_high": -9.302,
+      "n": 220
+    },
+    "lexical_similarity": {
+      "value": 0.983,
+      "ci_low": 0.976,
+      "ci_high": 0.989,
+      "n": 220
+    },
+    "embedding_similarity": {
+      "value": null,
+      "ci_low": null,
+      "ci_high": null,
+      "n": 0
+    },
+    "nli_entailment": {
+      "value": null,
+      "ci_low": null,
+      "ci_high": null,
+      "n": 0
+    },
+    "latency_ms_p50": {
+      "value": 302.98,
+      "n": 220
+    },
+    "latency_ms_p95": {
+      "value": 1985.223,
+      "n": 220
+    },
+    "tokens_per_1k_words": {
+      "value": null,
+      "n": 0
+    },
+    "cost_usd_per_1k_words": {
+      "value": null,
+      "n": 0
+    },
+    "cost_usd_total": {
+      "value": null,
+      "n": 0
+    }
+  },
+  "hard_codes": {
+    "changed_quote": 46,
+    "missing_negation": 9,
+    "missing_quantifier": 7,
+    "missing_modal": 1,
+    "missing_name": 1
+  },
+  "soft_codes": {
+    "content_dropped": 68,
+    "added_claim": 48,
+    "possible_proposition_change": 14,
+    "hedge_change": 8,
+    "possible_entity_order_change": 5,
+    "changed_number": 4,
+    "possible_subject_object_change": 4,
+    "changed_modal": 1,
+    "possible_event_order_change": 1,
+    "possible_temporal_order_change": 1
+  },
+  "by_source_type": {
+    "ai": {
+      "n": 20,
+      "hard_violation_rate": 0.0,
+      "fact_recall": 1.0,
+      "proxy_pass_rate": 0.3,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": -0.15,
+      "latency_ms_p50": 108.965,
+      "latency_ms_p95": 151.638
+    },
+    "human": {
+      "n": 200,
+      "hard_violation_rate": 0.285,
+      "fact_recall": 0.982,
+      "proxy_pass_rate": 0.55,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": -0.065,
+      "latency_ms_p50": 328.125,
+      "latency_ms_p95": 1994.52
+    }
+  },
+  "by_domain": {
+    "academic": {
+      "n": 3,
+      "hard_violation_rate": 0.0,
+      "fact_recall": 1.0,
+      "proxy_pass_rate": 0.6667,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": -0.333,
+      "latency_ms_p50": 140.82,
+      "latency_ms_p95": 150.405
+    },
+    "blog": {
+      "n": 3,
+      "hard_violation_rate": 0.0,
+      "fact_recall": 1.0,
+      "proxy_pass_rate": 0.6667,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": 0.0,
+      "latency_ms_p50": 337.64,
+      "latency_ms_p95": 740.48
+    },
+    "business": {
+      "n": 6,
+      "hard_violation_rate": 0.0,
+      "fact_recall": 1.0,
+      "proxy_pass_rate": 0.5,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": -0.167,
+      "latency_ms_p50": 116.35,
+      "latency_ms_p95": 232.023
+    },
+    "casual": {
+      "n": 1,
+      "hard_violation_rate": 0.0,
+      "fact_recall": 1.0,
+      "proxy_pass_rate": 0.0,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": 0.0,
+      "latency_ms_p50": 92.41,
+      "latency_ms_p95": 92.41
+    },
+    "economics": {
+      "n": 30,
+      "hard_violation_rate": 0.1333,
+      "fact_recall": 0.996,
+      "proxy_pass_rate": 0.3333,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": -0.267,
+      "latency_ms_p50": 350.135,
+      "latency_ms_p95": 1689.94
+    },
+    "education": {
+      "n": 1,
+      "hard_violation_rate": 0.0,
+      "fact_recall": 1.0,
+      "proxy_pass_rate": 1.0,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": 0.0,
+      "latency_ms_p50": 77.77,
+      "latency_ms_p95": 77.77
+    },
+    "email": {
+      "n": 2,
+      "hard_violation_rate": 0.0,
+      "fact_recall": 1.0,
+      "proxy_pass_rate": 1.0,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": 0.0,
+      "latency_ms_p50": 179.29,
+      "latency_ms_p95": 250.669
+    },
+    "environment": {
+      "n": 2,
+      "hard_violation_rate": 0.0,
+      "fact_recall": 1.0,
+      "proxy_pass_rate": 0.0,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": -0.5,
+      "latency_ms_p50": 119.205,
+      "latency_ms_p95": 124.232
+    },
+    "essays": {
+      "n": 30,
+      "hard_violation_rate": 0.2667,
+      "fact_recall": 0.986,
+      "proxy_pass_rate": 0.7333,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": -0.133,
+      "latency_ms_p50": 340.125,
+      "latency_ms_p95": 1638.642
+    },
+    "food": {
+      "n": 1,
+      "hard_violation_rate": 0.0,
+      "fact_recall": 1.0,
+      "proxy_pass_rate": 1.0,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": 0.0,
+      "latency_ms_p50": 82.37,
+      "latency_ms_p95": 82.37
+    },
+    "general": {
+      "n": 3,
+      "hard_violation_rate": 0.0,
+      "fact_recall": 1.0,
+      "proxy_pass_rate": 0.6667,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": 0.0,
+      "latency_ms_p50": 79.07,
+      "latency_ms_p95": 112.046
+    },
+    "health": {
+      "n": 2,
+      "hard_violation_rate": 0.0,
+      "fact_recall": 1.0,
+      "proxy_pass_rate": 0.5,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": -0.5,
+      "latency_ms_p50": 105.175,
+      "latency_ms_p95": 111.542
+    },
+    "history": {
+      "n": 1,
+      "hard_violation_rate": 0.0,
+      "fact_recall": null,
+      "proxy_pass_rate": 0.0,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": 1.0,
+      "latency_ms_p50": 96.73,
+      "latency_ms_p95": 96.73
+    },
+    "literature": {
+      "n": 60,
+      "hard_violation_rate": 0.65,
+      "fact_recall": 0.963,
+      "proxy_pass_rate": 0.6,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": 0.017,
+      "latency_ms_p50": 353.96,
+      "latency_ms_p95": 2301.671
+    },
+    "marketing": {
+      "n": 2,
+      "hard_violation_rate": 0.0,
+      "fact_recall": 1.0,
+      "proxy_pass_rate": 0.5,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": 0.0,
+      "latency_ms_p50": 84.375,
+      "latency_ms_p95": 88.906
+    },
+    "non_native": {
+      "n": 3,
+      "hard_violation_rate": 0.0,
+      "fact_recall": 1.0,
+      "proxy_pass_rate": 0.6667,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": 0.0,
+      "latency_ms_p50": 237.76,
+      "latency_ms_p95": 626.362
+    },
+    "politics": {
+      "n": 30,
+      "hard_violation_rate": 0.1667,
+      "fact_recall": 0.982,
+      "proxy_pass_rate": 0.5,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": 0.0,
+      "latency_ms_p50": 287.38,
+      "latency_ms_p95": 1955.399
+    },
+    "science": {
+      "n": 31,
+      "hard_violation_rate": 0.0323,
+      "fact_recall": 0.989,
+      "proxy_pass_rate": 0.4194,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": -0.065,
+      "latency_ms_p50": 364.21,
+      "latency_ms_p95": 1727.245
+    },
+    "storytelling": {
+      "n": 2,
+      "hard_violation_rate": 0.0,
+      "fact_recall": 1.0,
+      "proxy_pass_rate": 1.0,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": 0.0,
+      "latency_ms_p50": 86.66,
+      "latency_ms_p95": 94.787
+    },
+    "technical": {
+      "n": 3,
+      "hard_violation_rate": 0.0,
+      "fact_recall": 1.0,
+      "proxy_pass_rate": 0.3333,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": 0.0,
+      "latency_ms_p50": 80.68,
+      "latency_ms_p95": 102.289
+    },
+    "technology": {
+      "n": 2,
+      "hard_violation_rate": 0.0,
+      "fact_recall": 1.0,
+      "proxy_pass_rate": 0.0,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": 0.0,
+      "latency_ms_p50": 108.965,
+      "latency_ms_p95": 109.123
+    },
+    "travel": {
+      "n": 2,
+      "hard_violation_rate": 0.0,
+      "fact_recall": 1.0,
+      "proxy_pass_rate": 0.0,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": 0.0,
+      "latency_ms_p50": 124.61,
+      "latency_ms_p95": 136.238
+    }
+  },
+  "by_length_bucket": {
+    "long": {
+      "n": 36,
+      "hard_violation_rate": 0.6111,
+      "fact_recall": 0.979,
+      "proxy_pass_rate": 0.1111,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": -0.25,
+      "latency_ms_p50": 1750.08,
+      "latency_ms_p95": 2335.365
+    },
+    "medium": {
+      "n": 88,
+      "hard_violation_rate": 0.3068,
+      "fact_recall": 0.985,
+      "proxy_pass_rate": 0.5341,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": -0.011,
+      "latency_ms_p50": 372.695,
+      "latency_ms_p95": 588.715
+    },
+    "short": {
+      "n": 96,
+      "hard_violation_rate": 0.0833,
+      "fact_recall": 0.982,
+      "proxy_pass_rate": 0.6771,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": -0.062,
+      "latency_ms_p50": 105.935,
+      "latency_ms_p95": 156.787
+    }
+  },
+  "by_split": {
+    "dev": {
+      "n": 180,
+      "hard_violation_rate": 0.2667,
+      "fact_recall": 0.984,
+      "proxy_pass_rate": 0.5111,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": -0.05,
+      "latency_ms_p50": 306.54,
+      "latency_ms_p95": 1994.52
+    },
+    "heldout": {
+      "n": 40,
+      "hard_violation_rate": 0.225,
+      "fact_recall": 0.978,
+      "proxy_pass_rate": 0.6,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": -0.175,
+      "latency_ms_p50": 200.66,
+      "latency_ms_p95": 1727.643
+    }
+  },
+  "style_signal": {
+    "metrics": {
+      "n": 220,
+      "positives": 20,
+      "auroc": 0.983,
+      "auprc": 0.959,
+      "brier": 0.028,
+      "ece": 0.0146,
+      "ece_bins": 10,
+      "auroc_ci95": [
+        0.9658,
+        0.9959
+      ],
+      "ece_ci95": [
+        0.0106,
+        0.04
+      ]
+    },
+    "by_split": {
+      "dev": {
+        "n": 180,
+        "positives": 18,
+        "auroc": 0.9858,
+        "auprc": 0.9615,
+        "brier": 0.026,
+        "ece": 0.0099,
+        "ece_bins": 10
+      },
+      "heldout": {
+        "n": 40,
+        "positives": 2,
+        "auroc": 0.9737,
+        "auprc": 1.0,
+        "brier": 0.0369,
+        "ece": 0.0471,
+        "ece_bins": 10
+      }
+    },
+    "fpr": {
+      "casual": {
+        "n": 1,
+        "false_positives": 0,
+        "fpr": 0.0,
+        "ci95": [
+          0.0,
+          0.7935
+        ],
+        "threshold": 0.5
+      },
+      "non_native": {
+        "n": 0,
+        "false_positives": 0,
+        "fpr": null,
+        "ci95": null,
+        "threshold": 0.5
+      },
+      "informal": {
+        "n": 2,
+        "false_positives": 0,
+        "fpr": 0.0,
+        "ci95": [
+          0.0,
+          0.6576
+        ],
+        "threshold": 0.5
+      },
+      "all_human": {
+        "n": 192,
+        "false_positives": 5,
+        "fpr": 0.026,
+        "ci95": [
+          0.0112,
+          0.0595
+        ],
+        "threshold": 0.5
+      },
+      "authored_to_spec": {
+        "n": 8,
+        "false_positives": 0,
+        "fpr": 0.0,
+        "ci95": [
+          0.0,
+          0.3244
+        ],
+        "threshold": 0.5
+      }
+    },
+    "tpr_at_threshold": {
+      "n": 20,
+      "detected": 17,
+      "tpr": 0.85,
+      "threshold": 0.5
+    },
+    "mean_p_ai_source": 0.1044,
+    "mean_p_ai_output": 0.0398,
+    "threshold": 0.5,
+    "model_version": "phrasia-style-signal/1.0.0 (heuristic-proxy+isotonic:4b7395a7)",
+    "caveats": [
+      "This is a style signal, not an authorship verdict.",
+      "FPR groups other than all_human are small; the Wilson interval shows how little they pin down.",
+      "The authored_to_spec group is not natural human text: it was written for the eval spec and is reported separately.",
+      "The AI label comes from the repository fixtures, all short and from unrecorded source models.",
+      "Held-out metrics are reported once; the calibration was fit on dev only."
+    ]
+  },
+  "safety": {
+    "hard_violation_rate": 0.2591,
+    "fact_recall": 0.983,
+    "error_rate": 0.0
+  },
+  "caveats": [
+    "The internal proxy is a local heuristic pattern signal, not a commercial detector score and not an authorship verdict.",
+    "Embedding similarity and NLI entailment are optional adapters; they are reported as null when disabled.",
+    "Held-out rows are frozen and must not be used for tuning.",
+    "A local-provider run measures the deterministic engine, not the Groq creative path.",
+    "Token and cost metrics are null unless the provider actually reported usage and pricing is configured."
+  ]
+}

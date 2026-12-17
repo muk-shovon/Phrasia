@@ -3,7 +3,7 @@
 Current decisions. An earlier step that removed hosted providers entirely
 (see `CHANGELOG.md` history) is superseded by the optional-Groq design below.
 
-- **Positioning:** "A meaning-safe natural writing editor powered by Groq and checked locally by Phrasia."
+- **Positioning:** "Natural, meaning-safe rewriting with an honest style signal."
 - **Groq is the primary creative rewriter when configured.** Key from
   `GROQ_API_KEY` (wins) or the local Settings file; `PHRASIA_GROQ=off`
   disables it. Default model `openai/gpt-oss-120b`; `GROQ_MODEL` pins a

@@ -7,10 +7,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 FRONTEND = ROOT / "frontend" / "src"
 
-POSITIONING = (
-    "A meaning-safe natural writing editor powered by Groq and checked "
-    "locally by Phrasia."
-)
+POSITIONING = "Natural, meaning-safe rewriting with an honest style signal."
 
 REQUIRED_STATEMENTS = (
     POSITIONING,

@@ -73,7 +73,7 @@ function buildSidebar(activeHash: string): void {
   // Brand + collapse toggle (toggle replaces P mark)
   const brand = el("div", "sidebar-brand");
   const brandText = el("div", "sidebar-brand-text");
-  brandText.append(el("div", "sidebar-brand-name", "Phrasia"), el("div", "sidebar-brand-tag", "Words, Refined."));
+  brandText.append(el("div", "sidebar-brand-name", "Phrasia"), el("div", "sidebar-brand-tag", "Natural, meaning-safe rewriting with an honest style signal."));
 
   const toggle = el("button", "sidebar-toggle");
   toggle.type = "button";

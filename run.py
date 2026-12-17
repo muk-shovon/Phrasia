@@ -153,9 +153,17 @@ def _check_host(host: str, no_host_check: bool) -> bool:
     if no_host_check:
         print(f"Warning: binding to {host} with host checks disabled.")
         return True
-    if not os.environ.get("PHRASIA_AUTH_TOKEN"):
-        print(f"Refusing to bind to {host}: set PHRASIA_AUTH_TOKEN first, or keep --host 127.0.0.1.")
-        print("Phrasia has no remote authentication unless a token is configured.")
+    mode = os.environ.get("PHRASIA_AUTH_MODE", "").strip().lower()
+    hosted_ready = (
+        bool(os.environ.get("PHRASIA_AUTH_TOKEN"))
+        or (mode == "jwt" and bool(os.environ.get("PHRASIA_JWT_SECRET")))
+        or (mode == "oidc" and bool(os.environ.get("PHRASIA_OIDC_ISSUER")))
+    )
+    if not hosted_ready:
+        print(f"Refusing to bind to {host}: configure hosted auth first "
+              "(PHRASIA_AUTH_MODE=jwt with PHRASIA_JWT_SECRET, mode=oidc with "
+              "PHRASIA_OIDC_ISSUER, or PHRASIA_AUTH_TOKEN), or keep --host 127.0.0.1.")
+        print("Local mode is single-user loopback only and is never exposed remotely.")
         return False
     print(f"Warning: Phrasia is reachable on {host}. Put it behind a TLS-terminating reverse proxy.")
     return True

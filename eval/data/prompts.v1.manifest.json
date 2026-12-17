@@ -1,0 +1,134 @@
+{
+  "version": "1.0.0",
+  "generated": "2026-12-15",
+  "total": 220,
+  "by_source_type": {
+    "ai": 20,
+    "human": 200
+  },
+  "by_domain": {
+    "academic": 3,
+    "blog": 3,
+    "business": 6,
+    "casual": 1,
+    "economics": 30,
+    "education": 1,
+    "email": 2,
+    "environment": 2,
+    "essays": 30,
+    "food": 1,
+    "general": 3,
+    "health": 2,
+    "history": 1,
+    "literature": 60,
+    "marketing": 2,
+    "non_native": 3,
+    "politics": 30,
+    "science": 31,
+    "storytelling": 2,
+    "technical": 3,
+    "technology": 2,
+    "travel": 2
+  },
+  "by_length_bucket": {
+    "long": 36,
+    "medium": 88,
+    "short": 96
+  },
+  "by_split": {
+    "dev": 180,
+    "heldout": 40
+  },
+  "by_source_model": {
+    "none": 200,
+    "unknown": 20
+  },
+  "by_provenance": {
+    "authored_to_spec": 8,
+    "public_domain": 180,
+    "repository_fixture": 32
+  },
+  "sources": [
+    {
+      "key": "sherlock",
+      "gutenberg": 1661,
+      "url": "https://www.gutenberg.org/files/1661/1661-0.txt",
+      "title": "The Adventures of Sherlock Holmes",
+      "author": "Arthur Conan Doyle",
+      "domain": "literature"
+    },
+    {
+      "key": "pride",
+      "gutenberg": 1342,
+      "url": "https://www.gutenberg.org/files/1342/1342-0.txt",
+      "title": "Pride and Prejudice",
+      "author": "Jane Austen",
+      "domain": "literature"
+    },
+    {
+      "key": "origin",
+      "gutenberg": 2009,
+      "url": "https://www.gutenberg.org/files/2009/2009-0.txt",
+      "title": "On the Origin of Species",
+      "author": "Charles Darwin",
+      "domain": "science"
+    },
+    {
+      "key": "wealth",
+      "gutenberg": 3300,
+      "url": "https://www.gutenberg.org/files/3300/3300-0.txt",
+      "title": "The Wealth of Nations",
+      "author": "Adam Smith",
+      "domain": "economics"
+    },
+    {
+      "key": "federalist",
+      "gutenberg": 1404,
+      "url": "https://www.gutenberg.org/files/1404/1404-0.txt",
+      "title": "The Federalist Papers",
+      "author": "Hamilton, Jay and Madison",
+      "domain": "politics"
+    },
+    {
+      "key": "souls",
+      "gutenberg": 408,
+      "url": "https://www.gutenberg.org/files/408/408-0.txt",
+      "title": "The Souls of Black Folk",
+      "author": "W. E. B. Du Bois",
+      "domain": "essays"
+    }
+  ],
+  "human_fixtures": [
+    "academic.txt",
+    "bullets.txt",
+    "business.txt",
+    "casual.txt",
+    "lists.txt",
+    "marketing.txt",
+    "professional.txt",
+    "protected.txt",
+    "punctuation.txt",
+    "remote_work.txt",
+    "storytelling.txt",
+    "unicode.txt"
+  ],
+  "curated": [
+    "hum-curated-blog-01",
+    "hum-curated-blog-02",
+    "hum-curated-blog-03",
+    "hum-curated-email-01",
+    "hum-curated-email-02",
+    "hum-curated-nonnative-01",
+    "hum-curated-nonnative-02",
+    "hum-curated-nonnative-03"
+  ],
+  "ai_fixtures": {
+    "sample_files": 10,
+    "ai_fixtures_json": true
+  },
+  "known_coverage_gaps": [
+    "AI inputs come from the repository fixtures, whose original source models are not recorded; no multi-LLM corpus was available when this version was built.",
+    "Email, blog and non-native rows are authored to spec, not collected from real inboxes, published posts or learners."
+  ],
+  "dataset_sha256": "8b720526b3a6614bd47c7c04dc052c9d2e9f5a23b24cb020877a736dad7b6451"
+}

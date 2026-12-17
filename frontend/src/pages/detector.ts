@@ -1,5 +1,5 @@
 import { api, errorMessage } from "../api";
-import type { DetectorPatternGroup, DetectorReport } from "../types";
+import type { DetectorPatternGroup, DetectorReport, StyleSignal } from "../types";
 import { badge, button, card, clear, el, emptyState, loadingState, pageHead, setButtonLoading, textarea, toast, wordCount } from "../ui";
 
 function escapeHtml(s: string): string {
@@ -17,6 +17,65 @@ function mergeSpans(groups: DetectorPatternGroup[]): Array<{ start: number; end:
     else last.end = Math.max(last.end, s.end);
   }
   return merged;
+}
+
+function percent(value: number | null, digits = 0): string {
+  return value === null ? "—" : `${(value * 100).toFixed(digits)}%`;
+}
+
+function renderStyleSignal(signal: StyleSignal): HTMLElement {
+  const box = el("div", "rounded-lg border border-[var(--color-border)] bg-[var(--color-cornsilk-600)] p-4 mb-5");
+  const band = signal.uncertainty_band;
+  const head = el("div", "flex flex-wrap items-center justify-between gap-2 mb-1");
+  head.append(el("p", "text-base font-semibold text-[var(--color-text)]", "Style signal"));
+  head.append(badge(`confidence: ${band.level}`, "neutral"));
+  box.append(head);
+
+  const value = el("p", "text-3xl font-semibold tracking-tight text-[var(--color-text)]",
+    signal.p_ai === null ? "Unavailable" : percent(signal.p_ai));
+  const sub = el("p", "text-sm text-[var(--color-text-muted)]",
+    signal.p_ai === null
+      ? "Calibration is not available for this text."
+      : `likelihood of AI-like style (±${Math.round(((band.high ?? 0) - (band.low ?? 0)) / 2 * 100)})`);
+  box.append(value, sub);
+
+  if (band.low !== null && band.high !== null) {
+    box.append(el("p", "mt-1 text-xs text-[var(--color-text-subtle)]",
+      `90% uncertainty band: ${percent(band.low)} to ${percent(band.high)} · ${signal.aggregation}`));
+  }
+  box.append(el("p", "mt-2 text-xs text-[var(--color-text-subtle)]",
+    `May misclassify casual or non-native writing. ${signal.note}`));
+  box.append(el("p", "mt-1 text-xs text-[var(--color-text-subtle)]",
+    `Model: ${signal.model_version}${signal.calibrated ? "" : " (uncalibrated)"}`));
+  return box;
+}
+
+function renderSentenceSignals(signal: StyleSignal): HTMLElement | null {
+  if (!signal.per_sentence.length) return null;
+  const ranked = [...signal.per_sentence].sort((a, b) => b.raw_score - a.raw_score).slice(0, 6);
+  const wrap = el("div", "");
+  wrap.append(el("h3", "text-sm font-semibold text-[var(--color-text)] mt-6 mb-1", "Sentence-level pattern intensity"));
+  wrap.append(el("p", "text-xs text-[var(--color-text-subtle)] mb-3",
+    "Raw pattern intensity per sentence, not calibrated probabilities. The calibrated number above is document-level."));
+  const list = el("div", "space-y-2");
+  for (const item of ranked) {
+    const row = el("div", "rounded-lg border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-2");
+    const top = el("div", "flex items-center justify-between gap-3");
+    top.append(el("p", "text-xs text-[var(--color-text-muted)] truncate", item.text));
+    top.append(el("span", "text-xs font-medium text-[var(--color-text-subtle)] shrink-0", Math.round(item.raw_score).toString()));
+    row.append(top);
+    const bar = el("div", "mt-1.5 h-1.5 rounded bg-[var(--color-cornsilk-600)] overflow-hidden");
+    const fill = el("div", "h-full rounded bg-[#b9a98a]");
+    fill.style.width = `${Math.min(100, Math.round(item.raw_score))}%`;
+    bar.append(fill);
+    row.append(bar);
+    if (item.tells.length) {
+      row.append(el("p", "mt-1 text-[11px] text-[var(--color-text-subtle)]", item.tells.join(" · ")));
+    }
+    list.append(row);
+  }
+  wrap.append(list);
+  return wrap;
 }
 
 function renderHighlighted(text: string, groups: DetectorPatternGroup[]): HTMLElement {
@@ -77,18 +136,14 @@ export async function renderDetector(root: HTMLElement): Promise<void> {
 
   function renderReport(text: string, r: DetectorReport): void {
     clear(resultHost);
-    const overview = el("div", "rounded-lg border border-[var(--color-border)] bg-[var(--color-cornsilk-600)] p-4 mb-5");
-    const head = el("div", "flex flex-wrap items-center gap-2 mb-2");
-    head.append(el("p", "text-base font-semibold text-[var(--color-text)]", "Local style signal"));
-    head.append(badge(`${r.total_matches} match${r.total_matches === 1 ? "" : "es"}`, r.total_matches > 0 ? "warn" : "success"));
-    overview.append(head);
-    overview.append(el("p", "text-sm text-[var(--color-text-muted)]", `${r.word_count.toLocaleString()} words inspected. Patterns below are writing signals, not authorship proof.`));
-    resultHost.append(overview);
+    resultHost.append(renderStyleSignal(r.style_signal));
+    const sentenceSignals = renderSentenceSignals(r.style_signal);
+    if (sentenceSignals) resultHost.append(sentenceSignals);
 
-    resultHost.append(el("h3", "text-sm font-semibold text-[var(--color-text)] mb-3", "Highlighted text"));
+    resultHost.append(el("h3", "text-sm font-semibold text-[var(--color-text)] mt-6 mb-3", "Highlighted text"));
     resultHost.append(renderHighlighted(text, r.patterns));
 
-    resultHost.append(el("h3", "text-sm font-semibold text-[var(--color-text)] mt-6 mb-3", "Patterns found"));
+    resultHost.append(el("h3", "text-sm font-semibold text-[var(--color-text)] mt-6 mb-3", `Patterns found (${r.total_matches} match${r.total_matches === 1 ? "" : "es"})`));
     if (!r.patterns.length) {
       resultHost.append(el("p", "text-sm text-[var(--color-text-muted)]", "No common pattern matches were found in this text."));
     } else {

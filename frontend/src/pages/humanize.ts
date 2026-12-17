@@ -1,24 +1,49 @@
-import { api, errorMessage } from "../api";
+import { api, errorMessage, streamJob } from "../api";
 import type {
-  DiffSegment, HumanizeMeta, HumanizeResult, SentenceAlternative, SkillReviewItem,
+  DiffSegment, EditLevel, HumanizeMeta, HumanizeResult, SentenceAlternative, SkillReviewItem,
 } from "../types";
 import {
   button, card, clear, el, fieldWrap, getToggle, groqStatusPill, pageHead, select, setButtonLoading,
   setDraft, takeDraft, textarea, toast, toggle, wordCount,
 } from "../ui";
 
-const MAX_WORDS = 1500;
+const MAX_WORDS = 5000;
 const REGISTERS = ["neutral", "formal", "conversational", "friendly", "concise", "direct", "warm"];
 const PURPOSES = ["general", "academic", "blog", "business", "email", "technical", "personal", "storytelling", "marketing", "readme", "design_doc", "code_comment", "slack"];
 const PURPOSE_LABELS: Record<string, string> = {
   readme: "README", design_doc: "Design document", code_comment: "Code comment", slack: "Slack/message",
 };
-const STRENGTHS = ["light", "standard", "deep"];
-const STRENGTH_HELP: Record<string, string> = {
-  light: "Conservative edits; keeps most structure.",
-  standard: "Noticeable rewrite of wording and structure.",
-  deep: "Bold restructuring, with the same fact checks.",
-};
+// Fallback catalogue if /api/levels is unavailable; the API is authoritative.
+const FALLBACK_LEVELS: EditLevel[] = [
+  { level: 1, label: "Minimal", description: "Keep every sentence and word; only safe cleanup and punctuation normalization.", max_sentences_restructured_pct: 0, lexical_substitution_rate: 0.01, clause_reordering: "none", burstiness_target_cv: 0.15, shipped: true },
+  { level: 2, label: "Light copyedit", description: "Tighten wording and remove obvious filler, without rebuilding sentences.", max_sentences_restructured_pct: 10, lexical_substitution_rate: 0.03, clause_reordering: "none", burstiness_target_cv: 0.18, shipped: true },
+  { level: 3, label: "Clear", description: "Remove stock openers and mechanical tells; structure stays mostly stable.", max_sentences_restructured_pct: 25, lexical_substitution_rate: 0.05, clause_reordering: "none", burstiness_target_cv: 0.22, shipped: true },
+  { level: 4, label: "Natural", description: "Vary openings and fix awkward phrasing while keeping the paragraph plan.", max_sentences_restructured_pct: 40, lexical_substitution_rate: 0.08, clause_reordering: "limited", burstiness_target_cv: 0.26, shipped: true },
+  { level: 5, label: "Standard", description: "The default rewrite: rework wording and rhythm, keep every fact.", max_sentences_restructured_pct: 55, lexical_substitution_rate: 0.10, clause_reordering: "limited", burstiness_target_cv: 0.30, shipped: true },
+  { level: 6, label: "Rewrite", description: "Rebuild clauses and split clumsy sentences; still no merging of separate facts.", max_sentences_restructured_pct: 70, lexical_substitution_rate: 0.14, clause_reordering: "limited", burstiness_target_cv: 0.34, shipped: true },
+  { level: 7, label: "Strong", description: "Aggressive restructuring with clause reordering; facts still gate every edit.", max_sentences_restructured_pct: 80, lexical_substitution_rate: 0.18, clause_reordering: "allowed", burstiness_target_cv: 0.38, shipped: true },
+  { level: 8, label: "Deep", description: "Merge and split where the meaning survives; the deepest shipped rewrite.", max_sentences_restructured_pct: 90, lexical_substitution_rate: 0.22, clause_reordering: "allowed", burstiness_target_cv: 0.42, shipped: true },
+];
+
+function strengthForLevel(level: number): string {
+  if (level <= 3) return "light";
+  if (level <= 6) return "standard";
+  return "deep";
+}
+
+function levelForMode(mode: string | undefined, fallback = 5): number {
+  const value = (mode ?? "").trim().toLowerCase();
+  if (value === "light" || value === "basic") return 2;
+  if (value === "deep" || value === "enhanced" || value === "ninja" || value === "heavy") return 8;
+  if (value === "standard" || value === "medium" || value === "aggressive") return 5;
+  return fallback;
+}
+
+function levelNote(spec: EditLevel | undefined): string {
+  if (!spec) return "";
+  const pct = Math.round(spec.lexical_substitution_rate * 100);
+  return `${spec.description} Up to ${spec.max_sentences_restructured_pct}% of sentences restructured, ~${pct}% lexical substitution, clause reordering: ${spec.clause_reordering}.`;
+}
 
 function registerForTone(tone: string | undefined): string {
   const value = (tone ?? "").trim().toLowerCase();
@@ -31,15 +56,6 @@ function registerForTone(tone: string | undefined): string {
     storytelling: "warm",
   };
   return legacy[value] ?? "neutral";
-}
-
-function strengthForMode(mode: string | undefined): string {
-  const value = (mode ?? "").trim().toLowerCase();
-  if (STRENGTHS.includes(value)) return value;
-  if (value === "basic") return "light";
-  if (value === "aggressive") return "standard";
-  if (value === "enhanced" || value === "ninja" || value === "heavy") return "deep";
-  return "standard";
 }
 
 function purposeFor(value: string | undefined): string {
@@ -91,7 +107,7 @@ function renderSegment(
   span.role = "button";
   span.tabIndex = 0;
   if (showOriginal && segment.original) {
-    span.title = `Original: ${segment.original} · Rewritten: ${displayed}`;
+    span.title = `Original: ${segment.original} Â· Rewritten: ${displayed}`;
   }
   const neu = document.createElement("span");
   appendReviewedText(neu, displayed, start, reviews, badged);
@@ -104,7 +120,7 @@ function renderSegment(
     const showingOriginal = span.dataset.showingOriginal === "true";
     span.dataset.showingOriginal = showingOriginal ? "false" : "true";
     span.textContent = showingOriginal ? rewritten : original;
-    span.title = showingOriginal ? `Original: ${original}` : `Original: ${original} · Click to restore rewritten`;
+    span.title = showingOriginal ? `Original: ${original}` : `Original: ${original} Â· Click to restore rewritten`;
   });
   parent.append(span);
   outputCursor.value = start + displayed.length;
@@ -227,19 +243,29 @@ function describeMeta(meta: HumanizeMeta): string {
 export async function renderHumanize(root: HTMLElement): Promise<void> {
   root.replaceChildren(pageHead(
     "Humanizer",
-    "Rewritten with Groq when configured, otherwise by the local deterministic engine. Every result is checked locally.",
+    "Natural, meaning-safe rewriting with an honest style signal. Rewritten with Groq when configured, otherwise by the local deterministic engine. Every result is checked locally.",
   ));
 
   let initialPurpose = "general";
   let initialRegister = "neutral";
-  let initialStrength = "standard";
+  let initialLevel = 5;
+  let levelCatalogue: EditLevel[] = FALLBACK_LEVELS;
   try {
     const settings = await api.settings();
     initialPurpose = purposeFor(settings.purpose);
     initialRegister = registerForTone(settings.tone);
-    initialStrength = strengthForMode(settings.mode);
+    initialLevel = levelForMode(settings.mode);
   } catch {
     // Offline or settings unavailable: use neutral defaults.
+  }
+  try {
+    const catalogue = await api.levels();
+    if (catalogue.levels.length) levelCatalogue = catalogue.levels;
+    if (!levelCatalogue.some((item) => item.level === initialLevel)) {
+      initialLevel = catalogue.default || levelCatalogue[0]?.level || 5;
+    }
+  } catch {
+    // Older backend: the fallback catalogue still exposes levels 1-8.
   }
 
   const controls = card("mb-4 p-4 md:p-5");
@@ -252,12 +278,12 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
   toneSel.value = initialRegister;
   grid.append(fieldWrap("Tone / register", toneSel));
 
-  const intensitySel = select(STRENGTHS.map((value) => ({
-    value,
-    label: value[0]!.toUpperCase() + value.slice(1),
+  const levelSel = select(levelCatalogue.map((item) => ({
+    value: String(item.level),
+    label: `${item.level} Â· ${item.label}`,
   })));
-  intensitySel.value = initialStrength;
-  grid.append(fieldWrap("Strength", intensitySel));
+  levelSel.value = String(initialLevel);
+  grid.append(fieldWrap("Edit level", levelSel));
 
 
   const cleanRow = el("label", "flex items-center gap-3 min-h-[42px] cursor-pointer");
@@ -281,10 +307,14 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
   quoteRow.append(quoteToggle, el("span", "text-sm font-medium text-[var(--color-text)]", "Straight quotes"));
   moreGrid.append(quoteRow);
   more.append(moreGrid);
-  const intensityNote = el("p", "mt-2 text-xs text-[var(--color-text-subtle)]", STRENGTH_HELP[intensitySel.value] ?? "");
-  more.append(intensityNote);
-  intensitySel.addEventListener("change", () => {
-    intensityNote.textContent = STRENGTH_HELP[intensitySel.value] ?? "";
+  const levelHelp = el("p", "mt-2 text-xs text-[var(--color-text-subtle)]", levelNote(
+    levelCatalogue.find((item) => item.level === initialLevel),
+  ));
+  more.append(levelHelp);
+  levelSel.addEventListener("change", () => {
+    levelHelp.textContent = levelNote(
+      levelCatalogue.find((item) => String(item.level) === levelSel.value),
+    );
   });
   controls.append(grid, more);
   root.append(controls);
@@ -447,10 +477,58 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
     window.setTimeout(() => progress.classList.add("hidden"), 900);
   }
 
+  function currentLevel(): number {
+    const parsed = Number(levelSel.value);
+    return Number.isFinite(parsed) && parsed >= 1 ? parsed : initialLevel;
+  }
+
   async function runJob(payload: Parameters<typeof api.startJob>[0]): Promise<HumanizeResult> {
-    const started = await api.startJob(payload);
-    for (let attempt = 0; attempt < 1200; attempt += 1) {
-      await new Promise((resolve) => window.setTimeout(resolve, 500));
+    // One key per submission: a double click cannot create two jobs, while a
+    // deliberate Regenerate (new variation) is a new submission.
+    const idempotencyKey = globalThis.crypto?.randomUUID?.()
+      ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    const started = await api.startJob(payload, idempotencyKey);
+    let lastEventId = 0;
+    let streamFailures = 0;
+    for (let round = 0; round < 25; round += 1) {
+      const outcome: { result: HumanizeResult | null; failure: string | null } = {
+        result: null,
+        failure: null,
+      };
+      try {
+        await streamJob(started.job_id, (event) => {
+          if (event.id > lastEventId) lastEventId = event.id;
+          if (event.type === "progress") {
+            setProgress(
+              String(event.data.message ?? "Working"),
+              Number(event.data.current ?? 0),
+              Number(event.data.total ?? 0),
+            );
+          } else if (event.type === "partial") {
+            const text = String(event.data.text ?? "");
+            if (text) {
+              plain.value = text;
+              rightCount.textContent = `${wordCount(text).toLocaleString()} words`;
+            }
+          } else if (event.type === "done") {
+            const result = event.data.result as HumanizeResult | undefined;
+            if (result) outcome.result = result;
+          } else if (event.type === "error") {
+            outcome.failure = String(event.data.message ?? "The rewrite failed.");
+          } else if (event.type === "cancelled") {
+            outcome.failure = "The rewrite was cancelled.";
+          }
+        }, lastEventId);
+      } catch (err) {
+        streamFailures += 1;
+        if (streamFailures > 5) throw err;
+        await new Promise((resolve) => window.setTimeout(resolve, 400 * streamFailures));
+        continue;
+      }
+      if (outcome.result) return outcome.result;
+      if (outcome.failure) throw new Error(outcome.failure);
+      // The server closed the stream without a terminal event (for example a
+      // proxy timeout). Poll once, then reconnect from Last-Event-ID.
       const job = await api.job(started.job_id);
       setProgress(job.message || "Working", job.current, job.total);
       if (job.status === "done") {
@@ -458,6 +536,7 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
         return job.result;
       }
       if (job.status === "error") throw new Error(job.error || "The rewrite failed.");
+      if (job.status === "cancelled") throw new Error("The rewrite was cancelled.");
     }
     throw new Error("The rewrite took too long. Try a shorter passage.");
   }
@@ -484,7 +563,7 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
       }
       row.append(el("p", "mt-1 text-sm text-[var(--color-text)]", sentence.text || "(dropped)"));
       const note = el("p", "mt-1 text-[11px] text-[var(--color-text-subtle)]",
-        `${sentence.validator ?? "passed"}${sentence.remaining_flags?.length ? ` · ${sentence.remaining_flags.join(", ")}` : ""}`);
+        `${sentence.validator ?? "passed"}${sentence.remaining_flags?.length ? ` Â· ${sentence.remaining_flags.join(", ")}` : ""}`);
       row.append(note);
       if (sentence.warnings?.length) {
         const seen = new Set<string>();
@@ -550,7 +629,7 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
       item.append(el("p", "text-sm text-[var(--color-text)]", alt.text));
       const meta = el("div", "mt-1 flex flex-wrap items-center gap-2");
       meta.append(el("span", "text-[11px] text-[var(--color-text-subtle)]",
-        `${alt.provider === "ai" ? "Groq" : "Local"} · ${alt.intent} · fit ${Math.round(alt.score)}/100 · ${Math.round(alt.change_ratio * 100)}% changed`));
+        `${alt.provider === "ai" ? "Groq" : "Local"} Â· ${alt.intent} Â· fit ${Math.round(alt.score)}/100 Â· ${Math.round(alt.change_ratio * 100)}% changed`));
       meta.append(button("Use this", "secondary", () => applyAlternative(index, alt), { size: "sm" }));
       item.append(meta);
       list.append(item);
@@ -571,7 +650,7 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
         text,
         intent,
         tone: toneSel.value,
-        strength: intensitySel.value,
+        strength: strengthForLevel(currentLevel()),
         purpose: purposeSel.value,
         limit: 3,
       });
@@ -663,7 +742,7 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
     if (report.sections.length) {
       const sectionList = el("div", "mt-3 divide-y divide-[var(--color-border)] rounded-lg border border-[var(--color-border)]");
       for (const section of report.sections) {
-        const rowText = `§${section.section} ${section.name}: ${section.found} found, ${section.fixed} fixed${section.survived ? `, ${section.survived} still present` : ""}`;
+        const rowText = `Â§${section.section} ${section.name}: ${section.found} found, ${section.fixed} fixed${section.survived ? `, ${section.survived} still present` : ""}`;
         sectionList.append(el("p", "px-3 py-2 text-sm text-[var(--color-text-muted)]", rowText));
       }
       styleHost.append(sectionList);
@@ -678,7 +757,7 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
       report.review.forEach((item) => {
         const row = el("div", "rounded-lg border border-[var(--color-border)] px-3 py-2");
         const head = el("div", "w-full text-left");
-        head.append(el("p", "text-xs font-semibold text-[var(--color-text)]", `§${item.section} ${item.name}`));
+        head.append(el("p", "text-xs font-semibold text-[var(--color-text)]", `Â§${item.section} ${item.name}`));
         head.append(el("p", "mt-1 text-sm text-[var(--color-text)]", `“${item.snippet}”`));
         head.append(el("p", "mt-1 text-xs text-[var(--color-text-muted)]", item.hint));
         const refresh = button("Re-humanize this passage", "secondary", (event) => {
@@ -705,7 +784,7 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
         if (seen.has(key)) continue;
         seen.add(key);
         list.append(el("p", "rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800",
-          `Sentence ${warning.sentence ?? "?"} · ${warning.code}: ${warning.detail}`));
+          `Sentence ${warning.sentence ?? "?"} Â· ${warning.code}: ${warning.detail}`));
       }
       styleHost.append(list);
     }
@@ -759,13 +838,13 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
       const result = await runJob({
         text,
         tone: toneSel.value,
-        strength: intensitySel.value,
+        strength: strengthForLevel(currentLevel()),
         variation,
         clean_invisible: getToggle(cleanToggle),
         replace_dashes: getToggle(dashToggle),
         straight_quotes: getToggle(quoteToggle),
-        intensity: intensitySel.value,
         purpose: purposeSel.value,
+        level: currentLevel(),
       });
       applyResult(result);
       toast("Rewrite complete.", "success");
@@ -786,7 +865,8 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
       const result = await api.rehumanize({
         text: oldText || sentence.source,
         tone: toneSel.value,
-        strength: intensitySel.value,
+        strength: strengthForLevel(currentLevel()),
+        level: currentLevel(),
         replace_dashes: getToggle(dashToggle),
         straight_quotes: getToggle(quoteToggle),
       });
@@ -845,7 +925,7 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
         source_text: sentence.source,
         final_text: action === "rejected" ? "" : sentence.text,
         tone: toneSel.value,
-        strength: intensitySel.value,
+        strength: strengthForLevel(currentLevel()),
       });
       toast(action === "accepted" ? "Sentence saved as an example." : "Feedback recorded.", "success");
     } catch (err) { toast(errorMessage(err), "error"); }
@@ -857,7 +937,8 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
       const result = await api.rehumanize({
         text: item.snippet,
         tone: toneSel.value,
-        strength: intensitySel.value,
+        strength: strengthForLevel(currentLevel()),
+        level: currentLevel(),
         replace_dashes: getToggle(dashToggle),
         straight_quotes: getToggle(quoteToggle),
       });
@@ -895,7 +976,7 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
         source_text: original.value,
         final_text: action === "rejected" ? "" : finalText,
         tone: toneSel.value,
-        strength: intensitySel.value,
+        strength: strengthForLevel(currentLevel()),
       });
       if (action === "rejected") toast("Noted. No example was saved.", "success");
       else if (result.saved_example) toast("Saved as an example for later prompts.", "success");

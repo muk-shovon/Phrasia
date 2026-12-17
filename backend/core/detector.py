@@ -38,9 +38,12 @@ def find_matches(text: str) -> list[dict[str, Any]]:
 def analyze(text: str) -> dict[str, Any]:
     cleaned = (text or "").strip()
     patterns = find_matches(cleaned)
+    from backend.detector import predict as predict_style
+
     return {
         "disclaimer": DISCLAIMER,
         "word_count": len(cleaned.split()),
         "total_matches": sum(int(item["count"]) for item in patterns),
         "patterns": patterns,
+        "style_signal": predict_style(cleaned),
     }

@@ -1,6 +1,6 @@
 # Phrasia summary
 
-**A meaning-safe natural writing editor powered by Groq and checked locally by Phrasia.**
+**Natural, meaning-safe rewriting with an honest style signal.**
 
 Groq performs creative rewriting when configured. Phrasia protects facts and validates output locally. The local deterministic engine is the fallback.
 

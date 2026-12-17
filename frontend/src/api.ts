@@ -1,15 +1,23 @@
 import type {
   AppSettings,
+  AuthMe,
+  AuthUser,
   DetectorReport,
   DocumentDetail,
   DocumentSummary,
+  EditLevel,
   HumanizePayload,
   HumanizeResult,
+  JobEvent,
   JobStatus,
+  OpsMetrics,
+  PlanInfo,
   PlagiarismReport,
+  PrivacyInfo,
   Reference,
   SentenceAlternatives,
   SentenceResult,
+  SubscriptionInfo,
 } from "./types";
 
 export class ApiError extends Error {
@@ -63,7 +71,9 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const headers = new Headers(init.headers);
   if (init.body && !headers.has("Content-Type")) headers.set("Content-Type", "application/json");
   applyAuth(headers);
-  const response = await fetch(path, { ...init, headers });
+  // httpOnly session cookies ride along same-origin; the legacy bearer in
+  // localStorage is only an operator-token fallback, never the session store.
+  const response = await fetch(path, { credentials: "same-origin", ...init, headers });
   if (!response.ok) {
     let payload: unknown = null;
     try { payload = await response.json(); } catch { payload = null; }
@@ -75,6 +85,57 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 function json(method: string, body: unknown): RequestInit {
   return { method, body: JSON.stringify(body) };
+}
+
+/**
+ * Stream one job's server-sent events.
+ *
+ * ``EventSource`` cannot attach the bearer token, so the stream is read from a
+ * normal fetch response. Resolves when the server closes the stream; the caller
+ * reconnects with ``lastEventId`` (replay-safe).
+ */
+export async function streamJob(
+  id: string,
+  onEvent: (event: JobEvent) => void,
+  lastEventId = 0,
+  signal?: AbortSignal,
+): Promise<void> {
+  const headers = new Headers();
+  applyAuth(headers);
+  if (lastEventId > 0) headers.set("Last-Event-ID", String(lastEventId));
+  const response = await fetch(`/api/humanize/jobs/${id}/events`, { headers, signal, credentials: "same-origin" });
+  if (!response.ok || !response.body) {
+    throw new ApiError(`Could not open the progress stream (${response.status}).`, response.status, "stream_failed");
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    let boundary = buffer.indexOf("\n\n");
+    while (boundary >= 0) {
+      const block = buffer.slice(0, boundary);
+      buffer = buffer.slice(boundary + 2);
+      boundary = buffer.indexOf("\n\n");
+      let eventId = 0;
+      let type = "message";
+      const dataLines: string[] = [];
+      for (const rawLine of block.split("\n")) {
+        const line = rawLine.replace(/\r$/, "");
+        if (!line || line.startsWith(":")) continue;
+        if (line.startsWith("id:")) eventId = Number(line.slice(3).trim()) || 0;
+        else if (line.startsWith("event:")) type = line.slice(6).trim();
+        else if (line.startsWith("data:")) dataLines.push(line.slice(5).trimStart());
+      }
+      if (!dataLines.length) continue;
+      let data: Record<string, unknown> = {};
+      try { data = JSON.parse(dataLines.join("\n")) as Record<string, unknown>; }
+      catch { data = { message: dataLines.join("\n") }; }
+      onEvent({ id: eventId, type, data });
+    }
+  }
 }
 
 export function errorMessage(error: unknown): string {
@@ -92,11 +153,42 @@ export const api = {
   humanize: (payload: HumanizePayload) =>
     request<HumanizeResult>("/api/humanize", json("POST", payload)),
 
-  startJob: (payload: HumanizePayload) =>
-    request<{ job_id: string; status: string }>("/api/humanize/jobs", json("POST", payload)),
+  startJob: (payload: HumanizePayload, idempotencyKey?: string) => {
+    const init = json("POST", payload);
+    if (idempotencyKey) init.headers = { "Idempotency-Key": idempotencyKey };
+    return request<{ job_id: string; status: string }>("/api/humanize/jobs", init);
+  },
   job: (id: string) => request<JobStatus>(`/api/humanize/jobs/${id}`),
+  levels: () => request<{
+    version: number; default: number; levels: EditLevel[]; unshipped: number[];
+  }>("/api/levels"),
+
+  authMe: () => request<AuthMe>("/api/auth/me"),
+  register: (payload: { email: string; password: string; display_name?: string }) =>
+    request<{ access_token: string; user: AuthUser }>("/api/auth/register", json("POST", payload)),
+  login: (payload: { email: string; password: string }) =>
+    request<{ access_token: string; user: AuthUser }>("/api/auth/login", json("POST", payload)),
+  logout: () => request<{ logged_out: boolean }>("/api/auth/logout", json("POST", {})),
+  refresh: () => request<{ access_token: string; user: AuthUser }>("/api/auth/refresh", json("POST", {})),
+
+  plans: () => request<{ billing_configured: boolean; plans: PlanInfo[] }>("/api/billing/plans"),
+  subscription: () => request<SubscriptionInfo>("/api/billing/subscription"),
+  checkout: (plan: string) =>
+    request<{ id: string; url: string; plan: string }>("/api/billing/checkout", json("POST", { plan })),
+  billingPortal: () =>
+    request<{ id: string; url: string }>("/api/billing/portal", json("POST", {})),
+
+  privacy: () => request<PrivacyInfo>("/api/account/privacy"),
+  setTrainingConsent: (granted: boolean) =>
+    request<{ training_consent: boolean }>("/api/account/training-consent", json("POST", { granted })),
+  deleteAccount: (payload: { confirm: boolean; password?: string }) =>
+    request<{ deleted: boolean; user_deleted: boolean; counts: Record<string, number> }>(
+      "/api/account", { method: "DELETE", body: JSON.stringify(payload), headers: { "Content-Type": "application/json" } },
+    ),
+
+  opsMetrics: () => request<OpsMetrics>("/api/ops/metrics"),
   rehumanize: (payload: {
-    text: string; tone: string; strength: string;
+    text: string; tone: string; strength: string; level?: number;
     replace_dashes: boolean; straight_quotes: boolean;
   }) => request<SentenceResult>("/api/humanize/sentence", json("POST", payload)),
   alternatives: (payload: {

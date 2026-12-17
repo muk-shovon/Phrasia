@@ -27,6 +27,7 @@ _MONTHS = (
 _DATE_RE = re.compile(
     r"\b\d{4}-\d{2}-\d{2}\b"
     rf"|\b\d{{1,2}}(?:st|nd|rd|th)?\s+(?:{_MONTHS})\b(?:\s+\d{{4}})?"
+    rf"|\b(?:{_MONTHS})\s*,?\s+\d{{4}}\b"
     rf"|\b(?:{_MONTHS})\s+\d{{1,2}}(?:st|nd|rd|th)?(?:,?\s+\d{{4}})?"
     rf"|\b(?:first|second|third|fourth|fifth)\s+of\s+(?:{_MONTHS})\b",
     re.IGNORECASE,
@@ -752,8 +753,12 @@ def compare_fact_ledgers(
 
     cand_words = set(candidate.tokens)
     # Names must survive somewhere (case-insensitive token presence), as before.
+    # A curly apostrophe splits the source token ("Reuben’s" -> "reuben"),
+    # while the cleaned candidate keeps "reuben's"; both mean the name is there.
     cand_raw_words = set(cand_words)
     for name in sorted(source.names - cand_raw_words):
+        if f"{name}'s" in cand_raw_words or f"{name}s'" in cand_raw_words:
+            continue
         issues.append(FactViolation("missing_name", "hard", f"name went missing: {name}"))
 
     issues += _count_mismatch(

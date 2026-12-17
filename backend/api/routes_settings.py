@@ -8,8 +8,9 @@ from typing import Any
 
 from fastapi import APIRouter, Depends
 
-from backend.api.deps import require_owner
+from backend.api.deps import get_current_user, require_owner
 from backend.api.schemas import CalibrationRequest, SettingsUpdate
+from backend.auth import UserContext
 from backend.config import DATA_DIR, PURPOSES, REGISTERS
 from backend.db import repository
 
@@ -63,7 +64,7 @@ def _groq_key(value: Any) -> str:
     return text
 
 
-def _stored() -> dict[str, Any]:
+def _stored_file() -> dict[str, Any]:
     if not SETTINGS_PATH.is_file():
         return {}
     try:
@@ -71,6 +72,30 @@ def _stored() -> dict[str, Any]:
     except (OSError, ValueError):
         return {}
     return data if isinstance(data, dict) else {}
+
+
+def _is_db_user(user_id: str | None) -> bool:
+    """Hosted password/OIDC users keep per-user settings in the database;
+    the local and legacy-token operator profiles use the settings file."""
+    if not user_id:
+        return False
+    row = repository.get_user(user_id)
+    return row is not None and str(row.get("auth_provider") or "") in {"password", "oidc"}
+
+
+def _stored(user_id: str | None = None) -> dict[str, Any]:
+    if user_id and _is_db_user(user_id):
+        return repository.get_user_settings(user_id)
+    return _stored_file()
+
+
+def _raw_groq_key(stored: dict[str, Any], user_id: str | None) -> str:
+    raw = str(stored.get("groq_api_key") or "")
+    if user_id and _is_db_user(user_id) and raw.startswith("enc1:"):
+        from backend import auth as auth_module
+
+        return auth_module.decrypt_secret(raw)
+    return raw
 
 
 def _clamp(value: Any, default: float, low: float, high: float) -> float:
@@ -95,8 +120,8 @@ def _keywords(value: Any) -> list[str]:
     return seen
 
 
-def load_settings() -> dict[str, Any]:
-    stored = _stored()
+def load_settings(user_id: str | None = None) -> dict[str, Any]:
+    stored = _stored(user_id)
     mode = _mode(stored.get("mode", DEFAULTS["mode"]))
     variation_mode = "new" if str(stored.get("variation_mode", DEFAULTS["variation_mode"])).lower() in {"new", "each time", "new result each time"} else "fixed"
     default_rounds = MAX_ROUNDS_BY_MODE[mode]
@@ -115,15 +140,37 @@ def load_settings() -> dict[str, Any]:
         "skip_extra_rounds_if_clean": bool(stored.get("skip_extra_rounds_if_clean", DEFAULTS["skip_extra_rounds_if_clean"])),
         "keep_unchanged_percent": _clamp(stored.get("keep_unchanged_percent"), DEFAULTS["keep_unchanged_percent"], 0, 100),
         "locked_keywords": _keywords(stored.get("locked_keywords", DEFAULTS["locked_keywords"])),
-        "groq_key_set": bool(_groq_key(stored.get("groq_api_key", ""))),
+        "groq_key_set": bool(_groq_key(_raw_groq_key(stored, user_id))),
     }
     # Old provider/hosted settings and removed keys are ignored, never errors.
     return settings
 
 
-def save_settings(patch: dict[str, Any]) -> dict[str, Any]:
-    stored = _stored()
+def user_groq_key(user_id: str | None) -> str:
+    """The decrypted per-user Groq key for hosted users ('' for file users)."""
+    if not user_id or not _is_db_user(user_id):
+        return ""
+    return _groq_key(_raw_groq_key(repository.get_user_settings(user_id), user_id))
+
+
+def save_settings(patch: dict[str, Any], user_id: str | None = None) -> dict[str, Any]:
     known = set(DEFAULTS)
+    if user_id and _is_db_user(user_id):
+        from backend import auth as auth_module
+
+        stored = repository.get_user_settings(user_id)
+        for key, value in patch.items():
+            if key not in known:
+                continue
+            if key == "groq_api_key":
+                clean = _groq_key(value)
+                stored[key] = auth_module.encrypt_secret(clean) if clean else ""
+            else:
+                stored[key] = value
+        stored = {key: value for key, value in stored.items() if key in known}
+        repository.set_user_settings(user_id, stored)
+        return load_settings(user_id)
+    stored = _stored_file()
     for key, value in patch.items():
         if key in known:
             stored[key] = _groq_key(value) if key == "groq_api_key" else value
@@ -135,47 +182,50 @@ def save_settings(patch: dict[str, Any]) -> dict[str, Any]:
         os.chmod(SETTINGS_PATH, 0o600)
     except OSError:
         pass
-    return load_settings()
+    return load_settings(user_id)
 
 
 @router.get("/settings")
-def read_settings() -> dict[str, Any]:
-    settings = load_settings()
+def read_settings(user: UserContext = Depends(get_current_user)) -> dict[str, Any]:
+    settings = load_settings(user.id)
     return {
         **settings,
         "modes": list(MODES),
         "tones": list(TONES),
         "purposes": list(PURPOSES),
-        "config_path": str(SETTINGS_PATH),
+        "config_path": "database" if _is_db_user(user.id) else str(SETTINGS_PATH),
     }
 
 
 @router.put("/settings")
-def write_settings(payload: SettingsUpdate) -> dict[str, Any]:
+def write_settings(payload: SettingsUpdate,
+                   user: UserContext = Depends(get_current_user)) -> dict[str, Any]:
     patch = payload.model_dump(exclude_none=True)
-    return save_settings(patch)
+    return save_settings(patch, user.id)
 
 
 @router.get("/settings/ai-status")
-def ai_status() -> dict[str, Any]:
+def ai_status(user: UserContext = Depends(get_current_user)) -> dict[str, Any]:
     """Live Groq reachability for the green/red status dot (never returns the key)."""
     from backend.core import groq as groq_client
 
-    return {"groq": groq_client.check_working()}
+    with groq_client.using_api_key(user_groq_key(user.id) or None):
+        return {"groq": groq_client.check_working()}
 
 
 @router.post("/settings/cache/clear")
-def clear_cache() -> dict[str, Any]:
+def clear_cache(user: UserContext = Depends(get_current_user)) -> dict[str, Any]:
     return {"deleted": repository.cache_clear()}
 
 
 @router.post("/settings/clear-history")
-def clear_history() -> dict[str, Any]:
-    return {"deleted": repository.clear_history()}
+def clear_history(user: UserContext = Depends(get_current_user)) -> dict[str, Any]:
+    return {"deleted": repository.clear_history(user.id)}
 
 
 @router.post("/settings/calibration", status_code=201)
-def record_calibration(payload: CalibrationRequest) -> dict[str, int | bool]:
+def record_calibration(payload: CalibrationRequest,
+                       user: UserContext = Depends(get_current_user)) -> dict[str, int | bool]:
     from backend.engine import calibration
 
     row_id = calibration.record(
@@ -184,17 +234,18 @@ def record_calibration(payload: CalibrationRequest) -> dict[str, int | bool]:
         flagged_sentences=payload.flagged_sentences,
         proxy_score=payload.proxy_score,
         feature_snapshot=payload.feature_snapshot,
+        owner_id=user.id,
     )
     return {"id": row_id, "saved": True}
 
 
 @router.get("/settings/calibration")
-def list_calibration() -> dict[str, list]:
-    return {"calibration": repository.list_calibration()}
+def list_calibration(user: UserContext = Depends(get_current_user)) -> dict[str, list]:
+    return {"calibration": repository.list_calibration(owner_id=user.id)}
 
 
 @router.post("/settings/calibration/update")
-def update_calibration() -> dict[str, object]:
+def update_calibration(user: UserContext = Depends(get_current_user)) -> dict[str, object]:
     from backend.engine import calibration
 
-    return calibration.calibrate()
+    return calibration.calibrate(owner_id=user.id)

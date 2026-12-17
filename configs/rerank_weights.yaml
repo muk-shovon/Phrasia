@@ -1,0 +1,13 @@
+# Shipped reranker weights (versioned; schema-validated by
+# backend/core/rerank.py:load_weights). Hard fact violations are a filter,
+# never a weighted term, so they are not in this table. Eval ablations may
+# override these weights per run via rewrite.rerank in an eval config;
+# configs/rerank.yaml is the Groq evaluation profile.
+version: 1
+weights:
+  human_probability: 0.35
+  meaning: 0.25
+  fluency: 0.15
+  style_drift: 0.10
+  burstiness: 0.10
+  soft_penalty: 0.05

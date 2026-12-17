@@ -74,6 +74,14 @@ def test_name_url_quote_and_code_changes_are_hard() -> None:
     assert "changed_code" in _hard(source, 'Ada sent https://example.com/a, wrote "keep this" and ran `x = 2`.')
 
 
+def test_possessive_name_is_not_missing() -> None:
+    # Curly apostrophes split the source token; the cleaned output keeps the
+    # possessive. The same name is still present.
+    source = "Reuben’s little girl came early."
+    candidate = "Reuben's little girl came early."
+    assert "missing_name" not in _hard(source, candidate)
+
+
 def test_negation_quantifier_modal_comparison_is_symmetric() -> None:
     source = "She must not approve all three plans."
     assert "missing_negation" in _hard(source, "She must approve all three plans.")
