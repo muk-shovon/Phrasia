@@ -37,7 +37,7 @@ jobs:
         run: python -m eval.dataset eval/data/prompts.v1.jsonl --minimum 200
 
       - name: Eval smoke (deterministic engine, 20 prompts)
-        run: python -m eval.run --config configs/smoke.yaml --out runs/smoke
+        run: python -m eval.run --config configs/smoke.yaml --out runs/smoke --force
 
       - name: Eval regression gate
         run: python -m eval.gate --config configs/smoke.yaml --current runs/smoke --baseline eval/data/smoke_baseline.json
