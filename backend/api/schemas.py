@@ -135,6 +135,10 @@ class SettingsUpdate(BaseModel):
     keep_unchanged_percent: float | None = Field(default=None, ge=0, le=100)
     locked_keywords: list[Annotated[str, Field(max_length=120)]] | None = Field(default=None, max_length=200)
     groq_api_key: str | None = Field(default=None, max_length=200)
+    engine_mode: str | None = Field(default=None, max_length=20)
+    offline_ml_enabled: bool | None = None
+    offline_ml_url: str | None = Field(default=None, max_length=300)
+    offline_ml_model: str | None = Field(default=None, max_length=120)
 
     @field_validator("purpose")
     @classmethod

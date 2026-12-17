@@ -28,6 +28,7 @@ from backend.api.schemas import (
     SentenceRequest,
 )
 from backend.core import alternatives, humanizer
+from backend.core import local_llm
 from backend.api.routes_settings import load_settings, user_groq_key
 from backend.core.documents import export_docx, safe_filename
 from backend.core.rewrite_diff import diff_from_alignment
@@ -127,14 +128,19 @@ def _run_humanize(
 ) -> dict[str, Any]:
     # Locked keywords: an explicit value wins (even []), else the owner's
     # stored Settings (resolved by the caller for durable jobs).
+    settings = load_settings(owner_id)
     if locked_keywords is None:
         locked_keywords = (
             payload.locked_keywords
             if payload.locked_keywords is not None
-            else list(load_settings(owner_id).get("locked_keywords") or [])
+            else list(settings.get("locked_keywords") or [])
         )
     try:
-        with groq_client.using_api_key(groq_key):
+        with groq_client.using_api_key(groq_key), local_llm.using_config(
+            settings.get("offline_ml_url"),
+            settings.get("offline_ml_model"),
+            bool(settings.get("offline_ml_enabled")),
+        ):
             result = humanizer.humanize(
                 payload.text,
                 tone=payload.tone,
@@ -149,6 +155,7 @@ def _run_humanize(
                 on_progress=on_progress,
                 level=payload.level,
                 on_partial=on_partial,
+                engine_mode=str(settings.get("engine_mode") or "auto"),
             )
     except ValueError as exc:
         raise fail(422, str(exc), "invalid_input") from exc

@@ -58,6 +58,7 @@ def run_one(row: dict[str, Any], config: dict[str, Any]) -> dict[str, Any]:
         started = time.perf_counter()
         rewrite = config.get("rewrite") or {}
         weights = rewrite.get("rerank") or None
+        engine_mode = {"local": "rule", "groq": "api"}.get(mode, "auto")
         result = humanizer.humanize(
             str(row["text"]),
             tone=str(run.get("tone", "neutral")),
@@ -78,6 +79,7 @@ def run_one(row: dict[str, Any], config: dict[str, Any]) -> dict[str, Any]:
                 int(run["level"]) if run.get("level") is not None else None
             ),
             allow_unshipped_level=bool(run.get("allow_unshipped_level", False)),
+            engine_mode=engine_mode,
         )
         elapsed_ms = (time.perf_counter() - started) * 1000.0
         usage = groq.usage() if provider_active else {
@@ -100,6 +102,10 @@ def run_one(row: dict[str, Any], config: dict[str, Any]) -> dict[str, Any]:
         "provider": {
             "requested_mode": mode,
             "actual_mode": meta.get("ai_mode", "rule"),
-            "models": meta.get("groq_models") or ([meta["groq_model"]] if meta.get("groq_model") else []),
+            "models": (
+                meta.get("groq_models")
+                or meta.get("offline_models")
+                or ([meta["engine_model"]] if meta.get("engine_model") else [])
+            ),
         },
     }
