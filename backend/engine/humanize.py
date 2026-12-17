@@ -20,6 +20,7 @@ _WORD = re.compile(r"[A-Za-z0-9']+")
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
 _HEDGE = re.compile(r"\b(may|might|can|could|should|must|would|not|no|never)\b", re.IGNORECASE)
 _LEXICAL_SAFETY = {"low"}
+_LEXICAL_SUB_RULES = {"synonym", "phrase-swap"}
 _LOG = logging.getLogger(__name__)
 _AGGRESSIVE = {"heavy", "ninja", "aggressive", "enhanced", "ninja"}
 
@@ -699,9 +700,18 @@ def _rewrite_offline(
                         continue
                     validation_source = joined_preview if rule["id"] == "merge-shared-subject" else core
                     validation_source = _validation_source(str(rule["id"]), validation_source)
+                    dropped: tuple[str, ...] = ()
+                    if str(rule["id"]) in _LEXICAL_SUB_RULES:
+                        # A curated POS/frame-checked substitution legitimately
+                        # replaces a content word; do not count the replaced
+                        # word as dropped content.
+                        source_words = set(_tokens(validation_source))
+                        candidate_words = set(_tokens(restored))
+                        dropped = tuple(sorted(source_words - candidate_words))
                     ok, _reasons = validators.validate(
                         validation_source,
                         restored,
+                        dropped_by_rule=dropped,
                         length_min=0.6 if rule["id"] == "merge-shared-subject" else validators._LENGTH_MIN,
                         length_max=1.8 if rule["id"] == "skill-passive-needed" else 1.2,
                         content_min=_rule_content_min(str(rule["id"])),
@@ -715,9 +725,9 @@ def _rewrite_offline(
                         continue
                     status = _status(str(rule["safety"]), str(rule["id"]))
                     candidates.append((restored, str(rule["id"]), status, validation_source))
-                    if len(candidates) >= 3:
+                    if len(candidates) >= 5:
                         break
-                if len(candidates) >= 3:
+                if len(candidates) >= 5:
                     break
 
             best_text = core
@@ -729,6 +739,7 @@ def _rewrite_offline(
             base_best_rule = "unchanged"
             base_best_score = base_score_unchanged
             best_score = base_score_unchanged
+            best_similarity = 1.0
             ml_enabled = bool(use_ml and ml_model.available())
             had_ml_change = False
             skill_scored = 0
@@ -755,7 +766,7 @@ def _rewrite_offline(
                 )
                 score = base_score
                 if ml_enabled:
-                    score += 0.35 * ml_model.score_delta(score_source, candidate)
+                    score += 0.5 * ml_model.score_delta(score_source, candidate)
                 if level_spec is not None and status == "restructured":
                     # Higher levels prefer a genuine structural candidate over a
                     # synonym swap; the hard validators still run first.
@@ -763,8 +774,15 @@ def _rewrite_offline(
                 if base_score > base_best_score + 0.0001:
                     base_best_score = base_score
                     base_best_rule = rule_id
-                if score > best_score + 0.0001:
-                    best_score = score
+                candidate_similarity = ranker.similarity(core, candidate)
+                better = score > best_score + 0.0001
+                if ml_enabled and not better and abs(score - best_score) <= 0.0001:
+                    # On a tie, prefer the candidate that actually changed more,
+                    # so stronger rewrites win over near-copies.
+                    better = candidate_similarity < best_similarity - 0.0001
+                if better:
+                    best_score = max(score, best_score)
+                    best_similarity = candidate_similarity
                     best_text = candidate
                     best_rule = rule_id
                     best_status = status

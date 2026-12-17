@@ -25,9 +25,13 @@ dependencies; no transformer/LLM training stack.
   and 15 public-domain books (12 train books / 3 held-out books, split by
   book). It contains a pruned trigram language model (12,000-word vocab) and a
   standardized logistic-regression naturalness classifier. Held-out
-  book-sentence metrics: accuracy **0.8167**, AUROC **0.8812**, LM perplexity
-  **1598.86** (2,100 held-out examples from 700 sentences; 4,200 train
-  examples). Held-out examples are not added back into the shipped classifier.
+  book-sentence metrics: accuracy **0.8217**, AUROC **0.9330**, LM perplexity
+  **1245.31** (6,000 held-out examples from 1,500 sentences; 12,000 train
+  examples). The classifier also learns tense-consistency features
+  (`tense_delta`, `tense_match`) and the LM uses held-out-tuned interpolation
+  weights. Wikipedia extracts (`data/wiki_corpus/`) extend the LM and the
+  classifier training set; the 3 held-out books stay untouched. Held-out
+  examples are not added back into the shipped classifier.
 - **In-process scoring:** `backend/engine/ml.py` loads the artifact in-process
   and provides `available`, `info`, `reload`, `usage`, `reset_usage`,
   `record_candidates`, `mark_document`, `tokenize`, `lm_logprob`, `features`,

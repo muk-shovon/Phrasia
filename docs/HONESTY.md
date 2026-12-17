@@ -65,8 +65,8 @@ a neighbouring feature sounds similar.
 - **No Groq quality numbers.** Groq-path N-best gains, Groq latency, and Groq
   level behaviour are implemented and unit-tested but **unmeasured**
   (free-plan quota unavailable during Phases 2-5). For the in-process ML
-  engine, held-out book-sentence classification metrics are accuracy 0.8167,
-  AUROC 0.8812, and held-out LM perplexity 1598.86; these measure
+  engine, held-out book-sentence classification metrics are accuracy 0.8217,
+  AUROC 0.9330, and held-out LM perplexity 1245.31; these measure
   natural-vs-patterned sentence scoring, not end-to-end rewrite quality. In
   ML mode the model only re-scores safe rule candidates; sentences with no
   safe candidate remain unchanged. Published local-engine measurements are

@@ -25,6 +25,7 @@ _TRIAD = re.compile(
 _RISK = 1
 _OPTIONS: dict[str, Any] = {"replace_dashes": True, "straight_quotes": True}
 _PROTECTED = re.compile(r"\[PHRASIA_[A-Z_]+\d*\]|(?:https?://|www\.)|[\"“”`]")
+_RELATIVE_TAIL = re.compile(r"\b(?:that|which|who|whom|whose)\b.*$", re.I)
 _NUMBER = re.compile(r"\d")
 _NAME = re.compile(r"\b[A-Z][A-Za-z]{2,}\b")
 _NAME_STOP = {
@@ -121,12 +122,21 @@ def guard_reasons(text: str, context: Context | None = None) -> list[str]:
 
 
 def _standalone_clause(item: str) -> bool:
-    words = _words(item)
+    # A relative tail ("... a long tail that it uses to swish flies") is not a
+    # main clause: its verb belongs to the relative clause, so ignore it when
+    # judging whether the item can stand alone as a sentence.
+    core = _RELATIVE_TAIL.sub("", item).strip() or item
+    words = _words(core)
     if len(words) < 3:
         return False
-    if any(word in _FINITE for word in words[:5]):
-        return True
-    return bool(re.search(r"\b[A-Za-z]{3,}ed\b|\b[A-Za-z]{3,}s\b", item[:160]))
+    for word in words:
+        if word in _FINITE:
+            return True
+        if word.endswith("ed") and len(word) > 4:
+            return True
+        if word.endswith("s") and word[:-1] in _VERB_STEMS:
+            return True
+    return False
 
 
 def _new_tell(text: str, candidate: str) -> bool:

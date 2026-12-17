@@ -99,7 +99,7 @@ safe it returns a corrected suggestion that you apply (or revert) yourself.
   Third-party detectors are probabilistic and may still flag output. School
   and publisher AI-disclosure rules still apply.
 - Some sentences intentionally remain unchanged when rewriting risks meaning.
-- Local ML is a pure-Python statistical language model plus logistic-regression reranker trained on public-domain book sentences, not a generative LLM and not a transformer. Its held-out book-sentence metrics (accuracy 0.8167, AUROC 0.8812; LM perplexity 1598.86) measure natural-vs-patterned sentence classification, not end-to-end rewrite quality. It can only select among safe rule-generated candidates and leaves text unchanged when none is safe.
+- Local ML is a pure-Python statistical language model plus logistic-regression reranker trained on public-domain book sentences and Wikipedia extracts, not a generative LLM and not a transformer. Its held-out book-sentence metrics (accuracy 0.8217, AUROC 0.9330; LM perplexity 1245.31) measure natural-vs-patterned sentence classification, not end-to-end rewrite quality. It can only select among safe rule-generated candidates and leaves text unchanged when none is safe.
 - Numbers, names, URLs, quotes, code and protected facts are preserved whenever possible. Hard violations reject a candidate rather than shipping it.
 - Grammatical voice is never converted by the local engine, and Groq
   candidates must keep the original voice to be accepted.

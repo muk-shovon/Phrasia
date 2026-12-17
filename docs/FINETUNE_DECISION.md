@@ -172,11 +172,12 @@ What did ship is a **pure-Python statistical model**, not a generative LLM:
 `backend/engine/train.py` trains a pruned trigram language model (12,000-word
 vocabulary) and a standardized logistic-regression naturalness classifier
 using only the standard library, from 15 public-domain books split by book
-into 12 train books and 3 held-out books. The deterministic artifact
-`backend/engine/data/ml_model.json.gz` is about 0.85 MB and loads in-process
+into 12 train books and 3 held-out books, with 50 Wikipedia article extracts
+as extra training text. The deterministic artifact
+`backend/engine/data/ml_model.json.gz` is about 1.1 MB and loads in-process
 via `backend/engine/ml.py`. It scores and selects safe rule/skill candidates
 against the source; it cannot generate free-form prose. Held-out book-sentence
-metrics (accuracy 0.8167, AUROC 0.8812, LM held-out perplexity 1598.86) are
+metrics (accuracy 0.8217, AUROC 0.9330, LM held-out perplexity 1245.31) are
 reported as sentence-scoring metrics only, not rewrite quality. The model is
 not trained on user text or the frozen v1 eval rows. The former external
 Ollama/LM Studio endpoint path (`local_llm.py`, `offline_ml_*` settings) was

@@ -1,6 +1,6 @@
 {
-  "density_cap_per_sentence": 1,
-  "density_cap_per_paragraph": 2,
+  "density_cap_per_sentence": 2,
+  "density_cap_per_paragraph": 3,
   "entries": {
     "common": {
       "pos": "adjective",
@@ -72,6 +72,239 @@
         "direct"
       ],
       "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "important": {
+      "pos": "adjective",
+      "replacements": [
+        "key",
+        "major"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "big": {
+      "pos": "adjective",
+      "replacements": [
+        "large"
+      ],
+      "frame_precondition": "attributive_adjective",
+      "risk": 1
+    },
+    "large": {
+      "pos": "adjective",
+      "replacements": [
+        "big"
+      ],
+      "frame_precondition": "attributive_adjective",
+      "risk": 1
+    },
+    "small": {
+      "pos": "adjective",
+      "replacements": [
+        "little"
+      ],
+      "frame_precondition": "attributive_adjective",
+      "risk": 1
+    },
+    "little": {
+      "pos": "adjective",
+      "replacements": [
+        "small"
+      ],
+      "frame_precondition": "attributive_adjective",
+      "risk": 1
+    },
+    "happy": {
+      "pos": "adjective",
+      "replacements": [
+        "glad"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "sad": {
+      "pos": "adjective",
+      "replacements": [
+        "unhappy"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "fast": {
+      "pos": "adjective",
+      "replacements": [
+        "quick"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "quick": {
+      "pos": "adjective",
+      "replacements": [
+        "fast"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "easy": {
+      "pos": "adjective",
+      "replacements": [
+        "simple"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "simple": {
+      "pos": "adjective",
+      "replacements": [
+        "easy"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "hard": {
+      "pos": "adjective",
+      "replacements": [
+        "tough"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "beautiful": {
+      "pos": "adjective",
+      "replacements": [
+        "lovely"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "smart": {
+      "pos": "adjective",
+      "replacements": [
+        "clever"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "calm": {
+      "pos": "adjective",
+      "replacements": [
+        "peaceful"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "gentle": {
+      "pos": "adjective",
+      "replacements": [
+        "mild"
+      ],
+      "frame_precondition": "attributive_adjective",
+      "risk": 1
+    },
+    "main": {
+      "pos": "adjective",
+      "replacements": [
+        "chief"
+      ],
+      "frame_precondition": "attributive_adjective",
+      "risk": 1
+    },
+    "benefit": {
+      "pos": "noun",
+      "replacements": [
+        "advantage"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "area": {
+      "pos": "noun",
+      "replacements": [
+        "region"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "idea": {
+      "pos": "noun",
+      "replacements": [
+        "thought"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "problem": {
+      "pos": "noun",
+      "replacements": [
+        "issue"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "answer": {
+      "pos": "noun",
+      "replacements": [
+        "reply"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "job": {
+      "pos": "noun",
+      "replacements": [
+        "task"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "start": {
+      "pos": "verb",
+      "replacements": [
+        "begin"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "begin": {
+      "pos": "verb",
+      "replacements": [
+        "start"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "end": {
+      "pos": "verb",
+      "replacements": [
+        "finish"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "finish": {
+      "pos": "verb",
+      "replacements": [
+        "end"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "speak": {
+      "pos": "verb",
+      "replacements": [
+        "talk"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "talk": {
+      "pos": "verb",
+      "replacements": [
+        "speak"
+      ],
+      "frame_precondition": "verb",
       "risk": 1
     }
   }

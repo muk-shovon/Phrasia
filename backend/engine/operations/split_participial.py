@@ -169,7 +169,17 @@ def apply(text: str, context: Context | None = None) -> list[Candidate]:
         if marker == "which" and _independent_clause(frame) and len(rel.split()) >= 2:
             subject = _relative_subject(rel)
             if subject and not _PROTECTED.search(before + rel + after):
-                head = f"{before} {after}".strip() if after else before
+                if after:
+                    # Keep the list/coordination punctuation the relative
+                    # clause sat inside ("milk, which ... , cheese" must not
+                    # collapse to "milk cheese").
+                    joiner = ", " if (
+                        re.match(r"[a-z][\w'-]*\s*,", after)
+                        or re.match(r"(?:and|but|or)\b", after, re.I)
+                    ) else " "
+                    head = f"{before}{joiner}{after}"
+                else:
+                    head = before
                 out.append(Candidate(
                     text=f"{head}{stop} {subject} {rel}{stop}",
                     operation="split_participial",

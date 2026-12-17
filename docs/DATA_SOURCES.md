@@ -68,7 +68,7 @@ Decisions from the research:
   `offline` normalizes to `ml`, and legacy `offline_ml_*` endpoint fields are
   removed on save and ignored on load.
 
-## Training corpus (public-domain books, local ML only)
+## Training corpus (public-domain books + Wikipedia extracts, local ML only)
 
 - `TRAINING_BOOKS` in `eval/build_dataset.py` adds nine US public-domain books
   from Project Gutenberg to the six already used by the frozen eval `BOOKS`
@@ -77,15 +77,20 @@ Decisions from the research:
   Douglass (Douglass), Walden (Thoreau), The Jungle (Sinclair), The Adventures
   of Tom Sawyer (Twain), Emma (Austen), and Frankenstein (Shelley).
 - `python -m scripts.fetch_training_corpus` downloads them into git-ignored
-  `data/corpus/books/`; `python -m backend.engine.train --corpus data/corpus
+  `data/corpus/books/`; `python -m scripts.fetch_wiki_corpus` downloads 50
+  plain-text Wikipedia article extracts into git-ignored `data/wiki_corpus/`
+  (Wikipedia text is CC BY-SA 4.0 and is used only as local training text).
+- `python -m backend.engine.train --corpus data/corpus --extra data/wiki_corpus
   --output backend/engine/data/ml_model.json.gz` deterministically rebuilds the
-  shipped artifact. Training uses 12 books for the shipped classifier and LM
-  (4,200 training examples from 1,400 sampled sentences); the last 3 book files
-  in sorted path order are held out from both and measure held-out sentence
-  classification accuracy 0.8167, AUROC 0.8812, and LM perplexity 1598.86 on
-  2,100 held-out examples (700 sampled sentences). Held-out examples are not
-  added back into the shipped classifier.
-- These books feed the local statistical ML engine only; they are not used to
+  shipped artifact. Training uses 12 books plus the Wikipedia extracts for the
+  shipped classifier and LM (12,000 training examples from 3,000 sampled
+  sentences; positives are real sentences, negatives are tell-injected,
+  corrupted, and AI-polished variants); the last 3 book files in sorted path
+  order are held out from both and measure held-out sentence classification
+  accuracy 0.8217, AUROC 0.9330, and LM perplexity 1245.31 on 6,000 held-out
+  examples (1,500 sampled sentences). Held-out examples are not added back into
+  the shipped classifier.
+- These texts feed the local statistical ML engine only; they are not used to
   train Groq or any LLM, no user text is included, and `python -m
   eval.build_dataset` still reproduces the frozen v1 eval dataset from `BOOKS`
   alone.

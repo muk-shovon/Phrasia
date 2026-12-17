@@ -5,7 +5,9 @@ standardized logistic-regression naturalness classifier. Training is local,
 deterministic for a given corpus, and uses only the Python standard library.
 
     python -m scripts.fetch_training_corpus
-    python -m backend.engine.train --corpus data/corpus --output backend/engine/data/ml_model.json.gz
+    python -m scripts.fetch_wiki_corpus
+    python -m backend.engine.train --corpus data/corpus --extra data/wiki_corpus \
+        --output backend/engine/data/ml_model.json.gz
 """
 from __future__ import annotations
 
@@ -158,6 +160,35 @@ def _corrupt(sentence: str) -> str:
     return " ".join(words)
 
 
+_FANCY = {
+    "use": "utilize",
+    "used": "utilized",
+    "show": "showcase",
+    "shows": "showcases",
+    "important": "pivotal",
+    "help": "facilitate",
+    "many": "numerous",
+    "good": "robust",
+    "make": "foster",
+    "made": "fostered",
+    "start": "commence",
+    "end": "conclude",
+    "big": "comprehensive",
+    "think": "delve into",
+    "look": "examine",
+}
+
+_CONNECTORS = ("Moreover,", "Furthermore,", "In addition,", "Notably,")
+
+
+def _ai_polish(sentence: str) -> str:
+    """Stack AI-style tells: a formal connector plus inflated word choices."""
+    seed = _seed(sentence)
+    words = sentence.split()
+    swapped = [_FANCY.get(word.lower().rstrip(",."), word) for word in words]
+    return f"{_CONNECTORS[seed % len(_CONNECTORS)]} {' '.join(swapped)}"
+
+
 def _feature_vector(source: str, candidate: str, model: dict[str, Any]) -> list[float]:
     raw = ml_engine.features(source, candidate, model=model)
     return [float(raw.get(name, 0.0)) for name in _FEATURES]
@@ -169,7 +200,7 @@ def _examples(sentences: list[str], model: dict[str, Any]) -> tuple[list[list[fl
     for sentence in sentences:
         rows.append(_feature_vector(sentence, sentence, model))
         labels.append(1)
-        for negative in (_inject_pattern(sentence), _corrupt(sentence)):
+        for negative in (_inject_pattern(sentence), _corrupt(sentence), _ai_polish(sentence)):
             rows.append(_feature_vector(sentence, negative, model))
             labels.append(0)
     return rows, labels
@@ -302,20 +333,27 @@ def _perplexity(sentences: list[str], model: dict[str, Any]) -> float | None:
 def build(
     corpus: Path,
     *,
+    extra: Path | None = None,
     heldout_books: int = 3,
-    max_sentences: int = 1400,
+    max_sentences: int = 3000,
 ) -> dict[str, Any]:
-    """Train the LM + logistic reranker from local text files."""
+    """Train the LM + logistic reranker from local text files.
+
+    ``corpus`` keeps its book split: the last ``heldout_books`` files are held
+    out for honest metrics. ``extra`` (for example Wikipedia extracts) only
+    feeds the LM and the classifier training set; it is never held out.
+    """
     paths = _files(corpus)
     if not paths:
         raise FileNotFoundError(f"No .txt corpus files found at {corpus}")
+    extra_paths = _files(extra) if extra is not None else []
     if len(paths) >= 5 and heldout_books > 0:
         heldout_paths = paths[-heldout_books:]
         train_paths = paths[:-heldout_books]
     else:
         heldout_paths = []
         train_paths = paths
-    lm = _build_lm(train_paths)
+    lm = _build_lm(train_paths + extra_paths)
     model: dict[str, Any] = {
         "version": "ml-v1",
         "trained_at": date.today().isoformat(),
@@ -323,6 +361,7 @@ def build(
             "books": len(paths),
             "train_books": len(train_paths),
             "heldout_books": len(heldout_paths),
+            "extra_files": len(extra_paths),
             "train_tokens": lm["total"],
             "vocab_size": lm["vocab_size"],
             "unigrams": len(lm["unigrams"]),
@@ -331,7 +370,7 @@ def build(
         },
         "lm": lm,
     }
-    train_sentences = _sample_sentences(train_paths, max_sentences)
+    train_sentences = _sample_sentences(train_paths + extra_paths, max_sentences)
     heldout_sentences = (
         _sample_sentences(heldout_paths, max(100, max_sentences // 2))
         if heldout_paths else []
@@ -376,14 +415,16 @@ def save(model: dict[str, Any], output: Path) -> None:
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Train the local pure-Python ML model.")
     parser.add_argument("--corpus", default="data/corpus", help="Directory or file of UTF-8 text.")
+    parser.add_argument("--extra", default=None, help="Optional extra training text (never held out).")
     parser.add_argument("--output", default=str(_DEFAULT_OUTPUT), help="Where to write the model artifact (.gz or .json).")
-    parser.add_argument("--max-sentences", type=int, default=1400)
+    parser.add_argument("--max-sentences", type=int, default=3000)
     args = parser.parse_args(argv)
     corpus = Path(args.corpus)
     if not corpus.exists():
         print(f"Corpus not found: {corpus}")
         return 1
-    model = build(corpus, max_sentences=max(1, args.max_sentences))
+    extra = Path(args.extra) if args.extra else None
+    model = build(corpus, extra=extra, max_sentences=max(1, args.max_sentences))
     output = Path(args.output)
     save(model, output)
     try:

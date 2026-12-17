@@ -314,6 +314,8 @@ def fluency_breaks(source: str, candidate: str, *, allow_also_opener: bool = Fal
     breaks: list[str] = []
     src = source or ""
     cand = candidate or ""
+    if src[:1].isupper() and cand[:1].islower():
+        breaks.append("lowercase_sentence_start")
     if len(_PLUS_LIST_RE.findall(cand)) > len(_PLUS_LIST_RE.findall(src)):
         breaks.append("plus_list_insertion")
     # Sentence-initial "Also," is judged at paragraph level (cosmetic_only
