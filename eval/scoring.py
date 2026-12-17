@@ -147,9 +147,9 @@ def row_metrics(
         if pricing_set
         else None
     )
-    # Local runs make no provider calls, so zero tokens would look like a
-    # measurement. Mark them untracked instead.
-    tokens_tracked = bool(provider_attempted or total_tokens or usage.get("calls"))
+    # Local runs (including the in-process ML engine) make no provider calls,
+    # so zero tokens would look like a measurement. Mark them untracked instead.
+    tokens_tracked = bool(actual_mode == "groq" or total_tokens or usage.get("calls"))
 
     changed = meta.get("changed_coverage") if isinstance(meta.get("changed_coverage"), dict) else {}
     eligible = int(changed.get("eligible", 0) or 0)
@@ -159,12 +159,13 @@ def row_metrics(
 
     fallback_paragraphs = int(stats.get("fallback_paragraphs", 0) or 0)
     paragraphs = int(stats.get("paragraphs", 0) or 0)
-    # In local mode the whole point is the deterministic engine, so a rule
-    # result is not a fallback. In Groq/auto mode, a rule result or any
-    # fallback paragraph is a fallback.
+    # The in-process ML engine and the deterministic rule engine are primary
+    # local paths, not fallbacks. A provider-backed result (Groq or ML) is a
+    # fallback only when paragraphs fell back; a rule result is a fallback only
+    # when a provider was attempted and failed.
     fallback = bool(
-        provider_attempted
-        and (actual_mode != "groq" or fallback_paragraphs > 0)
+        (actual_mode in {"groq", "ml"} and fallback_paragraphs > 0)
+        or (actual_mode == "rule" and provider_attempted)
     )
     repair = bool(int(stats.get("repair_rounds", 0) or 0) > 0)
 

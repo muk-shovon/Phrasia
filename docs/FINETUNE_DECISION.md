@@ -159,14 +159,25 @@ would be training on 40 proxy-labelled fixture pairs, judged by the same
 proxy, with no GPU and no valid base-model comparator. That run should not
 happen.
 
-## Update (2026-12-17): training books and offline ML
+## Update (2026-12-17): public-domain training books and in-process pure-Python ML
 
 Nine additional US public-domain books were added to `TRAINING_BOOKS` in
 `eval/build_dataset.py` (fetched by `python -m scripts.fetch_training_corpus`
 into git-ignored `data/corpus/books/`) for local corpus work. They do not
-change this decision: there is still no GPU, no allowed transformer/ML
-training stack in the product venv, no independent meaning metric, and the
-frozen eval set is unchanged. The optional offline ML path
-(`backend/core/local_llm.py`) calls a user-installed local model server
-(Ollama/LM Studio/llama.cpp) behind the same fact gate; Phrasia does not
-train, bundle, or claim measured quality for that model.
+change the transformer fine-tuning decision: there is still no GPU, no allowed
+transformer/ML dependency stack in the product venv, no independent meaning
+metric, and the frozen eval set is unchanged.
+
+What did ship is a **pure-Python statistical model**, not a generative LLM:
+`backend/engine/train.py` trains a pruned trigram language model (12,000-word
+vocabulary) and a standardized logistic-regression naturalness classifier
+using only the standard library, from 15 public-domain books split by book
+into 12 train books and 3 held-out books. The deterministic artifact
+`backend/engine/data/ml_model.json.gz` is about 0.85 MB and loads in-process
+via `backend/engine/ml.py`. It scores and selects safe rule/skill candidates
+against the source; it cannot generate free-form prose. Held-out book-sentence
+metrics (accuracy 0.8167, AUROC 0.8812, LM held-out perplexity 1598.86) are
+reported as sentence-scoring metrics only, not rewrite quality. The model is
+not trained on user text or the frozen v1 eval rows. The former external
+Ollama/LM Studio endpoint path (`local_llm.py`, `offline_ml_*` settings) was
+removed; legacy stored `offline` engine mode normalizes to `ml`.

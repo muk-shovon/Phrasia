@@ -23,8 +23,8 @@ REQUIRED_STATEMENTS = (
     "API keys are not shown in logs or responses.",
     "Free Groq limits may trigger repair or fallback.",
     "Phrasia is free for everyone, with no word quota.",
-    "Auto / Groq API / Offline ML",
-    "Offline ML:",
+    "Auto / Groq API / Local ML",
+    "Local ML flow",
 )
 
 STALE_PHRASES = (

@@ -9,9 +9,10 @@ a neighbouring feature sounds similar.
 ## What Phrasia does
 
 - **Rewrites text with checks.** Groq (when a key is configured), an
-  optional offline ML endpoint (a user-installed local OpenAI-compatible
-  model server such as Ollama or LM Studio, when enabled), or a local
-  deterministic rule engine proposes rewrites. Every candidate is checked
+  in-process Python-trained ML engine (a pruned trigram language model plus
+  logistic-regression reranker that scores and selects safe rule candidates
+  on this machine), or a local deterministic rule engine proposes rewrites.
+  Every candidate is checked
   locally against the original with a fact ledger: numbers, percentages,
   currencies, units, dates, times, URLs, names, negations, quantifiers,
   modals, quotes/citations/code, actions, and relations. Hard violations
@@ -47,23 +48,29 @@ a neighbouring feature sounds similar.
   nothing here promises any third-party detector will accept rewritten
   text. Probabilities are clamped to 1–99%
   precisely so the UI cannot display a hard verdict.
-- **No model weights or trained rewrite model are shipped.** The offline
-  ML path calls a local model server that the user installs and runs; Phrasia
-  neither bundles weights nor trains that model. The pattern engine is
-  heuristic rules plus isotonic calibration fitted on a 220-row corpus of
-  mostly 19th-century prose and repository fixtures. Additional US
-  public-domain books (`TRAINING_BOOKS` in `eval/build_dataset.py`) feed a
-  local corpus fetcher and an optional stdlib trigram statistical trainer;
-  they are **not** used to train Groq or any shipped LLM, and the frozen v1
-  eval dataset is unchanged. Phase 4 fine-tuning was assessed and **not**
-  pursued (`docs/FINETUNE_DECISION.md`); no fine-tuned model is in the
-  product.
-- **No Groq or offline ML quality numbers.** Groq-path N-best gains, Groq
-  latency, and Groq level behaviour are implemented and unit-tested but
-  **unmeasured** (free-plan quota unavailable during Phases 2-5). The offline
-  ML path is unit-tested with fake local HTTP transports and a real loopback
-  status probe; it has not been benchmarked here against a real local model.
-  Published numbers are local-engine measurements and say so.
+- **No generative LLM weights or fine-tuned transformer are shipped.** The
+  Local ML engine is a small pure-Python statistical artifact
+  (`backend/engine/data/ml_model.json.gz`, about 0.85 MB) trained locally from
+  15 US public-domain books (`TRAINING_BOOKS` in `eval/build_dataset.py`; 12
+  train books and 3 held-out books, split by book). It contains a pruned
+  trigram language model and a logistic-regression naturalness reranker; it
+  scores and selects rule-generated candidates and **cannot generate
+  free-form prose**. It is not trained on the frozen v1 eval rows or on user
+  text. The pattern engine is heuristic rules plus isotonic calibration
+  fitted on a 220-row corpus of mostly 19th-century prose and repository
+  fixtures. The training books are **not** used to train Groq or any LLM,
+  and the frozen v1 eval dataset is unchanged. Phase 4 transformer fine-tuning
+  was assessed and **not** pursued (`docs/FINETUNE_DECISION.md`); no
+  fine-tuned transformer is in the product.
+- **No Groq quality numbers.** Groq-path N-best gains, Groq latency, and Groq
+  level behaviour are implemented and unit-tested but **unmeasured**
+  (free-plan quota unavailable during Phases 2-5). For the in-process ML
+  engine, held-out book-sentence classification metrics are accuracy 0.8167,
+  AUROC 0.8812, and held-out LM perplexity 1598.86; these measure
+  natural-vs-patterned sentence scoring, not end-to-end rewrite quality. In
+  ML mode the model only re-scores safe rule candidates; sentences with no
+  safe candidate remain unchanged. Published local-engine measurements are
+  labeled as such.
 - **No meaning-preservation proof.** The fact ledger catches the categories
   above; semantic drift outside them (fine entailment, tone subtleties) can
   still occur and is surfaced only as soft warnings. Meaning damage near
@@ -81,8 +88,8 @@ a neighbouring feature sounds similar.
 - **No fake components.** Benchmarks call the real provider or say they
   didn't run; unit tests use fake transports only where labeled; the UI's
   primary screen is Humanize · Copy · Regenerate with honest Groq and
-  offline ML status pills. Features that could not be verified (entailment, Groq gains,
-  fine-tuned models) are absent rather than simulated.
+  in-process ML status pills. Features that could not be verified (entailment,
+  Groq gains, fine-tuned transformer models) are absent rather than simulated.
 
 ## Dependency and secret hygiene (audited 2026-12-17)
 

@@ -199,7 +199,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--limit", type=int, default=None, help="First N selected rows")
     parser.add_argument("--split", choices=["all", "dev", "heldout"], default=None)
     parser.add_argument("--ids", default=None, help="Comma-separated ids")
-    parser.add_argument("--provider", choices=["local", "groq", "auto"], default=None)
+    parser.add_argument(
+        "--provider",
+        choices=["local", "rule", "groq", "api", "ml", "offline", "auto"],
+        default=None,
+    )
     parser.add_argument("--tone", default=None)
     parser.add_argument("--strength", default=None)
     parser.add_argument("--purpose", default=None)

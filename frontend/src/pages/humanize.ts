@@ -3,7 +3,7 @@ import type {
   DiffSegment, EditLevel, HumanizeMeta, HumanizeResult, SentenceAlternative, SkillReviewItem,
 } from "../types";
 import {
-  button, card, clear, el, fieldWrap, getToggle, groqStatusPill, offlineStatusPill, pageHead, select,
+  button, card, clear, el, fieldWrap, getToggle, groqStatusPill, mlStatusPill, pageHead, select,
   setButtonLoading, setDraft, takeDraft, textarea, toast, toggle, wordCount,
 } from "../ui";
 
@@ -169,11 +169,8 @@ const HARD_FACT_CODES = new Set([
 ]);
 
 function modelLabel(meta: HumanizeMeta): string {
-  if (meta.ai_mode === "offline_ml") {
-    const models = meta.offline_models?.length
-      ? meta.offline_models
-      : meta.offline_model ? [meta.offline_model] : meta.engine_model ? [meta.engine_model] : [];
-    return models.filter(Boolean).join(", ");
+  if (meta.ai_mode === "ml") {
+    return meta.engine_model || "";
   }
   const models = meta.groq_models?.length ? meta.groq_models : meta.groq_model ? [meta.groq_model] : [];
   return models.filter(Boolean).join(", ");
@@ -192,31 +189,28 @@ function providerLines(meta: HumanizeMeta): string[] {
     }
     return lines;
   }
-  if (meta.ai_mode === "offline_ml") {
-    const lines = [
-      "Rewritten with offline ML and checked locally.",
-      "Offline ML candidate accepted after fact and grammar checks.",
-      "This text stayed on your machine or local network for offline ML rewriting.",
+  if (meta.ai_mode === "ml") {
+    return [
+      "Rewritten with the in-process Python-trained ML model and checked locally.",
+      "Local ML candidate accepted after fact and grammar checks.",
+      "Local ML rewrite uses an in-process trained model from 15 books to propose rewrites and select the best candidate, fact-safe.",
+      "This text stayed on this machine; the local ML model scores rule candidates and is not a generative LLM.",
     ];
-    if (note.includes("rule engine handled")) {
-      lines.push("Local rule-engine fallback was used for some paragraphs; see the note above for the reason.");
-    }
-    return lines;
   }
   if (meta.ai_mode === "rule" && note.startsWith("Groq could not rewrite")) {
     return ["Local fallback used because the Groq candidate failed validation."];
   }
-  if (meta.ai_mode === "rule" && note.startsWith("Offline ML could not rewrite")) {
-    return ["Local fallback used because the offline ML candidate failed validation."];
-  }
-  if (meta.ai_mode === "rule" && note.startsWith("Offline ML is not enabled")) {
-    return ["Offline ML is not enabled or no local model endpoint is set. The local deterministic engine was used."];
+  if (meta.ai_mode === "rule" && note.startsWith("The local ML model is not trained")) {
+    return ["The local ML model is not trained or installed. The local deterministic engine was used."];
   }
   if (meta.ai_mode === "rule" && note.startsWith("Rule engine selected")) {
     return ["Built-in rule engine selected. Everything stayed on this machine."];
   }
-  if (meta.ai_mode === "rule") {
-    return ["No Groq API key is set and offline ML is not enabled. The local deterministic engine was used."];
+  if (meta.ai_mode === "rule" && note.startsWith("No Groq API key is set and the local ML model is not trained")) {
+    return ["No Groq API key is set and the local ML model is not trained. The local deterministic engine was used."];
+  }
+  if (meta.ai_mode === "rule" && note.startsWith("No Groq API key is set")) {
+    return ["No Groq API key is set. The local deterministic engine was used."];
   }
   return ["Local pattern signal - not a commercial detector score."];
 }
@@ -226,17 +220,17 @@ function fallbackLine(meta: HumanizeMeta): string {
   if (meta.fallback_used) {
     return `Fallback: local engine used${meta.fallback_reason ? ` - ${meta.fallback_reason}` : ""}.`;
   }
-  if ((meta.ai_mode === "groq" || meta.ai_mode === "offline_ml") && note.includes("rule engine handled")) {
+  if (meta.ai_mode === "groq" && note.includes("rule engine handled")) {
     return "Fallback: local engine handled some paragraphs.";
   }
   if (meta.ai_mode === "rule" && note.startsWith("Groq could not rewrite")) {
     return "Fallback: local engine used because the Groq candidate failed validation.";
   }
-  if (meta.ai_mode === "rule" && note.startsWith("Offline ML could not rewrite")) {
-    return "Fallback: local engine used because the offline ML candidate failed validation.";
+  if (meta.ai_mode === "rule" && note.startsWith("The local ML model is not trained")) {
+    return "Fallback: local engine used because the in-process ML model is not trained.";
   }
   if (meta.ai_mode === "rule") {
-    return "Fallback: not applicable - no AI engine was active, so the local engine ran directly.";
+    return "Fallback: not applicable - no external AI engine was active, so the local engine ran directly.";
   }
   return "Fallback: not used.";
 }
@@ -272,7 +266,7 @@ function describeMeta(meta: HumanizeMeta): string {
 export async function renderHumanize(root: HTMLElement): Promise<void> {
   root.replaceChildren(pageHead(
     "Humanizer",
-    "Natural, meaning-safe rewriting with an honest style signal. Choose Groq API, offline ML, or automatic. Every result is checked locally.",
+    "Natural, meaning-safe rewriting with an honest style signal. Choose Groq API, local ML, or automatic. Every result is checked locally.",
   ));
 
   let initialPurpose = "general";
@@ -287,7 +281,7 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
     initialLevel = levelForMode(settings.mode);
     initialEngineMode = settings.engine_mode ?? "auto";
   } catch {
-    // Offline or settings unavailable: use neutral defaults.
+    // Server settings unavailable: use neutral defaults.
   }
   try {
     const catalogue = await api.levels();
@@ -356,7 +350,8 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
     const choices = [
       { value: "auto", label: "Auto" },
       { value: "api", label: "Groq API" },
-      { value: "offline", label: "Offline ML" },
+      { value: "ml", label: "Local ML" },
+      { value: "rule", label: "Rule engine" },
     ];
     for (const choice of choices) {
       engineButtons.append(button(
@@ -373,9 +368,10 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
     try {
       await api.saveSettings({ engine_mode: value });
       const messages: Record<string, string> = {
-        auto: "Auto selected: Groq when an API key is set, otherwise offline ML when enabled, otherwise the local rule engine.",
+        auto: "Auto selected: Groq when an API key is set, otherwise the local ML engine when its trained model is available, otherwise the local rule engine.",
         api: "Groq API selected. Add a Groq API key in Settings if you have not yet.",
-        offline: "Offline ML selected. Enable it and start Ollama or LM Studio in Settings if you have not yet.",
+        ml: "Local ML selected. Phrasia's in-process Python-trained model scores rule candidates on this machine; no external model server is used.",
+        rule: "Rule engine selected. The deterministic local engine runs directly.",
       };
       toast(messages[value] ?? "Engine updated.", "success");
     } catch (err) {
@@ -424,7 +420,7 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
   // Simple primary screen: Humanize + Copy (output) + Regenerate only.
   row.append(humanizeBtn, copyBtn, regenerateBtn);
   void groqStatusPill().then((pill) => row.append(pill));
-  void offlineStatusPill().then((pill) => row.append(pill));
+  void mlStatusPill().then((pill) => row.append(pill));
 
   const progress = el("div", "mt-3 hidden");
   const progressLabel = el("p", "text-xs font-medium text-[var(--color-text-muted)]", "Starting");
@@ -438,7 +434,7 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
   const aidNote = el(
     "p",
     "mt-2 text-xs text-[var(--color-text-subtle)]",
-    "Results are a writing aid. They cannot guarantee anything about third-party detectors. With Groq selected and an API key set, Humanize sends your text to Groq; with offline ML selected, it goes only to your local model endpoint. Otherwise everything stays on this machine.",
+    "Results are a writing aid. They cannot guarantee anything about third-party detectors. With Groq selected and an API key set, Humanize sends your text to Groq; local ML runs an in-process Python-trained statistical model on this machine and sends no text off it. Otherwise everything stays on this machine.",
   );
   actions.append(row, progress, notice, aiNote, aidNote);
   root.append(actions);
@@ -764,7 +760,7 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
 
     styleHost.append(el("p", "text-sm font-semibold text-[var(--color-text)]", describeMeta(meta)));
     const model = modelLabel(meta);
-    if ((meta.ai_mode === "groq" || meta.ai_mode === "offline_ml") && model) {
+    if ((meta.ai_mode === "groq" || meta.ai_mode === "ml") && model) {
       styleHost.append(el("p", "mt-1 text-xs text-[var(--color-text-muted)]", `Model used: ${model}.`));
     }
     styleHost.append(el("p", "mt-1 text-xs text-[var(--color-text-muted)]", fallbackLine(meta)));

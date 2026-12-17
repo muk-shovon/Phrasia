@@ -220,7 +220,15 @@ def connective(sentence: str, **_: Any) -> list[str]:
         pattern = re.compile(r"(?<!\w)" + word + r"(?!\w)\s*,?\s*", re.IGNORECASE)
         match = pattern.search(sentence)
         if match:
-            replacement = "" if word != "however" else "still"
+            matched = match.group(0)
+            if word != "however":
+                replacement = ""
+            else:
+                # Keep the boundary space the pattern consumed: replacing
+                # "however, " with "still" must not glue "still" to the next word.
+                replacement = "Still" if match.start() == 0 else "still"
+                if matched[-1:].isspace():
+                    replacement += " "
             results.append(sentence[:match.start()] + replacement + sentence[match.end():])
             break
     return results

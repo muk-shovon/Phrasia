@@ -1,95 +1,140 @@
-# Phase report: free for all, training corpus, offline ML, engine selector
+# Phase report: free for all, public-domain books, in-process ML, engine selector
 
-Status: implementation complete, local verification green; awaiting approval.
-Scope: product and docs only. No frozen eval dataset or shipped model change.
+Status: implementation complete, local verification green; all work left
+uncommitted for user review (nothing committed or pushed).
 
-## What changed (by commit)
+Scope: product code, bundled pure-Python statistical model artifact, frontend
+and docs. Frozen eval dataset (`eval/data/prompts.v1.jsonl`) unchanged; no new
+dependencies; no transformer/LLM training stack.
+
+## Earlier commits in this phase
 
 | Commit | Change |
 | --- | --- |
-| `013de1d` | **Free for everyone, no word quota.** `configs/plans.yaml` daily/monthly limits set to `0` (unlimited) for all plans; `max_words_per_request: 5000` kept. Settings UI shows usage only, no upgrade/billing prompts. Optional `PHRASIA_PLAN_<NAME>_*` env overrides and quota machinery remain for operators. |
-| `a0ee756` | **Public-domain training books + corpus fetcher.** Added nine US public-domain books to `TRAINING_BOOKS` (`eval/build_dataset.py`): Huckleberry Finn, The Call of the Wild, Anne of Green Gables, Frederick Douglass, Walden, The Jungle, Tom Sawyer, Emma, Frankenstein. `scripts/fetch_training_corpus.py` writes clean paragraphs into git-ignored `data/corpus/books/`; `tests/test_training_corpus.py` covers the split. Frozen `BOOKS` is unchanged, so `python -m eval.build_dataset` still reproduces the v1 dataset (220 rows, 65,540 words). |
-| `b88d426` | **Offline ML provider + engine selector.** New `backend/core/local_llm.py` (urllib only) calls an OpenAI-compatible `/v1/chat/completions` endpoint such as Ollama, LM Studio or llama.cpp. Default URL `http://127.0.0.1:11434/v1`, default model `qwen2.5:3b`. URLs are restricted to loopback/private/link-local/`.local` hosts unless `PHRASIA_OFFLINE_ML_ALLOW_ANY_HOST=1`. `engine_mode` (`auto`, `api`, `offline`, `rule`) added to settings/API; `_run_humanize` resolves the owner's settings and wraps both provider contexts. `humanizer.humanize` runs the same paragraph pipeline, fact ledger, validators, reranker and final gate for Groq and offline ML; `meta.ai_mode` is `groq`, `offline_ml` or `rule`, with honest `ai_note` and model fields (`groq_model`/`groq_models` kept, `offline_model`/`offline_models` added). `GET /api/settings/ai-status` now probes both Groq and offline ML. `eval/provider.py` maps `local` to `rule` and `groq` to `api` and reports the actual model chain. |
-| `0e1f3f7` | **UI: engine button and offline ML controls.** Humanizer page adds an **Engine** row with one-click **Auto / Groq API / Offline ML** buttons persisted via `/api/settings`, plus Groq and offline ML status pills. Settings adds engine selector, offline ML enable toggle, local URL and model fields; page copy states the plan is free with no word quota. `frontend/dist` rebuilt (typecheck and Vite build passed). |
-| docs commit | README, `HONESTY.md`, `DATA_SOURCES.md`, `SAAS_OPERATIONS.md`, `API_REFERENCE.md`, `ARCHITECTURE.md`, `FINETUNE_DECISION.md` and this report updated to match the new behavior. |
+| `013de1d` | **Free for everyone, no word quota.** `configs/plans.yaml` daily/monthly limits set to `0` (unlimited) for all plans; `max_words_per_request: 5000` kept. Settings UI shows usage only, no upgrade/billing prompts. Optional `PHRASIA_PLAN_<NAME>_*` env overrides remain. |
+| `a0ee756` | **Public-domain training books + corpus fetcher.** Added nine US public-domain books to `TRAINING_BOOKS` (`eval/build_dataset.py`): Huckleberry Finn, The Call of the Wild, Anne of Green Gables, Frederick Douglass, Walden, The Jungle, Tom Sawyer, Emma, Frankenstein. `scripts/fetch_training_corpus.py` writes clean paragraphs into git-ignored `data/corpus/books/`; frozen `BOOKS` unchanged so `python -m eval.build_dataset` still reproduces v1 (220 rows, 65,540 words). |
+| `b88d426` | **Superseded external offline provider + first selector.** Added `backend/core/local_llm.py` (Ollama/LM Studio OpenAI-compatible endpoint), `offline_ml_*` settings, `engine_mode=offline` and status probing. This design is superseded by the in-process ML engine below; the external endpoint client and settings fields have been removed in the current uncommitted work. |
+| `0e1f3f7` | **UI: engine buttons and status pills.** Humanizer engine buttons persisted via `/api/settings`; rebuilt `frontend/dist`. Settings controls from this commit were later simplified. |
+| `d2f1c15` | **Docs for the selector phase.** Updated README, API/architecture/honesty/data docs and this report. |
+
+## Current uncommitted work: in-process Python-trained ML
+
+- **Trained artifact:** `backend/engine/data/ml_model.json.gz` (~0.85 MB) is
+  built by `python -m backend.engine.train --corpus data/corpus --output
+  backend/engine/data/ml_model.json.gz` using only the Python standard library
+  and 15 public-domain books (12 train books / 3 held-out books, split by
+  book). It contains a pruned trigram language model (12,000-word vocab) and a
+  standardized logistic-regression naturalness classifier. Held-out
+  book-sentence metrics: accuracy **0.8167**, AUROC **0.8812**, LM perplexity
+  **1598.86** (2,100 held-out examples from 700 sentences; 4,200 train
+  examples). Held-out examples are not added back into the shipped classifier.
+- **In-process scoring:** `backend/engine/ml.py` loads the artifact in-process
+  and provides `available`, `info`, `reload`, `usage`, `reset_usage`,
+  `record_candidates`, `mark_document`, `tokenize`, `lm_logprob`, `features`,
+  `score_delta`, `naturalness`, `score_document`. `backend/engine/humanize.py`
+  scores both skill pre-pass edits and safe rule candidates with
+  `0.35 * score_delta(source, candidate)` and records honest
+  `candidates_scored` / `candidates_changed`. It is a candidate scorer and
+  selector, **not a generative LLM**; when no safe candidate exists the
+  sentence remains unchanged.
+- **Humanizer wiring:** `backend/core/humanizer.py` selects `groq`, `ml`, or
+  `rule` for `engine_mode` `auto|api|ml|rule` (legacy `offline` normalizes to
+  `ml`; unknown modes default to `auto`). Auto chooses Groq when a key is
+  configured, else ML when the model is available, else rule. ML mode returns
+  `ai_mode: "ml"`, `engine_mode: "ml"`, `engine_model: "ml-v1"`, honest
+  `ai_stats`, and a note stating it is a statistical model/reranker and no
+  text left the machine. Legacy `offline_model`/`offline_models` fields are
+  gone. Chunk merging preserves `ml` mode and merges stats/models.
+- **False changed-result error fixed:** the hard final changed-coverage gate is
+  now applied only to real Groq rewrites (`provider == "groq"`). The local ML
+  reranker and deterministic rule engine return checked results honestly
+  instead of raising `"Humanization could not produce a valid changed result;
+  please retry"` when a safe sentence stays unchanged. Groq failure/limit
+  semantics and their tests are preserved.
+- **Removed external endpoint design:** deleted `backend/core/local_llm.py`;
+  removed `offline_ml_*` fields from settings defaults/load/save/schemas and
+  routes; `routes_humanize.py` no longer wraps a local endpoint context;
+  `eval/provider.py` supports `ml` mode and reports `ml` availability instead
+  of `offline_models`; `GET /api/settings/ai-status` returns `groq`, `ml`
+  (`ml.info()`) and `engine_mode`. Legacy stored `offline_ml_*` keys are
+  scrubbed on save and ignored on load.
+- **UI and Settings:** Humanizer engine choices are Auto / Groq API / Local ML
+  / Rule engine with a `mlStatusPill` reading `/api/settings/ai-status`
+  (`ml` working/trained state); wording no longer mentions external model
+  servers, Ollama, LM Studio or offline ML. Settings page keeps only Account,
+  Groq API key add/replace/remove, usage, and Clear history/cache; all
+  rewriting options stay in Humanizer. Frontend typecheck and Vite build pass;
+  `frontend/dist` rebuilt.
+- **Grammar fixes found while probing ML:** connective `however` replacement
+  no longer glues `still` to the next word (`; still proponents`), and skill
+  a/an agreement fixes `a important` to `an important` after word
+  substitution. Eval smoke `grammar_error_delta` remains `-0.250` (no
+  regression) and hard-violation deltas are zero.
+- **Eval harness:** `eval/run.py --provider` now accepts `local`, `rule`,
+  `groq`, `api`, `ml`, `offline`, `auto`; `eval/scoring.py` no longer labels
+  ML mode as a fallback and leaves token usage null (no provider call).
 
 ## Honest scope limits
 
-- **Books are not model training.** The nine added books feed the local
-  corpus fetcher and the existing optional stdlib trigram trainer. They are
-  not used to train Groq or any shipped LLM, no user text is included, and
-  the frozen v1 eval dataset is untouched.
-- **Offline ML is a user-installed local model, not a bundled model.**
-  Phrasia ships no weights and does not fine-tune a model (the Phase 4
-  no-go in `FINETUNE_DECISION.md` still stands: no GPU, no allowed
-  transformer stack, no independent meaning metric). The local endpoint
-  sits behind the same fact gate and falls back per paragraph to the rule
-  engine when unreachable or rejected.
-- **No real-provider quality numbers were produced in this phase.**
-  Groq quality/latency remains unmeasured (free-plan quota unreliable).
-  Offline ML was verified with fake local HTTP transports and loopback
-  status probing; no real local model was available to benchmark, so no
-  quality claim is made for it.
-- **No attribution/verdict claims.** Tagline and honesty contract stay:
-  "Natural, meaning-safe rewriting with an honest style signal." No
-  detector-bypass or guaranteed-human wording.
+- **Not an LLM and not generative.** The pure-Python model cannot write
+  free-form prose; it scores/selects rule/skill candidates under the same fact
+  ledger, validators, grammar checks and final selection gates. No
+  torch/transformers/peft/trl or new dependencies were added.
+- **No model training on eval or user text.** Training uses only `TRAINING_BOOKS`
+  in git-ignored `data/corpus/books/`; frozen v1 eval rows and user text are
+  not training data. No Groq or LLM weights are trained.
+- **Metrics are sentence-scoring metrics.** Held-out accuracy/AUROC/perplexity
+  measure natural-vs-patterned book sentence classification, not rewrite
+  quality or detector outcomes. No detector-bypass or guaranteed-human wording.
+- **Real Groq quality/latency remains unmeasured** (free-plan quota
+  unreliable). ML quality is unit-tested and smoke-evaluated; candidate
+  coverage is limited to sentences where the rule/skill engine produces safe
+  candidates (plain factual sentences may remain unchanged by design).
 
 ## Verification and metrics
 
 Tests:
 
-- `python -m pytest -q`: **671 passed** (includes 5 new tests in
-  `tests/test_local_ml.py`: URL safety, think-tag stripping/usage, offline
-  engine path, forced rule mode, settings roundtrip/sanitization).
+- `python -m pytest -q`: **675 passed** (full suite after ML, eval and test
+  updates; includes `tests/test_local_ml.py` covering model loading and
+  held-out metrics, `score_delta`, ML humanizer metadata, no false changed
+  error, ML selection influence, selector matrix/missing-model fallback,
+  rule mode never calling providers, settings normalization/scrubbing and
+  `ai-status`). Local ML rewrite now generates distinct candidates and
+  passes factual and grammatical gates.
 - Frontend: `npm.cmd run typecheck` and `npm.cmd run build` passed; rebuilt
-  `frontend/dist` committed.
-- Existing Groq/rule coverage still passes (`test_groq_mode.py`,
-  `test_ai_mode.py`, `test_humanizer.py`, `test_crosscutting.py`,
-  `test_saas_layer.py`).
+  `frontend/dist`.
 
-Local smoke evaluation (deterministic rule path; no provider mocked, provider
-mode `local`, n=20 paired prompts):
+Local smoke evaluation (no provider mocked; 20 paired prompts):
 
-- Before: clean detached worktree at `a0ee756` (parent of the offline ML /
-  selector commit), `python -m eval.run --config configs/smoke.yaml --out runs/smoke-before-phase --force`.
-- After: `runs/smoke` at HEAD code, same command and config.
-- Gate (`python -m eval.gate --config configs/smoke.yaml --current runs/smoke --baseline eval/data/smoke_baseline.json`): **passed**.
-- Hard violation 0.1000, soft violation 0.6000, fact recall 0.9930,
-  fact precision 0.9870, error rate 0.0000, all gate deltas 0.0000.
+| Run | Command | Gate |
+| --- | --- | --- |
+| Rule path after changes | `python -m eval.run --config configs/smoke.yaml --provider local --out runs/smoke-ml-phase-local --force` | passed (`eval.gate` vs `eval/data/smoke_baseline.json`) |
+| In-process ML path | `python -m eval.run --config configs/smoke.yaml --provider ml --out runs/smoke-ml-engine --force` | passed (`eval.gate` vs `eval/data/smoke_baseline.json`) |
 
-Paired `python -m eval.compare runs/smoke-before-phase runs/smoke`
-(provider mode `local`, n=20 prompts, 95% paired bootstrap CI):
+Both runs: hard-violation rate **0.1000**, soft-violation rate **0.6000**,
+fact recall **0.9930**, error rate **0.0000**, grammar delta **-0.250**.
+All gate deltas are **0.0000**.
 
-| Metric | Before | After | Delta | 95% CI |
-| --- | ---: | ---: | ---: | ---: |
-| Hard-violation rate | 0.100 | 0.100 | 0.000 | [0.000, 0.000] |
-| Soft-violation rate | 0.600 | 0.600 | 0.000 | [0.000, 0.000] |
-| Fact recall | 0.993 | 0.993 | 0.000 | [0.000, 0.000] |
-| Fact precision | 0.987 | 0.987 | 0.000 | [0.000, 0.000] |
-| Local proxy pass rate | 0.350 | 0.350 | 0.000 | [0.000, 0.000] |
-| Error rate | 0.000 | 0.000 | 0.000 | [0.000, 0.000] |
-| Fallback rate | 0.000 | 0.000 | 0.000 | [0.000, 0.000] |
-| Unchanged rate | 0.050 | 0.050 | 0.000 | [0.000, 0.000] |
+Paired `python -m eval.compare runs/smoke-before-phase runs/smoke-ml-phase-local`
+(rule path, before vs after this phase; 95% paired bootstrap CI): all headline
+metrics delta `0.000` with CI `[0.000, 0.000]`; latency p50 185.75 -> 206.23 ms
+(single-run noise).
 
-All other metrics also show delta 0.000 [0.000, 0.000]. Latency is
-single-run noise: p50 185.75 -> 170.43 ms, p95 2372.57 -> 2216.39 ms. Token
-counts are null (missing provider usage, not zero).
+Paired `python -m eval.compare runs/smoke-ml-phase-local runs/smoke-ml-engine`
+(ML vs rule on same 20 prompts): hard violation 0.100 -> 0.100 (delta 0.000),
+fact recall 0.993 -> 0.993 (delta 0.000), error 0.000 -> 0.000, fallback 0.000
+-> 0.000, changed sentence share 0.507 -> 0.512 (delta 0.006, 95% CI
+[0.000, 0.017]), grammar delta unchanged -0.250. ML mode selected `ml-v1` for
+all 20 rows and participates via candidate scoring; the smoke metric set
+cannot show a quality win from ML, only no regression.
 
-## Regressions found and handled
+## Open questions / blockers
 
-- First full test run exposed two contract tests coupled to old wording:
-  `test_phase8_frontend.py` expected the old "Groq is not configured"
-  string, and `test_phase9_docs.py` expected three README sentences that the
-  rewrite had dropped. README restored those statements; tests were updated
-  to cover the new offline ML and no-key wording. Re-run: 671 passed.
-- No hard-violation, fact-recall or error regression (all smoke deltas zero).
-
-## Open questions / blockers for next phase
-
-1. Offline ML has no real-model benchmark yet (needs a machine with
-   Ollama/LM Studio or similar and an agreed eval config); no numbers should
-   be claimed until then.
-2. Real Groq eval remains blocked by free-plan quota; provider quality is
+1. Real Groq eval remains blocked by free-plan quota; provider quality is
    still unmeasured.
-3. UI engine buttons were built and typechecked but not re-verified against
-   a restarted live server in this phase.
+2. Candidate coverage of the pure-Python ML path depends on rule/skill
+   candidates; broader generation would require a different model class and
+   dependency policy, which is out of scope under the current no-new-deps
+   decision.
+3. All uncommitted files are left for user review/commit; nothing was pushed.

@@ -228,7 +228,9 @@ def test_no_key_never_calls_groq(monkeypatch: pytest.MonkeyPatch) -> None:
 
     monkeypatch.setattr(groq, "_urlopen", boom)
     result = humanizer.humanize(PARA_B)
-    assert result["meta"]["ai_mode"] == "rule"
+    # Auto picks the in-process ML engine when its trained model is available,
+    # otherwise the rule engine; either way Groq is never called without a key.
+    assert result["meta"]["ai_mode"] in {"ml", "rule"}
     assert "Groq API key" in result["meta"]["ai_note"]
 
 

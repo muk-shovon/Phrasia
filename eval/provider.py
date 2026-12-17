@@ -13,16 +13,21 @@ from contextlib import contextmanager
 from typing import Any, Iterator
 
 from backend.core import groq, humanizer
+from backend.engine import ml as ml_model
 
 
 def availability() -> dict[str, Any]:
     """What the real provider would do right now, without calling it."""
     configured = groq.configured()
+    ml_info = ml_model.info()
     return {
         "groq_configured": configured,
         "groq_models": list(groq.model_chain()) if configured else [],
         "groq_disabled": os.environ.get("PHRASIA_GROQ", "").strip().lower()
         in {"off", "0", "no"},
+        "ml_available": bool(ml_info.get("working")),
+        "ml_model": str(ml_info.get("model") or ""),
+        "ml": ml_info,
     }
 
 
@@ -30,9 +35,9 @@ def availability() -> dict[str, Any]:
 def provider_environment(mode: str) -> Iterator[None]:
     previous = os.environ.get("PHRASIA_GROQ")
     try:
-        if mode == "local":
+        if mode in {"local", "ml", "rule"}:
             os.environ["PHRASIA_GROQ"] = "off"
-        elif mode == "groq":
+        elif mode in {"groq", "api"}:
             os.environ.pop("PHRASIA_GROQ", None)
             if not groq.configured():
                 raise RuntimeError(
@@ -58,7 +63,15 @@ def run_one(row: dict[str, Any], config: dict[str, Any]) -> dict[str, Any]:
         started = time.perf_counter()
         rewrite = config.get("rewrite") or {}
         weights = rewrite.get("rerank") or None
-        engine_mode = {"local": "rule", "groq": "api"}.get(mode, "auto")
+        engine_mode = {
+            "local": "rule",
+            "rule": "rule",
+            "groq": "api",
+            "api": "api",
+            "ml": "ml",
+            "offline": "ml",
+            "auto": "auto",
+        }.get(mode, "auto")
         result = humanizer.humanize(
             str(row["text"]),
             tone=str(run.get("tone", "neutral")),
@@ -104,7 +117,6 @@ def run_one(row: dict[str, Any], config: dict[str, Any]) -> dict[str, Any]:
             "actual_mode": meta.get("ai_mode", "rule"),
             "models": (
                 meta.get("groq_models")
-                or meta.get("offline_models")
                 or ([meta["engine_model"]] if meta.get("engine_model") else [])
             ),
         },

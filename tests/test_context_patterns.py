@@ -67,11 +67,13 @@ def test_context_modes_map_to_local_tones_without_voice_features() -> None:
     assert ai.local_tone_for("design_doc", "neutral") == "professional"
 
 
-def test_frontend_offers_the_context_modes() -> None:
+def test_frontend_offers_the_context_modes_in_the_humanizer() -> None:
     humanize = (ROOT / "frontend" / "src" / "pages" / "humanize.ts").read_text(encoding="utf-8")
+    for value in ('"readme"', '"design_doc"', '"code_comment"', '"slack"'):
+        assert value in humanize, value
+    assert '"README"' in humanize
+    assert '"Slack/message"' in humanize
+    # Rewriting options live in the Humanizer, not Settings.
     settings = (ROOT / "frontend" / "src" / "pages" / "settings.ts").read_text(encoding="utf-8")
-    for source in (humanize, settings):
-        for value in ('"readme"', '"design_doc"', '"code_comment"', '"slack"'):
-            assert value in source, value
-        assert '"README"' in source
-        assert '"Slack/message"' in source
+    for symbol in ("MODE_OPTIONS", "TONE_OPTIONS", "PURPOSE_OPTIONS", "ENGINE_OPTIONS", "engineSel", "locked_keywords"):
+        assert symbol not in settings, symbol

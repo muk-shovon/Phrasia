@@ -213,7 +213,7 @@ export const api = {
   settings: () => request<AppSettings>("/api/settings"),
   aiStatus: () => request<{
     groq: { configured: boolean; working: boolean; state: string; model: string; detail: string };
-    offline_ml: { configured: boolean; working: boolean; state: string; model: string; detail: string };
+    ml: { configured: boolean; working: boolean; state: string; model: string; detail: string; metrics?: Record<string, unknown> };
     engine_mode?: string;
   }>("/api/settings/ai-status"),
   saveSettings: (patch: Record<string, unknown>) =>

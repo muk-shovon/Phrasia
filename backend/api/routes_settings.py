@@ -12,17 +12,18 @@ from backend.api.deps import get_current_user, require_owner
 from backend.api.schemas import CalibrationRequest, SettingsUpdate
 from backend.auth import UserContext
 from backend.config import DATA_DIR, PURPOSES, REGISTERS
-from backend.core import local_llm
 from backend.db import repository
+from backend.engine import ml as ml_model
 
 router = APIRouter(prefix="/api", tags=["settings"], dependencies=[Depends(require_owner)])
 
 SETTINGS_PATH = DATA_DIR / "settings.json"
 
 MODES = ("basic", "aggressive", "enhanced", "ninja")
-# Engine selector: auto = Groq API when a key is set, else offline ML when
-# enabled, else the built-in rule engine. api/offline/rule force one path.
-ENGINE_MODES = ("auto", "api", "offline", "rule")
+# Engine selector: auto = Groq API when a key is set, else the in-process
+# Python-trained ML engine when its model is available, else the built-in rule
+# engine. api/ml/rule force one path. Legacy stored "offline" normalizes to "ml".
+ENGINE_MODES = ("auto", "api", "ml", "rule")
 # Legacy tone values stay valid (stored files are never broken); canonical
 # register values are accepted alongside them.
 TONES = ("casual", "professional", "academic", "marketing", "storytelling") + REGISTERS
@@ -44,9 +45,6 @@ DEFAULTS: dict[str, Any] = {
     # Write-only: persisted locally, never returned by the settings API.
     "groq_api_key": "",
     "engine_mode": "auto",
-    "offline_ml_enabled": False,
-    "offline_ml_url": local_llm.DEFAULT_URL,
-    "offline_ml_model": local_llm.DEFAULT_MODEL,
 }
 
 
@@ -74,25 +72,14 @@ def _groq_key(value: Any) -> str:
 
 def _engine_mode(value: Any) -> str:
     text = str(value or "auto").strip().lower()
+    if text == "offline":
+        return "ml"
     return text if text in ENGINE_MODES else "auto"
-
-
-def _offline_model(value: Any) -> str:
-    text = str(value or "").strip()
-    if not text or len(text) > 120 or any(ch.isspace() for ch in text):
-        return local_llm.DEFAULT_MODEL
-    return text
 
 
 def _sanitized(key: str, value: Any) -> Any:
     if key == "engine_mode":
         return _engine_mode(value)
-    if key == "offline_ml_enabled":
-        return bool(value)
-    if key == "offline_ml_url":
-        return local_llm.validate_url(value)
-    if key == "offline_ml_model":
-        return _offline_model(value)
     return value
 
 
@@ -174,13 +161,6 @@ def load_settings(user_id: str | None = None) -> dict[str, Any]:
         "locked_keywords": _keywords(stored.get("locked_keywords", DEFAULTS["locked_keywords"])),
         "groq_key_set": bool(_groq_key(_raw_groq_key(stored, user_id))),
         "engine_mode": _engine_mode(stored.get("engine_mode", DEFAULTS["engine_mode"])),
-        "offline_ml_enabled": bool(stored.get("offline_ml_enabled", DEFAULTS["offline_ml_enabled"])),
-        "offline_ml_url": local_llm.validate_url(
-            stored.get("offline_ml_url", DEFAULTS["offline_ml_url"])
-        ),
-        "offline_ml_model": _offline_model(
-            stored.get("offline_ml_model", DEFAULTS["offline_ml_model"])
-        ),
     }
     # Old provider/hosted settings and removed keys are ignored, never errors.
     return settings
@@ -246,18 +226,14 @@ def write_settings(payload: SettingsUpdate,
 
 @router.get("/settings/ai-status")
 def ai_status(user: UserContext = Depends(get_current_user)) -> dict[str, Any]:
-    """Live Groq / offline ML reachability for status dots (never returns keys)."""
+    """Live Groq reachability and in-process ML model readiness (no keys)."""
     from backend.core import groq as groq_client
 
     settings = load_settings(user.id)
-    with groq_client.using_api_key(user_groq_key(user.id) or None), local_llm.using_config(
-        settings.get("offline_ml_url"),
-        settings.get("offline_ml_model"),
-        bool(settings.get("offline_ml_enabled")),
-    ):
+    with groq_client.using_api_key(user_groq_key(user.id) or None):
         return {
             "groq": groq_client.check_working(),
-            "offline_ml": local_llm.check_working(),
+            "ml": ml_model.info(),
             "engine_mode": settings.get("engine_mode"),
         }
 

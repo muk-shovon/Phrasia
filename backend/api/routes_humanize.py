@@ -28,7 +28,6 @@ from backend.api.schemas import (
     SentenceRequest,
 )
 from backend.core import alternatives, humanizer
-from backend.core import local_llm
 from backend.api.routes_settings import load_settings, user_groq_key
 from backend.core.documents import export_docx, safe_filename
 from backend.core.rewrite_diff import diff_from_alignment
@@ -136,11 +135,7 @@ def _run_humanize(
             else list(settings.get("locked_keywords") or [])
         )
     try:
-        with groq_client.using_api_key(groq_key), local_llm.using_config(
-            settings.get("offline_ml_url"),
-            settings.get("offline_ml_model"),
-            bool(settings.get("offline_ml_enabled")),
-        ):
+        with groq_client.using_api_key(groq_key):
             result = humanizer.humanize(
                 payload.text,
                 tone=payload.tone,

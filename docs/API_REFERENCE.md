@@ -16,8 +16,9 @@ OpenAPI paths on 2026-12-17).
   HTTP status carrying the class (401/403 auth, 404 not found,
   422 validation/policy, 429 quota/rate with `Retry-After` and `reset_at`
   where applicable, 503 not configured).
-- **Limits:** 5,000 words and 200,000 chars per humanize request; plan
-  quotas (words/day and /month) apply in hosted modes.
+- **Limits:** 5,000 words and 200,000 chars per humanize request; app plan
+  word quotas default to unlimited (`0` limits in `configs/plans.yaml`) and
+  operators may override them with environment variables.
 - **Streaming:** job events are `text/event-stream` with sequence ids;
   reconnect with `Last-Event-ID` to replay missed events.
 
@@ -48,15 +49,19 @@ OpenAPI paths on 2026-12-17).
 | `POST /export`, `POST /export/docx` | Download rewritten text as `.txt`/`.docx` |
 
 Job creation and direct humanize both consume word quota before running;
-duplicate idempotent submissions do not consume again.
+duplicate idempotent submissions do not consume again. Plans default to
+unlimited word quota (`0` limits), while request size limits still apply.
+Humanize result `meta` reports `engine_mode`, `ai_mode` (`groq`, `ml` or
+`rule`), `engine_model`, and honest `ai_note`/`ai_stats`; in `ml` mode
+`ai_stats` includes `candidates_scored` and `candidates_changed`.
 
 ## Levels, settings, library, analysis
 
 | Method & path | Purpose |
 | --- | --- |
 | `GET /levels` | Shipped edit levels with explicit targets (1–8) |
-| `GET|PUT /settings` | Per-user settings (Groq key write-only; `engine_mode` `auto|api|offline|rule`; offline ML enable/url/model; editable in Settings UI) |
-| `GET /settings/ai-status` | Groq and offline ML reachability plus current engine mode for status pills |
+| `GET|PUT /settings` | Per-user settings (Groq key write-only; `engine_mode` `auto|api|ml|rule`; legacy `offline` normalizes to `ml`; legacy `ml_*` endpoint fields are removed/ignored). Settings UI edits only account, Groq key and local data controls. |
+| `GET /settings/ai-status` | Groq reachability (`groq: {configured, working, state, model, detail}`), in-process ML readiness (`ml: {configured, working, state, model, detail, metrics, corpus}`) and current `engine_mode` for status pills. No API keys are returned. |
 | `POST /settings/cache/clear`, `POST /settings/clear-history` | Clear cache / own document history |
 | `POST|GET /settings/calibration`, `POST /settings/calibration/update` | Manual calibration log (diagnostic only) |
 | `GET /documents`, `GET|DELETE /documents/{id}` | Own document history |

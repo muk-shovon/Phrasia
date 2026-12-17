@@ -10,15 +10,34 @@ from backend.config import MAX_WORDS_PER_REQUEST
 from backend.core import ai as ai_engine
 from backend.core import chunking
 from backend.core import groq as groq_client
-from backend.core import local_llm
 from backend.core import fact_ledger
 from backend.core.rewrite_diff import meaning_flags
 from backend.engine import humanize as engine
+from backend.engine import ml as ml_model
 from backend.engine import sentences as engine_sentences
 from backend.engine.skill import scan as skill_scan
 from backend.engine.skill.apply import build_report
 
 Progress = Callable[[str, int, int, str], None]
+
+
+def _provider_label(provider: str) -> str:
+    return {"groq": "Groq", "ml": "Local ML", "rule": "Rule engine"}.get(
+        provider, provider.capitalize()
+    )
+
+
+def _ml_note(model: str, stats: dict[str, Any]) -> str:
+    scored = int(stats.get("candidates_scored", 0) or 0)
+    changed = int(stats.get("candidates_changed", 0) or 0)
+    name = model or "ml-v1"
+    return (
+        f"In-process Python-trained ML model {name} scored {scored} rule candidate(s) "
+        f"and changed {changed} selection decision(s). "
+        f"No text left this machine; {name} is a statistical language model and "
+        "reranker, not a generative LLM."
+    )
+
 
 def _fact_warnings(source: str, candidate: str) -> list[dict[str, str]]:
     """Soft fact/meaning findings for the UI; never contains a hard reject."""
@@ -108,7 +127,7 @@ def _ai_records(
             ],
             "allowed_drop": False,
             "operation": provider,
-            "operation_label": "Groq" if provider == "groq" else "Offline ML",
+            "operation_label": _provider_label(provider),
             "validator": "passed",
             "index": 1,
         }]
@@ -147,7 +166,7 @@ def _ai_records(
                 ],
                 "allowed_drop": False,
                 "operation": "rule" if engine_only else provider,
-                "operation_label": "Rule engine" if engine_only else provider.capitalize(),
+                "operation_label": "Rule engine" if engine_only else _provider_label(provider),
                 "validator": "passed",
                 "index": len(records) + 1,
                 "_engine_text": engine_by_id.get(ids[0] if len(pairs) == 1 else ids[offset], src.strip()),
@@ -216,14 +235,19 @@ def _merge_chunk_results(
     for result in results:
         stats = (result.get("meta") or {}).get("ai_stats") or {}
         for key, value in stats.items():
-            if key == "models":
-                for model in value or []:
-                    if model not in models:
+            if key in {"model", "models"}:
+                values = value if isinstance(value, list) else ([value] if value else [])
+                for model in values:
+                    if model and model not in models:
                         models.append(model)
+            elif isinstance(value, bool):
+                continue
             elif isinstance(value, (int, float)):
                 ai_stats[key] = ai_stats.get(key, 0) + value
     if ai_stats:
         ai_stats["models"] = models
+        if models and not ai_stats.get("model"):
+            ai_stats["model"] = models[0]
         ai_stats.setdefault("attempted", any(
             bool((result.get("meta") or {}).get("ai_stats", {}).get("attempted"))
             for result in results
@@ -236,7 +260,17 @@ def _merge_chunk_results(
     ]
     if notes:
         base_meta["ai_note"] = " ".join(dict.fromkeys(notes))
-    base_meta["ai_mode"] = "groq" if "groq" in modes else "rule"
+    if "groq" in modes:
+        merged_mode = "groq"
+    elif "ml" in modes:
+        merged_mode = "ml"
+    else:
+        merged_mode = "rule"
+    base_meta["ai_mode"] = merged_mode
+    if merged_mode == "ml" and ai_stats:
+        base_meta["ai_note"] = _ml_note(
+            str(ai_stats.get("model") or (models[0] if models else "")), ai_stats
+        )
     coverage_rows = [
         (result.get("meta") or {}).get("changed_coverage")
         for result in results
@@ -416,12 +450,33 @@ def humanize(
     local_strength = {"light": "light", "standard": "medium", "deep": "heavy"}[strength_name]
     level_arg = level_spec.level if level_spec is not None else None
 
+    # Engine selector. ``offline`` is the legacy name for the in-process ML
+    # engine; it normalizes to ``ml`` and is never sent to an external server.
+    mode = str(engine_mode or "auto").strip().lower()
+    if mode == "offline":
+        mode = "ml"
+    if mode not in {"auto", "api", "ml", "rule"}:
+        mode = "auto"
+    groq_ready = groq_client.configured()
+    ml_ready = ml_model.available()
+    if mode == "rule":
+        provider = "rule"
+    elif mode == "api":
+        provider = "groq" if groq_ready else "rule"
+    elif mode == "ml":
+        provider = "ml" if ml_ready else "rule"
+    else:
+        provider = "groq" if groq_ready else ("ml" if ml_ready else "rule")
+    ml_selected = provider == "ml"
+    if ml_selected:
+        ml_model.reset_usage()
+
     # Local N-best (eval/ablation only): independent deterministic variations,
     # then the same hard-filter + weighted rerank used on the Groq path. The
     # default is one round, so the product path is unchanged.
     local_rounds = (
         max(1, int(n_candidates))
-        if n_candidates and int(n_candidates) > 1 and not groq_client.configured()
+        if n_candidates and int(n_candidates) > 1 and provider != "groq"
         else 1
     )
     local_nbest: dict[str, Any] | None = None
@@ -439,6 +494,7 @@ def humanize(
             locked_keywords=locked_keywords,
             on_progress=on_progress if round_index == 0 else None,
             level=level_arg,
+            use_ml=ml_selected,
         )
         for round_index in range(local_rounds)
     ]
@@ -482,41 +538,49 @@ def humanize(
         meta["level_targets"] = level_spec.as_dict()
     if local_nbest is not None:
         meta["local_nbest"] = local_nbest
-    mode = str(engine_mode or "auto").strip().lower()
-    if mode not in {"auto", "api", "offline", "rule"}:
-        mode = "auto"
     meta["engine_mode"] = mode
-    groq_ready = groq_client.configured()
-    offline_ready = local_llm.configured()
-    if mode == "rule":
-        provider = "rule"
-    elif mode == "api":
-        provider = "groq" if groq_ready else "rule"
-    elif mode == "offline":
-        provider = "offline_ml" if offline_ready else "rule"
-    else:
-        provider = "groq" if groq_ready else ("offline_ml" if offline_ready else "rule")
     model = groq_client.model_name()
     meta["groq_model"] = model
     ai_attempted = provider != "rule"
     limit_reason = ""
     if not ai_attempted:
         meta["ai_mode"] = "rule"
-        if mode == "offline" or (mode == "auto" and not groq_ready and not offline_ready):
-            if mode == "offline":
-                meta["ai_note"] = (
-                    "Offline ML is not enabled or no local model endpoint is configured, "
-                    "so the local rule engine was used."
-                )
-            else:
-                meta["ai_note"] = "No Groq API key is set, so the local rule engine was used."
+        if mode == "ml":
+            meta["ai_note"] = (
+                "The local ML model is not trained or installed, so the local rule engine "
+                "was used. Run python -m backend.engine.train after fetching the books."
+            )
         elif mode == "rule":
             meta["ai_note"] = "Rule engine selected, so the local deterministic engine was used."
-        else:
+        elif mode == "api":
             meta["ai_note"] = "No Groq API key is set, so the local rule engine was used."
+        else:
+            meta["ai_note"] = (
+                "No Groq API key is set and the local ML model is not trained, "
+                "so the local rule engine was used."
+            )
+    elif provider == "ml":
+        ml_info = ml_model.info()
+        ml_name = str(ml_info.get("model") or "ml-v1")
+        ml_model.mark_document()
+        usage = ml_model.usage()
+        ml_stats = {
+            "candidates_scored": int(usage.get("candidates_scored", 0)),
+            "candidates_changed": int(usage.get("candidates_changed", 0)),
+            "documents": max(1, int(usage.get("documents", 1))),
+            "model": ml_name,
+            "models": [ml_name],
+            "attempted": True,
+        }
+        meta["ai_stats"] = ml_stats
+        meta["ai_mode"] = "ml"
+        meta["engine_model"] = ml_name
+        meta["ai_note"] = _ml_note(ml_name, ml_stats)
+        if mode == "auto" and not groq_ready:
+            meta["ai_note"] += " No Groq API key is set, so the local ML engine was used."
     else:
-        client = groq_client if provider == "groq" else local_llm
-        provider_label = "Groq" if provider == "groq" else "Offline ML"
+        # Groq API path: the only route that sends text off this machine.
+        client = groq_client
 
         def _fallback(paragraph: str) -> str:
             return engine.rewrite(
@@ -568,12 +632,12 @@ def humanize(
             meta["ai_mode"] = "rule"
             reason = limit_reason or (fb_reasons[0] if fb_reasons else "the rewrite failed its checks")
             meta["ai_note"] = (
-                f"{provider_label} could not rewrite this text ({reason}), "
+                f"Groq could not rewrite this text ({reason}), "
                 "so the local rule engine was used."
             )
         else:
             final_text = ai_text.strip()
-            records = _ai_records(text, ai_text, result, provider=provider)
+            records = _ai_records(text, ai_text, result, provider="groq")
             options = {
                 "replace_dashes": replace_dashes,
                 "straight_quotes": straight_quotes,
@@ -613,7 +677,7 @@ def humanize(
                 ),
                 "sentences_total": len(records),
             }
-            meta["ai_mode"] = provider
+            meta["ai_mode"] = "groq"
             # Batch, repair and leftover calls may use different models
             # (429 fallback, alternate model). groq_model stays the scalar
             # primary (back-compatible); groq_models lists every model that
@@ -621,26 +685,16 @@ def humanize(
             models_used = client.last_models() or [client.last_model()]
             model = models_used[0]
             meta["engine_model"] = model
-            if provider == "groq":
-                meta["groq_model"] = model
-                meta["groq_models"] = models_used
-            else:
-                meta["offline_model"] = model
-                meta["offline_models"] = models_used
+            meta["groq_model"] = model
+            meta["groq_models"] = models_used
             if len(models_used) > 1:
                 model_label = f"{model} (+ fallback: {', '.join(models_used[1:])})"
             else:
                 model_label = model
-            if provider == "groq":
-                note = (
-                    f"Groq ({model_label}) rewrote {ai_done} paragraph(s). "
-                    "Your text was sent to Groq for AI rewriting."
-                )
-            else:
-                note = (
-                    f"Offline ML ({model_label}) rewrote {ai_done} paragraph(s). "
-                    "Your text stayed on your local machine or network."
-                )
+            note = (
+                f"Groq ({model_label}) rewrote {ai_done} paragraph(s). "
+                "Your text was sent to Groq for AI rewriting."
+            )
             if fb_indexes:
                 why = limit_reason or (fb_reasons[0] if fb_reasons else "the rewrite failed its checks")
                 note += (
@@ -675,10 +729,12 @@ def humanize(
             "allowed_drop": bool(record.get("allowed_drop", False)),
         })
     meta["validation"] = _validation_summary(public_records)
-    if ai_attempted:
-        # Hard final gate: every eligible prose sentence in every attempted
-        # paragraph must be genuinely changed. A partial rewrite is a
-        # controlled error, never a fake success.
+    if provider == "groq":
+        # Hard final gate for the Groq API path: every eligible prose sentence
+        # in every attempted paragraph must be genuinely changed. A partial
+        # rewrite is a controlled error, never a fake success. The in-process
+        # ML reranker and the deterministic rule engine keep safe unchanged
+        # sentences instead of failing when no safe edit exists.
         src_paras = [chunk.strip() for chunk, is_para in ai_engine.paragraph_parts(text) if is_para]
         out_paras = [chunk.strip() for chunk, is_para in ai_engine.paragraph_parts(final_text) if is_para]
         aggregate: dict[str, Any] = {
@@ -715,8 +771,7 @@ def humanize(
             if limit_reason:
                 # The provider stopped answering mid-document (free-plan cap):
                 # name that cause instead of blaming the rewrite checks.
-                label = "Groq" if provider == "groq" else "Offline ML"
-                raise ValueError(f"{label} could not finish this text: {limit_reason}")
+                raise ValueError(f"Groq could not finish this text: {limit_reason}")
             raise ValueError(
                 "Humanization could not produce a valid changed result; please retry"
             )

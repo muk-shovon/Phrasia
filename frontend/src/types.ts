@@ -207,8 +207,8 @@ export interface ValidationSummary {
 }
 
 export interface HumanizeMeta {
-  // Legacy engine label: the backend sends "offline" even for Groq runs.
-  // The actual provider for a result is `ai_mode` ("groq" | "rule").
+  // Legacy engine label: the backend sends "offline" even for Groq/ML runs.
+  // The actual provider for a result is `ai_mode` ("groq" | "ml" | "rule").
   mode: string;
   rounds: number;
   rounds_requested?: number;
@@ -225,14 +225,13 @@ export interface HumanizeMeta {
   few_edits_safe?: boolean;
   warning?: string;
   noop_reasons?: string[];
-  ai_mode?: "groq" | "offline_ml" | "rule" | string;
+  ai_mode?: "groq" | "ml" | "rule" | string;
   engine_mode?: string;
   ai_note?: string;
   engine_model?: string;
   groq_model?: string;
   groq_models?: string[];
-  offline_model?: string;
-  offline_models?: string[];
+  ai_stats?: Record<string, unknown>;
   purpose?: string;
   register?: string;
   strength?: string;
@@ -263,10 +262,7 @@ export interface AppSettings {
   keep_unchanged_percent: number;
   locked_keywords: string[];
   groq_key_set: boolean;
-  engine_mode?: "auto" | "api" | "offline" | "rule" | string;
-  offline_ml_enabled?: boolean;
-  offline_ml_url?: string;
-  offline_ml_model?: string;
+  engine_mode?: "auto" | "api" | "ml" | "rule" | string;
   modes: string[];
   tones: string[];
   config_path: string;

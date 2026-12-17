@@ -2,9 +2,10 @@
 
 > "Natural, meaning-safe rewriting with an honest style signal."
 
-Phrasia is a meaning-safe writing editor: an LLM (Groq when configured, or an
-optional user-installed offline ML endpoint), or a deterministic local rule
-engine proposes rewrites, and local checks decide what may ship. This document describes the components, data flow, trust
+Phrasia is a meaning-safe writing editor: an LLM (Groq when configured), an
+in-process Python-trained statistical ML engine (which scores and selects safe
+rule-generated candidates), or a deterministic local rule engine proposes
+rewrites, and local checks decide what may ship. This document describes the components, data flow, trust
 boundaries, and where configuration lives. Operator detail is in
 `docs/SAAS_OPERATIONS.md`; the claim-by-claim honesty ledger is
 `docs/HONESTY.md`; endpoint details are in `docs/API_REFERENCE.md`.
@@ -17,7 +18,7 @@ flowchart LR
   API --> Auth[Auth + ownership<br/>backend/auth.py, api/deps.py]
   API --> Humanize[Humanizer<br/>core/humanizer.py]
   Humanize --> Groq[Groq provider<br/>core/groq.py]
-  Humanize --> Offline[Offline ML endpoint<br/>core/local_llm.py]
+  Humanize --> ML[In-process trained ML scorer<br/>engine/ml.py + data/ml_model.json.gz]
   Humanize --> Local[Local engine<br/>engine/humanize.py]
   Humanize --> Ledger[Fact ledger<br/>core/fact_ledger.py]
   API --> Jobs[Durable job queue<br/>api/jobs.py]
@@ -30,9 +31,9 @@ flowchart LR
 
 One process serves the API, the built frontend (`frontend/dist`), and the job
 workers (thread pool). SQLite (WAL) is the only store. Groq and Stripe are
-optional egress; offline ML only talks to a loopback/private endpoint the
-user configures; OIDC is an optional inbound trust anchor. With no keys set
-and offline ML off, everything runs locally.
+optional egress; the in-process ML engine loads a bundled ~0.85 MB statistical
+artifact from disk and makes no network call; OIDC is an optional inbound
+trust anchor. With no keys set, everything runs locally.
 
 ## Request flows
 
@@ -51,10 +52,13 @@ survive restarts (startup requeues `running` rows), retry unexpected errors
 
 **Rewrite core** — `humanizer.humanize` canonicalizes purpose/register/
 strength-or-level, resolves the engine selector (`auto` = Groq key, else
-enabled offline ML, else rule; `api`/`offline`/`rule` force one path), then
-either calls the selected AI provider per paragraph batch (protected spans
-masked, candidates hard-gated, optionally N-best reranked) with repair and
-local fallback, or runs the deterministic local engine. Documents over
+in-process ML model when available, else rule; `api`/`ml`/`rule` force one
+path; legacy `offline` normalizes to `ml`), then either calls Groq per
+paragraph batch (protected spans masked, candidates hard-gated, optionally
+N-best reranked) with repair and local fallback, or runs the local engine. In
+`ml` mode the local engine generates safe rule/skill candidates and the
+in-process model scores them against the source before selection; Groq's
+changed-coverage final gate does not apply to local modes. Documents over
 the chunk size are split at paragraph boundaries with previous-paragraph
 context and one shared fact ledger (names/numbers forwarded as locks).
 
@@ -74,8 +78,9 @@ probability, meaning, fluency, style drift, burstiness, and soft penalties.
 | Auth/ownership | `backend/auth.py`, `backend/api/deps.py` | `test_saas_layer.py` |
 | Plans/quota | `backend/plans.py`, `configs/plans.yaml` | `test_saas_layer.py`, `test_crosscutting.py` |
 | Billing | `backend/billing.py`, `backend/api/routes_billing.py` | `test_saas_layer.py`, `test_crosscutting.py` |
-| Humanize pipeline | `backend/core/humanizer.py`, `ai.py`, `groq.py`, `local_llm.py`, `alternatives.py` | `test_humanizer.py`, `test_nbest.py`, `test_groq_mode.py`, `test_local_ml.py` |
+| Humanize pipeline | `backend/core/humanizer.py`, `ai.py`, `groq.py`, `alternatives.py` | `test_humanizer.py`, `test_nbest.py`, `test_groq_mode.py`, `test_local_ml.py` |
 | Local engine | `backend/engine/` (rules, morphology, operations, skill scanner) | `test_engine*.py`, `test_rules.py`, `test_skill_*.py` |
+| In-process ML | `backend/engine/ml.py`, `train.py`, `data/ml_model.json.gz` | `test_local_ml.py` |
 | Fact ledger | `backend/core/fact_ledger.py` | `test_fact_ledger.py`, `test_fact_ledger_properties.py` |
 | Reranking | `backend/core/rerank.py`, `configs/rerank_weights.yaml` | `test_rerank.py`, `test_crosscutting.py` |
 | Style signal | `backend/detector/` (isotonic calibration, bootstrap bands) | `test_style_signal.py`, `test_detector.py` |
@@ -111,10 +116,13 @@ engine internals, not product policy.
 - **Browser → API:** cookies (httpOnly) or Bearer; every endpoint enforces
   auth mode server-side. The legacy `?token=` URL seed exists only for the
   operator-token mode.
-- **API → Groq / offline ML:** Groq only when a key is configured; offline ML
-  only when enabled and pointed at a loopback/private endpoint by default. Text
-  is sent solely on Humanize/alternatives actions. Failures fall back per
-  paragraph to the local engine; the UI states which mode produced the result.
+- **API → Groq / in-process ML:** Groq only when a key is configured; text is
+  sent to Groq solely on Humanize/alternatives actions. The local ML model is
+  loaded in-process from the bundled artifact, sends no text anywhere, and
+  only scores candidates already produced by the local rule/skill passes.
+  Groq failures fall back per paragraph to the local engine; the UI states
+  which mode produced the result. Missing ML artifacts fall back to the rule
+  engine with an honest note.
 - **API → Stripe/OIDC:** Stripe calls use the secret key server-side only;
   webhooks are signature-verified and idempotent. OIDC tokens are verified
   against provider JWKS before any user is created or matched.

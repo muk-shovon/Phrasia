@@ -671,7 +671,39 @@ def _repeated_closer_pass(
     return "".join(out)
 
 
+_AN_ARTICLE_PREFIXES = ("hour", "honest", "heir", "honor", "honour")
+_A_ARTICLE_PREFIXES = (
+    "uni", "use", "usu", "eu", "one", "once", "ukulele", "ufo", "ubiquit",
+)
+_ARTICLE_BEFORE = re.compile(r"\b(a|an)\s+([A-Za-z][A-Za-z'-]*)", re.IGNORECASE)
+
+
+def _expected_article(word: str) -> str:
+    lowered = re.sub(r"[^a-z]", "", (word or "").lower())
+    if not lowered:
+        return "a"
+    if lowered.startswith(_AN_ARTICLE_PREFIXES):
+        return "an"
+    if lowered.startswith(_A_ARTICLE_PREFIXES):
+        return "a"
+    return "an" if lowered[0] in "aeiou" else "a"
+
+
+def _fix_articles(text: str) -> str:
+    """Keep a/an agreement after a word substitution (e.g. a -> an important)."""
+    def replace(match: re.Match[str]) -> str:
+        article, word = match.group(1), match.group(2)
+        expected = _expected_article(word)
+        if article.lower() == expected:
+            return match.group(0)
+        fixed = expected.capitalize() if article[:1].isupper() else expected
+        return f"{fixed} {word}"
+
+    return _ARTICLE_BEFORE.sub(replace, text)
+
+
 def _tidy(text: str) -> str:
+    text = _fix_articles(text)
     text = re.sub(r"[ \t]{2,}", " ", text)
     text = re.sub(r"[ \t]+([,.;:!?])", r"\1", text)
     text = re.sub(r"[ \t]+\r?\n", "\n", text)

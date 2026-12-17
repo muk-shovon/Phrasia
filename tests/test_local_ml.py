@@ -1,81 +1,133 @@
-"""Offline local ML provider, engine selector and safe endpoint handling."""
+"""In-process Python-trained ML engine, selector and settings."""
 from __future__ import annotations
 
-import io
 import json
 
 import pytest
 
-from backend.core import humanizer, local_llm
+from backend.core import humanizer
+from backend.engine import humanize as engine
+from backend.engine import ml
 
 PARA_B = "Library loans fell by 18% in one survey of first-year students in 2024."
-PARA_B_AI = "In one 2024 survey, library loans for first-year students fell by 18%."
+TEXT = "It is important to note that libraries play a pivotal role in student success."
 
 
-class _FakeResponse(io.BytesIO):
-    def __enter__(self) -> "_FakeResponse":
-        return self
-
-    def __exit__(self, *args: object) -> None:
-        self.close()
-
-
-def test_validate_url_allows_local_and_private_hosts_only(monkeypatch) -> None:
-    assert local_llm.validate_url("http://127.0.0.1:11434/v1") == "http://127.0.0.1:11434/v1"
-    assert local_llm.validate_url("http://localhost:1234/v1/") == "http://localhost:1234/v1"
-    assert local_llm.validate_url("http://192.168.1.20:11434/v1") == "http://192.168.1.20:11434/v1"
-    assert local_llm.validate_url("https://example.com/v1") == local_llm.DEFAULT_URL
-    assert local_llm.validate_url("file:///etc/passwd") == local_llm.DEFAULT_URL
-    assert local_llm.validate_url("http://user:pass@127.0.0.1:11434/v1") == local_llm.DEFAULT_URL
-    monkeypatch.setenv("PHRASIA_OFFLINE_ML_ALLOW_ANY_HOST", "1")
-    assert local_llm.validate_url("https://gpu.localnet.example/v1") == "https://gpu.localnet.example/v1"
+def test_trained_model_loads_with_holdout_metrics() -> None:
+    info = ml.info()
+    assert info["configured"] is True
+    assert info["working"] is True
+    assert info["state"] == "working"
+    assert info["model"]
+    assert info["metrics"]["accuracy"] > 0.6
+    assert info["metrics"]["auroc"] > 0.6
+    assert info["metrics"]["train_examples"] > 0
+    assert info["corpus"]["books"] >= 12
 
 
-def test_chat_strips_thinking_and_records_usage(monkeypatch) -> None:
-    open_tag = "<" + "think" + ">"
-    close_tag = "</" + "think" + ">"
-    payload = {
-        "choices": [{"message": {"content": f"{open_tag}secret plan{close_tag}{PARA_B_AI}"}}],
-        "usage": {"prompt_tokens": 12, "completion_tokens": 7, "total_tokens": 19},
-    }
-
-    def fake_urlopen(request, timeout=60.0):
-        return _FakeResponse(json.dumps(payload).encode("utf-8"))
-
-    monkeypatch.setattr(local_llm, "_urlopen", fake_urlopen)
-    local_llm.reset_usage()
-    with local_llm.using_config("http://127.0.0.1:11434/v1", "test-model", True):
-        assert local_llm.configured()
-        assert local_llm.chat("system", PARA_B) == PARA_B_AI
-        stats = local_llm.usage()
-    assert stats["calls"] == 1
-    assert stats["total_tokens"] == 19
-    assert stats["models"] == ["test-model"]
+def test_score_delta_prefers_natural_candidate_over_patterned_source() -> None:
+    patterned = (
+        "This approach facilitates seamless collaboration and enhances overall "
+        "productivity across diverse teams."
+    )
+    natural = (
+        "This approach facilitates smooth collaboration and enhances overall "
+        "productivity across diverse teams."
+    )
+    assert ml.score_delta(patterned, natural) > 0
+    assert ml.score_delta(patterned, patterned) == 0
+    assert ml.naturalness(patterned, natural) > ml.naturalness(patterned, patterned)
 
 
-def test_humanizer_uses_offline_ml_when_selected(monkeypatch) -> None:
-    with local_llm.using_config("http://127.0.0.1:11434/v1", "test-local-model", True):
-        monkeypatch.setattr(
-            local_llm, "chat", lambda system, user, **kwargs: PARA_B_AI
-        )
-        result = humanizer.humanize(PARA_B, engine_mode="offline")
+def test_humanizer_ml_mode_uses_in_process_model_without_endpoint_meta() -> None:
+    ml.reset_usage()
+    result = humanizer.humanize(TEXT, engine_mode="ml")
     meta = result["meta"]
-    assert meta["ai_mode"] == "offline_ml"
-    assert meta["engine_mode"] == "offline"
-    assert meta["offline_model"] == "test-local-model"
-    assert "Offline ML" in meta["ai_note"]
-    assert result["text"] == PARA_B_AI
+    assert meta["ai_mode"] == "ml"
+    assert meta["engine_mode"] == "ml"
+    assert meta["engine_model"] == ml.info()["model"]
+    assert "offline_model" not in meta and "offline_models" not in meta
+    assert meta["ai_stats"]["candidates_scored"] >= 1
+    assert meta["ai_stats"]["documents"] == 1
+    assert meta["ai_stats"]["attempted"] is True
+    assert "not a generative LLM" in meta["ai_note"]
+    assert "No text left this machine" in meta["ai_note"]
+    # Legacy "offline" is normalized to the in-process ML mode.
+    legacy = humanizer.humanize(TEXT, engine_mode="offline")
+    assert legacy["meta"]["engine_mode"] == "ml"
+    assert legacy["meta"]["ai_mode"] == "ml"
 
 
-def test_humanizer_rule_mode_ignores_configured_keys(monkeypatch) -> None:
+def test_humanizer_ml_mode_does_not_raise_false_changed_result_error() -> None:
+    # A plain factual sentence may have no safe rewrite candidate; ML mode
+    # returns the checked result honestly instead of failing the Groq-only
+    # changed-coverage gate.
+    result = humanizer.humanize(PARA_B, engine_mode="ml")
+    assert result["meta"]["ai_mode"] == "ml"
+    assert result["text"]
+
+
+def test_ml_candidate_scores_can_change_the_selected_rule_candidate(monkeypatch) -> None:
+    sample = (
+        "In today's fast-paced world, it is crucial to delve into the comprehensive "
+        "framework that leverages robust methodologies."
+    )
+    monkeypatch.setattr(ml, "available", lambda: True)
+    monkeypatch.setattr(
+        ml,
+        "score_delta",
+        lambda source, candidate: 20.0 if "it's crucial" in candidate else 0.0,
+    )
+    ml.reset_usage()
+    result = engine.rewrite(sample, tone="casual", strength="medium", use_ml=True)
+    usage = ml.usage()
+    assert usage["candidates_scored"] > 0
+    assert usage["candidates_changed"] >= 1
+    assert "it's crucial" in result["text"]
+
+
+def test_selector_auto_ml_rule_and_missing_model(monkeypatch, tmp_path) -> None:
+    monkeypatch.delenv("GROQ_API_KEY", raising=False)
+    auto = humanizer.humanize(PARA_B, engine_mode="auto")
+    assert auto["meta"]["engine_mode"] == "auto"
+    if ml.available():
+        assert auto["meta"]["ai_mode"] == "ml"
+        assert "Groq API key" in auto["meta"]["ai_note"]
+    else:
+        assert auto["meta"]["ai_mode"] == "rule"
+
+    rule = humanizer.humanize(PARA_B, engine_mode="rule")
+    assert rule["meta"]["ai_mode"] == "rule"
+    assert rule["meta"]["engine_mode"] == "rule"
+    assert "offline_model" not in rule["meta"]
+
+    api = humanizer.humanize(PARA_B, engine_mode="api")
+    assert api["meta"]["ai_mode"] == "rule"
+    assert "Groq API key" in api["meta"]["ai_note"]
+
+    monkeypatch.setenv("PHRASIA_ML_MODEL", str(tmp_path / "missing-model.json.gz"))
+    ml.reload()
+    missing = humanizer.humanize(PARA_B, engine_mode="ml")
+    assert missing["meta"]["engine_mode"] == "ml"
+    assert missing["meta"]["ai_mode"] == "rule"
+    assert "not trained or installed" in missing["meta"]["ai_note"]
+
+
+def test_rule_mode_never_calls_external_providers(monkeypatch) -> None:
     monkeypatch.setenv("GROQ_API_KEY", "test-key-not-real")
-    with local_llm.using_config("http://127.0.0.1:11434/v1", "test-local-model", True):
-        result = humanizer.humanize(PARA_B, engine_mode="rule")
+
+    def boom(*args: object, **kwargs: object):
+        raise AssertionError("external provider must not be called in rule mode")
+
+    monkeypatch.setattr("backend.core.groq._urlopen", boom)
+    ml.reset_usage()
+    result = humanizer.humanize(TEXT, engine_mode="rule")
     assert result["meta"]["ai_mode"] == "rule"
     assert result["meta"]["engine_mode"] == "rule"
+    assert ml.usage()["candidates_scored"] == 0
 
 
-def test_settings_roundtrip_engine_and_offline_fields(client) -> None:
+def test_settings_ml_mode_legacy_normalization_and_status(client) -> None:
     response = client.put(
         "/api/settings",
         json={
@@ -87,15 +139,24 @@ def test_settings_roundtrip_engine_and_offline_fields(client) -> None:
     )
     assert response.status_code == 200, response.text
     body = response.json()
-    assert body["engine_mode"] == "offline"
-    assert body["offline_ml_enabled"] is True
-    assert body["offline_ml_url"] == "http://127.0.0.1:11434/v1"
-    assert body["offline_ml_model"] == "qwen2.5:3b"
-    # Unsafe/unknown values are normalized or rejected on save.
-    bad = client.put(
-        "/api/settings",
-        json={"engine_mode": "bogus", "offline_ml_url": "http://example.com/v1"},
-    )
+    assert body["engine_mode"] == "ml"
+    for removed in ("offline_ml_enabled", "offline_ml_url", "offline_ml_model"):
+        assert removed not in body
+
+    bad = client.put("/api/settings", json={"engine_mode": "bogus"})
     assert bad.status_code == 200, bad.text
     assert bad.json()["engine_mode"] == "auto"
-    assert bad.json()["offline_ml_url"] == "http://127.0.0.1:11434/v1"
+
+    status = client.get("/api/settings/ai-status")
+    assert status.status_code == 200, status.text
+    status_body = status.json()
+    assert "offline_ml" not in status_body
+    assert status_body["ml"]["model"] == ml.info()["model"]
+    assert status_body["ml"]["working"] is True
+
+    from backend.api.routes_settings import SETTINGS_PATH
+
+    settings = client.get("/api/settings").json()
+    assert settings["engine_mode"] == "auto"
+    on_disk = json.loads(SETTINGS_PATH.read_text(encoding="utf-8"))
+    assert not any(key.startswith("offline_ml") for key in on_disk)

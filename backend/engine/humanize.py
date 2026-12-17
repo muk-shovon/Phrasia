@@ -9,6 +9,7 @@ from hashlib import sha256
 from typing import Any
 
 from backend.engine import assemble, blocks, clean, meaning, operations, plan, protect, proxy, ranker, rules, sentences, validators
+from backend.engine import ml as ml_model
 from backend.engine.operations.base import Context as OperationContext
 from backend.engine.skill import apply_skill
 from backend.engine.skill import scan as skill_scan
@@ -532,6 +533,7 @@ def _rewrite_offline(
     straight_quotes: bool = True,
     locked_keywords: list[str] | None = None,
     level_spec: level_table.LevelSpec | None = None,
+    use_ml: bool = False,
 ) -> dict[str, Any]:
     """Rewrite text locally, returning the result and per-sentence records."""
     raw = text or ""
@@ -639,6 +641,12 @@ def _rewrite_offline(
             else working
         )
         pieces = sentences.split(working)
+        original_pieces = (
+            sentences.split(original_working)
+            if original_working.strip() != working.strip()
+            else []
+        )
+        pieces_align = len(original_pieces) == len(pieces)
         plain = [piece.strip() for piece in pieces if piece.strip()]
         targets = plan.targets(plain) if preserve_formatting else [11] * len(pieces)
         rewritten_pieces: list[str] = []
@@ -647,6 +655,9 @@ def _rewrite_offline(
         for index, piece in enumerate(pieces):
             core = piece.rstrip()
             trailing = piece[len(core):]
+            original_core = (
+                original_pieces[index].rstrip() if pieces_align else core
+            )
             if index in skipped:
                 rewritten_pieces.append(trailing)
                 continue
@@ -712,14 +723,26 @@ def _rewrite_offline(
             best_text = core
             best_rule = "unchanged"
             best_status = "unchanged"
-            best_score = ranker.score(
+            base_score_unchanged = ranker.score(
                 core, core, target=target, previous=previous, safety="low", restructured=False
             )
+            base_best_rule = "unchanged"
+            base_best_score = base_score_unchanged
+            best_score = base_score_unchanged
+            ml_enabled = bool(use_ml and ml_model.available())
+            had_ml_change = False
+            skill_scored = 0
+            if ml_enabled and original_core.strip() != core.strip():
+                # The skill pre-pass is a deterministic candidate generator too;
+                # let the trained model confirm (or weigh) its edit before the
+                # rule-candidate loop below picks among alternatives.
+                ml_model.score_delta(original_core, core)
+                skill_scored = 1
             for candidate, rule_id, status, validation_source in candidates:
                 # Rank against the full sentence, not the shortened validation
                 # clause: a contrast fix must get credit for removing the tell.
                 score_source = core if rule_id == "skill-contrast-restatement" else validation_source
-                score = ranker.score(
+                base_score = ranker.score(
                     score_source,
                     candidate,
                     target=target,
@@ -730,15 +753,27 @@ def _rewrite_offline(
                     ),
                     restructured=status == "restructured",
                 )
+                score = base_score
+                if ml_enabled:
+                    score += 0.35 * ml_model.score_delta(score_source, candidate)
                 if level_spec is not None and status == "restructured":
                     # Higher levels prefer a genuine structural candidate over a
                     # synonym swap; the hard validators still run first.
                     score += level_spec.restructure_bias
+                if base_score > base_best_score + 0.0001:
+                    base_best_score = base_score
+                    base_best_rule = rule_id
                 if score > best_score + 0.0001:
                     best_score = score
                     best_text = candidate
                     best_rule = rule_id
                     best_status = status
+                    had_ml_change = ml_enabled
+            if ml_enabled:
+                ml_model.record_candidates(
+                    len(candidates) + skill_scored,
+                    1 if (had_ml_change and best_rule != base_best_rule) else 0,
+                )
 
             final_text = best_text
             applied_rules = [] if best_rule == "unchanged" else [best_rule]
@@ -939,9 +974,10 @@ def rewrite(
     locked_keywords: list[str] | None = None,
     on_progress: Any = None,
     level: int | None = None,
+    use_ml: bool = False,
     **_ignored: Any,
 ) -> dict[str, Any]:
-    """Rewrite text locally and deterministically. No provider, network or model."""
+    """Rewrite text locally and deterministically (optional trained ML reranker)."""
     level_spec = level_table.get(level) if level is not None else None
     level_name = (intensity or strength or "medium").strip().lower()
     if level_name not in {"light", "basic", "medium", "aggressive", "heavy", "enhanced", "ninja"}:
@@ -964,7 +1000,7 @@ def rewrite(
         except Exception:
             pass
 
-    emit("rewrite", 0, 1, "Local rule engine")
+    emit("rewrite", 0, 1, "Local ML engine" if use_ml else "Local rule engine")
     result = _rewrite_offline(
         text,
         tone=tone,
@@ -976,6 +1012,7 @@ def rewrite(
         straight_quotes=straight_quotes,
         locked_keywords=locked_keywords,
         level_spec=level_spec,
+        use_ml=use_ml,
     )
     emit("done", 1, 1, "Done")
     _noop_alarm(result, text or "", level_name)

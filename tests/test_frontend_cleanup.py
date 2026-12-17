@@ -53,6 +53,20 @@ def test_settings_shows_a_masked_key_when_one_is_saved() -> None:
     assert "typedKey !== MASKED_KEY" in source
 
 
+def test_settings_keeps_only_api_key_and_local_data_controls() -> None:
+    source = (ROOT / "pages" / "settings.ts").read_text(encoding="utf-8")
+    # API key add/remove stays in Settings; rewriting controls do not.
+    assert "Save API key" in source
+    assert "Remove Groq key" in source
+    assert "Clear history" in source and "Clear cache" in source
+    for removed in (
+        "Mode", "Tone / register", "Purpose", "Variation", "Seed number", "Max rounds",
+        "Keep some sentences nearly unchanged", "Locked keywords", "Engine",
+        "Offline ML", "Ollama", "LM Studio",
+    ):
+        assert removed not in source, removed
+
+
 def test_humanizer_main_screen_is_input_humanize_output_copy() -> None:
     source = (ROOT / "pages" / "humanize.ts").read_text(encoding="utf-8")
     # Purpose/tone/strength controls are visible, not hidden with aria-hidden.
@@ -86,6 +100,9 @@ def test_ui_discloses_groq_sends_text() -> None:
     assert "Groq working" in ui and "bg-green-600" in ui
     assert "Groq not working" in ui and "bg-red-600" in ui
     assert "groqStatusPill" in humanize_page and "groqStatusPill" in settings_page
+    assert "mlStatusPill" in ui and "mlStatusPill" in humanize_page
+    assert "Ollama" not in humanize_page and "LM Studio" not in humanize_page
+    assert "offline_ml" not in ui and "offline_ml" not in humanize_page
 
 
 def test_rewritten_pane_has_only_yellow_changed_highlights() -> None:

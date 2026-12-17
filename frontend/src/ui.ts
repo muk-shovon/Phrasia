@@ -281,29 +281,29 @@ export async function groqStatusPill(): Promise<HTMLElement> {
   return pill;
 }
 
-export async function offlineStatusPill(): Promise<HTMLElement> {
+export async function mlStatusPill(): Promise<HTMLElement> {
   const pill = el("span", "inline-flex items-center gap-1.5 text-xs font-medium text-[var(--color-text-muted)]");
   const dot = el("span", "inline-block h-2.5 w-2.5 rounded-full bg-neutral-400");
   dot.setAttribute("aria-hidden", "true");
-  const label = el("span", "", "Offline ML: checking.");
+  const label = el("span", "", "ML: checking…");
   pill.append(dot, label);
   try {
-    const status = (await api.aiStatus()).offline_ml;
+    const status = (await api.aiStatus()).ml;
     if (status?.working) {
       dot.className = "inline-block h-2.5 w-2.5 rounded-full bg-green-600";
-      label.textContent = `Offline ML working (${status.model})`;
+      label.textContent = `ML model working (${status.model})`;
     } else if (status?.configured) {
       dot.className = "inline-block h-2.5 w-2.5 rounded-full bg-red-600";
-      label.textContent = "Offline ML not reachable";
+      label.textContent = "ML model not ready";
     } else {
       dot.className = "inline-block h-2.5 w-2.5 rounded-full bg-neutral-400";
-      label.textContent = "Offline ML off";
+      label.textContent = "ML not trained";
     }
     pill.title = status?.detail ?? "";
   } catch {
     dot.className = "inline-block h-2.5 w-2.5 rounded-full bg-red-600";
-    label.textContent = "Offline ML status unavailable";
-    pill.title = "Could not reach this server to check offline ML.";
+    label.textContent = "ML status unavailable";
+    pill.title = "Could not reach this server to check the local ML model.";
   }
   return pill;
 }

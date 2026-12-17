@@ -40,18 +40,21 @@ def test_honest_provider_strings() -> None:
         "Groq candidate accepted after fact and grammar checks",
         "Local fallback used because the Groq candidate failed validation",
         "Local pattern signal - not a commercial detector score",
-        "No Groq API key is set and offline ML is not enabled. The local deterministic engine was used.",
         "This text was sent to Groq for rewriting and checked locally before acceptance.",
-        "Rewritten with offline ML and checked locally",
-        "Offline ML candidate accepted after fact and grammar checks",
-        "Local fallback used because the offline ML candidate failed validation",
-        "Offline ML is not enabled or no local model endpoint is set. The local deterministic engine was used.",
+        "Rewritten with the in-process Python-trained ML model and checked locally",
+        "Local ML candidate accepted after fact and grammar checks",
+        "Local ML rewrite uses an in-process trained model from 15 books to propose rewrites and select the best candidate, fact-safe.",
+        "No Groq API key is set and the local ML model is not trained. The local deterministic engine was used.",
+        "The local ML model is not trained or installed. The local deterministic engine was used.",
         "Model used:",
         "Fallback:",
         "Meaning-safety:",
         "Words changed:",
     ):
         assert text in page, text
+    # No legacy external-endpoint wording remains in the Humanizer page.
+    for stale in ("Offline ML", "Ollama", "LM Studio", "model endpoint"):
+        assert stale not in page, stale
     # The old always-local claims are gone from the Humanizer page.
     assert "No external API, network or model" not in page
     assert "Local rule engine. No external" not in page
@@ -93,4 +96,10 @@ def test_humanizer_meta_carries_additive_validation_summary() -> None:
     assert validation["sentences_reviewed"] >= 1
     # Old top-level/internal fields are untouched by the additive summary.
     assert set(result) >= {"text", "sentences", "alignment", "summary", "report", "audit", "meta"}
-    assert result["meta"]["ai_mode"] == "rule"
+    rule_result = humanizer.humanize(
+        "Ada approved the budget on 10 December.",
+        tone="conversational",
+        strength="standard",
+        engine_mode="rule",
+    )
+    assert rule_result["meta"]["ai_mode"] == "rule"
