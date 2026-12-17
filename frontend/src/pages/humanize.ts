@@ -107,7 +107,7 @@ function renderSegment(
   span.role = "button";
   span.tabIndex = 0;
   if (showOriginal && segment.original) {
-    span.title = `Original: ${segment.original} Â· Rewritten: ${displayed}`;
+    span.title = `Original: ${segment.original} · Rewritten: ${displayed}`;
   }
   const neu = document.createElement("span");
   appendReviewedText(neu, displayed, start, reviews, badged);
@@ -120,7 +120,7 @@ function renderSegment(
     const showingOriginal = span.dataset.showingOriginal === "true";
     span.dataset.showingOriginal = showingOriginal ? "false" : "true";
     span.textContent = showingOriginal ? rewritten : original;
-    span.title = showingOriginal ? `Original: ${original}` : `Original: ${original} Â· Click to restore rewritten`;
+    span.title = showingOriginal ? `Original: ${original}` : `Original: ${original} · Click to restore rewritten`;
   });
   parent.append(span);
   outputCursor.value = start + displayed.length;
@@ -280,7 +280,7 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
 
   const levelSel = select(levelCatalogue.map((item) => ({
     value: String(item.level),
-    label: `${item.level} Â· ${item.label}`,
+    label: `${item.level} · ${item.label}`,
   })));
   levelSel.value = String(initialLevel);
   grid.append(fieldWrap("Edit level", levelSel));
@@ -563,7 +563,7 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
       }
       row.append(el("p", "mt-1 text-sm text-[var(--color-text)]", sentence.text || "(dropped)"));
       const note = el("p", "mt-1 text-[11px] text-[var(--color-text-subtle)]",
-        `${sentence.validator ?? "passed"}${sentence.remaining_flags?.length ? ` Â· ${sentence.remaining_flags.join(", ")}` : ""}`);
+        `${sentence.validator ?? "passed"}${sentence.remaining_flags?.length ? ` · ${sentence.remaining_flags.join(", ")}` : ""}`);
       row.append(note);
       if (sentence.warnings?.length) {
         const seen = new Set<string>();
@@ -629,7 +629,7 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
       item.append(el("p", "text-sm text-[var(--color-text)]", alt.text));
       const meta = el("div", "mt-1 flex flex-wrap items-center gap-2");
       meta.append(el("span", "text-[11px] text-[var(--color-text-subtle)]",
-        `${alt.provider === "ai" ? "Groq" : "Local"} Â· ${alt.intent} Â· fit ${Math.round(alt.score)}/100 Â· ${Math.round(alt.change_ratio * 100)}% changed`));
+        `${alt.provider === "ai" ? "Groq" : "Local"} · ${alt.intent} · fit ${Math.round(alt.score)}/100 · ${Math.round(alt.change_ratio * 100)}% changed`));
       meta.append(button("Use this", "secondary", () => applyAlternative(index, alt), { size: "sm" }));
       item.append(meta);
       list.append(item);
@@ -784,7 +784,7 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
         if (seen.has(key)) continue;
         seen.add(key);
         list.append(el("p", "rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800",
-          `Sentence ${warning.sentence ?? "?"} Â· ${warning.code}: ${warning.detail}`));
+          `Sentence ${warning.sentence ?? "?"} · ${warning.code}: ${warning.detail}`));
       }
       styleHost.append(list);
     }
