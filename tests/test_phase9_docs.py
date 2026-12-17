@@ -22,6 +22,9 @@ REQUIRED_STATEMENTS = (
     "Numbers, names, URLs, quotes, code and protected facts are preserved whenever possible.",
     "API keys are not shown in logs or responses.",
     "Free Groq limits may trigger repair or fallback.",
+    "Phrasia is free for everyone, with no word quota.",
+    "Auto / Groq API / Offline ML",
+    "Offline ML:",
 )
 
 STALE_PHRASES = (
