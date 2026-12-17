@@ -6,6 +6,13 @@ All notable changes to Phrasia are recorded here. This file follows the categori
 
 ### Added
 
+- **Phase 0 baseline committed (`7268331`).** Discovery verified 664 tests
+  passing, a valid 220-row dataset, no fake/simulated components and no
+  secrets in the tree. A fresh local baseline run (`configs/baseline.yaml`,
+  220 rows, 0 errors) reproduced the previous baseline exactly (all paired
+  deltas 0.000; hard-violation rate 0.259, fact recall 0.983, proxy pass
+  0.527). `runs/baseline/summary.json` is the only committed run artifact;
+  report in `docs/PHASE_0_BASELINE.md`. No pipeline change.
 - **Positioning unified.** All user-facing copy now uses *"Natural,
   meaning-safe rewriting with an honest style signal."* (README, SUMMARY,
   DECISIONS, HONESTY/ARCHITECTURE/API docs, frontend brand and Humanizer

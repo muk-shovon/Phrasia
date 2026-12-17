@@ -382,7 +382,7 @@ step; the first one blocks implementation of the five gaps.
   like failure to a user who expects every sentence to change. The Groq path has
   the hard gate; the local-only path does not.
 
-## 14. Evaluation harness (Phase 0, uncommitted on `logics`)
+## 14. Evaluation harness (Phase 0, baseline commit `7268331`)
 
 - `eval/` is a separate package from `pytest`. The versioned dataset is
   `eval/data/prompts.v1.jsonl` (220 rows, 65,540 word tokens; 200 human controls,
@@ -416,7 +416,7 @@ step; the first one blocks implementation of the five gaps.
   is ready; token/cost metrics stay null until usage is reported and pricing
   is configured for a pinned model.
 
-## 15. Calibrated style signal (Phase 1, uncommitted on `logics`)
+## 15. Calibrated style signal (Phase 1, baseline commit `7268331`)
 
 - `backend/detector/` is the detector package: `base.py` (interface types),
   `calibration.py` (isotonic PAV, bootstrap band, AUROC/AUPRC/ECE/Brier/Wilson),
@@ -448,7 +448,7 @@ step; the first one blocks implementation of the five gaps.
   The 8 authored-to-spec rows are tagged `provenance: authored_to_spec` and
   reported separately; they are not natural human text.
 
-## 16. N-best + reranking (Phase 2, uncommitted on `logics`)
+## 16. N-best + reranking (Phase 2, baseline commit `7268331`)
 
 - `backend/core/rerank.py` is the single reranker: hard fact violations filter
   candidates (never a weighted term), then a weighted score uses calibrated
@@ -477,7 +477,7 @@ step; the first one blocks implementation of the five gaps.
   was exhausted. The code path is covered by unit tests with fake transports
   only; the benchmark does not mock it.
 
-## 17. Levels, 5k chunking, durable jobs + SSE (Phase 3, uncommitted on `logics`)
+## 17. Levels, 5k chunking, durable jobs + SSE (Phase 3, baseline commit `7268331`)
 
 - `configs/levels.yaml` + `backend/levels.py`: levels 1-10 with explicit
   targets (restructure ceiling, lexical rate, clause reordering, burstiness
@@ -509,7 +509,7 @@ step; the first one blocks implementation of the five gaps.
   words 6,923 ms (6 chunks, fact recall 0.990). Groq latency unmeasured
   (quota). See `docs/LEVELS.md`.
 
-## 18. Fine-tuning gate (Phase 4, uncommitted on `logics`)
+## 18. Fine-tuning gate (Phase 4, baseline commit `7268331`)
 
 - Decision: **NO-GO** (`docs/FINETUNE_DECISION.md`). No training run, no
   model download, no production change.
@@ -532,7 +532,7 @@ step; the first one blocks implementation of the five gaps.
   prompts, an independent meaning metric, approved compute with a pinned
   permissively-licensed base model, and pre-registered held-out ship gates.
 
-## 19. SaaS operating layer (Phase 5, uncommitted on `logics`)
+## 19. SaaS operating layer (Phase 5, baseline commit `7268331`)
 
 - Auth (`backend/auth.py`, `backend/api/deps.py`): modes local/token/jwt/oidc
   via `PHRASIA_AUTH_MODE` (read per request). JWT mode: PBKDF2 password
@@ -576,7 +576,7 @@ step; the first one blocks implementation of the five gaps.
   plan/usage, checkout/portal, consent, deletion). Docs:
   `docs/SAAS_OPERATIONS.md`. Tests: `tests/test_saas_layer.py` (14).
 
-## 20. Cross-cutting hardening (uncommitted on `logics`)
+## 20. Cross-cutting hardening (baseline commit `7268331`)
 
 - Config over code: `configs/models.yaml` + `backend/model_config.py`
   (Groq chain, schema-validated, `GROQ_MODEL`/`PHRASIA_GROQ_MODELS`

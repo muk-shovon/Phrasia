@@ -33,17 +33,13 @@ or fixed before proceeding — no style/proxy gain overrides that.
 
 ## Current baseline (2026-12-17)
 
-Phases 0–5, cross-cutting hardening, and positioning were built before this
-protocol, as one uncommitted stack on `logics` (HEAD `12a4cb3`, 87 status
-entries including untracked phase directories). Last verified state: 664
-tests passing, smoke gate passing, style-signal and latency numbers as
-recorded in `docs/HONESTY.md` / `docs/LEVELS.md`.
+Baseline commit `7268331` on `logics` contains the accumulated Phases 0–5,
+cross-cutting hardening, positioning, and the fresh local baseline run
+(`runs/baseline/summary.json`, 220 rows, 0 errors, hard-violation rate
+0.259). Discovery findings and the paired `eval.compare` output are in
+`docs/PHASE_0_BASELINE.md`; the previous baseline reproduced with all
+deltas exactly zero. Last verified state: 664 tests passing, style-signal
+and latency numbers as recorded in `docs/HONESTY.md` / `docs/LEVELS.md`.
 
-Before the next phase, that stack needs a commit baseline so future phases
-can be small, reviewable commits. Files interleave phases (e.g.
-`humanizer.py` changed in Phases 2, 3, and 5), so historical reconstruction
-into per-phase commits may not build at intermediate steps. The pragmatic
-options are: (a) one clearly-labelled baseline commit for the accumulated
-stack, then small commits from the next phase on; or (b) best-effort
-phase-scoped commits accepting that some intermediate states are not
-green. **No further phase work starts until this is decided.**
+Every subsequent phase lands as small commits on top of `7268331` and
+starts only after its plan is approved.
