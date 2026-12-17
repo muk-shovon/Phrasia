@@ -236,39 +236,18 @@ export async function renderSettings(root: HTMLElement): Promise<void> {
       "p", "text-sm text-[var(--color-text)]",
       `${user.email ?? user.provider + " account"} · ${user.provider} · plan ${me.subscription.plan} (${me.subscription.status})`,
     ));
+    body.append(el(
+      "p", "text-sm text-[var(--color-text-muted)]",
+      "Free for everyone, with no word quota. Optional Groq or offline ML rewriting can be switched on below.",
+    ));
     try {
       const sub = await api.subscription();
       body.append(el(
         "p", "text-xs text-[var(--color-text-muted)]",
-        `Usage today: ${sub.usage.used_day.toLocaleString()} words (resets ${sub.usage.reset_day_at}). This month: ${sub.usage.used_month.toLocaleString()} words.`,
+        `Words today: ${sub.usage.used_day.toLocaleString()}. This month: ${sub.usage.used_month.toLocaleString()}.`,
       ));
-      const plans = await api.plans();
-      const planRow = el("div", "space-y-2");
-      for (const plan of plans.plans) {
-        const row = el("div", "flex flex-wrap items-center gap-2 text-sm");
-        row.append(el("span", "font-medium text-[var(--color-text)]",
-          `${plan.label} — ${plan.daily_words.toLocaleString()} words/day, ${plan.monthly_words.toLocaleString()}/month`));
-        if (plan.name !== sub.plan.name && plan.purchasable) {
-          row.append(button(`Upgrade to ${plan.label}`, "secondary", async () => {
-            try {
-              const session = await api.checkout(plan.name);
-              if (session.url) window.location.assign(session.url);
-            } catch (err) { toast(errorMessage(err), "error"); }
-          }, { size: "sm" }));
-        }
-        planRow.append(row);
-      }
-      if (sub.customer_id) {
-        planRow.append(button("Manage billing", "ghost", async () => {
-          try {
-            const session = await api.billingPortal();
-            if (session.url) window.location.assign(session.url);
-          } catch (err) { toast(errorMessage(err), "error"); }
-        }, { size: "sm" }));
-      }
-      body.append(planRow);
     } catch {
-      // Plan/usage details are best-effort on this card.
+      // Usage details are best-effort on this card.
     }
 
     const consentRow = el("label", "flex items-center gap-3 min-h-[42px] cursor-pointer");

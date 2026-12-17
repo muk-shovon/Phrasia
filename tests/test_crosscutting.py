@@ -84,7 +84,9 @@ def test_rerank_weights_reject_invalid_files(tmp_path) -> None:
 def test_shipped_plans_validate() -> None:
     loaded = plans.load_plans()
     assert set(loaded) >= {"free", "pro", "team"}
-    assert plans.get("free")["daily_words"] > 0
+    # 0 means unlimited: Phrasia is free for everyone with no word quota.
+    assert plans.get("free")["daily_words"] == 0
+    assert plans.get("free")["monthly_words"] == 0
 
 
 def test_plans_reject_invalid_files(tmp_path) -> None:

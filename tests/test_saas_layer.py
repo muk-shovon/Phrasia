@@ -115,7 +115,17 @@ def test_legacy_token_mode_still_works(client, monkeypatch) -> None:
     assert client.get("/api/levels", headers=_bearer("operator-token")).status_code == 200
 
 
-def test_word_quota_is_enforced_with_reset(client, monkeypatch) -> None:
+def test_free_plan_has_no_word_quota_by_default(client) -> None:
+    text = " ".join(["word"] * 20)
+    for _ in range(2):
+        response = client.post("/api/humanize", json={"text": text})
+        assert response.status_code == 200, response.text
+    usage = client.get("/api/billing/subscription").json()["usage"]
+    assert usage["used_day"] >= 40
+    assert client.get("/api/billing/subscription").json()["plan"]["daily_words"] == 0
+
+
+def test_optional_env_quota_override_still_works(client, monkeypatch) -> None:
     monkeypatch.setenv("PHRASIA_PLAN_FREE_DAILY_WORDS", "25")
     text = " ".join(["word"] * 20)
     first = client.post("/api/humanize", json={"text": text})
