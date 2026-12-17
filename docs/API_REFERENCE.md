@@ -55,8 +55,8 @@ duplicate idempotent submissions do not consume again.
 | Method & path | Purpose |
 | --- | --- |
 | `GET /levels` | Shipped edit levels with explicit targets (1–8) |
-| `GET|PUT /settings` | Per-user settings (Groq key write-only; editable in Settings UI) |
-| `GET /settings/ai-status` | Groq reachability for the status pill |
+| `GET|PUT /settings` | Per-user settings (Groq key write-only; `engine_mode` `auto|api|offline|rule`; offline ML enable/url/model; editable in Settings UI) |
+| `GET /settings/ai-status` | Groq and offline ML reachability plus current engine mode for status pills |
 | `POST /settings/cache/clear`, `POST /settings/clear-history` | Clear cache / own document history |
 | `POST|GET /settings/calibration`, `POST /settings/calibration/update` | Manual calibration log (diagnostic only) |
 | `GET /documents`, `GET|DELETE /documents/{id}` | Own document history |

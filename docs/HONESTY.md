@@ -8,7 +8,9 @@ a neighbouring feature sounds similar.
 
 ## What Phrasia does
 
-- **Rewrites text with checks.** Groq (when a key is configured) or a local
+- **Rewrites text with checks.** Groq (when a key is configured), an
+  optional offline ML endpoint (a user-installed local OpenAI-compatible
+  model server such as Ollama or LM Studio, when enabled), or a local
   deterministic rule engine proposes rewrites. Every candidate is checked
   locally against the original with a fact ledger: numbers, percentages,
   currencies, units, dates, times, URLs, names, negations, quantifiers,
@@ -30,8 +32,11 @@ a neighbouring feature sounds similar.
   chunked with a shared fact ledger; jobs persist in SQLite, stream partial
   results over SSE, and survive restarts. Measured local latency (single
   samples, level 5): 1,009 words 1.48s, 3,010 words 4.34s, 4,996 words 6.92s.
-- **Enforces quotas, rate limits, and content policy server-side**, with
-  429s that state the reset time. User text is **never used for training by
+- **Ships free for everyone with no word quota.** All plan word limits in
+  `configs/plans.yaml` default to 0 (unlimited); operators can still set
+  `PHRASIA_PLAN_<NAME>_DAILY_WORDS` / `_MONTHLY_WORDS` if they explicitly
+  want a cap. Rate limits and content screening remain server-side.
+  User text is **never used for training by
   default**; hosted example-saving requires explicit opt-in consent, and
   account deletion removes the user's data.
 
@@ -42,15 +47,23 @@ a neighbouring feature sounds similar.
   nothing here promises any third-party detector will accept rewritten
   text. Probabilities are clamped to 1–99%
   precisely so the UI cannot display a hard verdict.
-- **No transformer/ML backbone is shipped.** The pattern engine is heuristic
-  rules plus isotonic calibration fitted on a 220-row corpus of mostly
-  19th-century prose and repository fixtures. Phase 4 fine-tuning was
-  assessed and **not** pursued (`docs/FINETUNE_DECISION.md`); no trained
-  model is in the product.
-- **No Groq quality numbers.** Groq-path N-best gains, Groq latency, and
-  Groq level behaviour are implemented and unit-tested but **unmeasured**
-  (free-plan quota unavailable during Phases 2–5). Published numbers are
-  local-engine measurements and say so.
+- **No model weights or trained rewrite model are shipped.** The offline
+  ML path calls a local model server that the user installs and runs; Phrasia
+  neither bundles weights nor trains that model. The pattern engine is
+  heuristic rules plus isotonic calibration fitted on a 220-row corpus of
+  mostly 19th-century prose and repository fixtures. Additional US
+  public-domain books (`TRAINING_BOOKS` in `eval/build_dataset.py`) feed a
+  local corpus fetcher and an optional stdlib trigram statistical trainer;
+  they are **not** used to train Groq or any shipped LLM, and the frozen v1
+  eval dataset is unchanged. Phase 4 fine-tuning was assessed and **not**
+  pursued (`docs/FINETUNE_DECISION.md`); no fine-tuned model is in the
+  product.
+- **No Groq or offline ML quality numbers.** Groq-path N-best gains, Groq
+  latency, and Groq level behaviour are implemented and unit-tested but
+  **unmeasured** (free-plan quota unavailable during Phases 2-5). The offline
+  ML path is unit-tested with fake local HTTP transports and a real loopback
+  status probe; it has not been benchmarked here against a real local model.
+  Published numbers are local-engine measurements and say so.
 - **No meaning-preservation proof.** The fact ledger catches the categories
   above; semantic drift outside them (fine entailment, tone subtleties) can
   still occur and is surfaced only as soft warnings. Meaning damage near
@@ -67,8 +80,8 @@ a neighbouring feature sounds similar.
   never prints $0.00 for an unpriced run.
 - **No fake components.** Benchmarks call the real provider or say they
   didn't run; unit tests use fake transports only where labeled; the UI's
-  primary screen is Humanize · Copy · Regenerate with an honest Groq status
-  pill. Features that could not be verified (entailment, Groq gains,
+  primary screen is Humanize · Copy · Regenerate with honest Groq and
+  offline ML status pills. Features that could not be verified (entailment, Groq gains,
   fine-tuned models) are absent rather than simulated.
 
 ## Dependency and secret hygiene (audited 2026-12-17)

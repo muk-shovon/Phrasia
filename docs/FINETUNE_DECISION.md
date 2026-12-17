@@ -158,3 +158,15 @@ Fine-tuning remains a possible future lever, but on today's evidence it
 would be training on 40 proxy-labelled fixture pairs, judged by the same
 proxy, with no GPU and no valid base-model comparator. That run should not
 happen.
+
+## Update (2026-12-17): training books and offline ML
+
+Nine additional US public-domain books were added to `TRAINING_BOOKS` in
+`eval/build_dataset.py` (fetched by `python -m scripts.fetch_training_corpus`
+into git-ignored `data/corpus/books/`) for local corpus work. They do not
+change this decision: there is still no GPU, no allowed transformer/ML
+training stack in the product venv, no independent meaning metric, and the
+frozen eval set is unchanged. The optional offline ML path
+(`backend/core/local_llm.py`) calls a user-installed local model server
+(Ollama/LM Studio/llama.cpp) behind the same fact gate; Phrasia does not
+train, bundle, or claim measured quality for that model.

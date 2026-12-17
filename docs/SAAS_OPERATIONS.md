@@ -31,16 +31,21 @@ binds until one hosted mode is actually configured.
 
 ## Plans and quotas (`configs/plans.yaml`)
 
-Free/Pro/Team word quotas (daily and monthly) are consumed **at submission**
-for `POST /api/humanize` and `POST /api/humanize/jobs`, inside one
-`BEGIN IMMEDIATE` transaction over `usage_counters` — concurrent submissions
-cannot overspend (covered by a threaded test). Idempotent job resubmissions
-return the existing job without consuming again. Over-quota requests get
-`429` with `code: quota_exceeded`, a human message, `reset_at`, the plan,
-current usage/limits, and a `Retry-After` header. Per-plan overrides:
-`PHRASIA_PLAN_<NAME>_DAILY_WORDS` / `_MONTHLY_WORDS`. Quota is an API-layer
-control; the internal eval harness calls the engine directly and is not
-metered.
+**Phrasia is free for everyone with no word quota.** All plans in
+`configs/plans.yaml` set daily and monthly word limits to `0`, which the
+repository treats as unlimited; the Settings UI shows usage only and no
+upgrade/billing prompts. `max_words_per_request` remains 5,000 words.
+
+The quota machinery still exists for operators who explicitly want a cap:
+set `PHRASIA_PLAN_<NAME>_DAILY_WORDS` / `_MONTHLY_WORDS` (or edit the plan
+file). Consumed words are recorded **at submission** for `POST /api/humanize`
+and `POST /api/humanize/jobs` inside one `BEGIN IMMEDIATE` transaction over
+`usage_counters` - concurrent submissions cannot overspend (covered by a
+threaded test). Idempotent job resubmissions return the existing job without
+consuming again. When a cap is configured, over-quota requests get `429` with
+`code: quota_exceeded`, a human message, `reset_at`, the plan, current
+usage/limits, and a `Retry-After` header. Quota is an API-layer control; the
+internal eval harness calls the engine directly and is not metered.
 
 ## Billing (Stripe, `backend/billing.py`)
 
