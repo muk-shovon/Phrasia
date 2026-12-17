@@ -1,0 +1,532 @@
+{
+  "run_at": "2026-12-16T06:18:52.073212+00:00",
+  "config": "configs/baseline.yaml",
+  "provider_mode": "local",
+  "split": "dev",
+  "rows": 40,
+  "row_ids": [
+    "ai-fixture-academic_abstract",
+    "ai-fixture-business",
+    "ai-fixture-health",
+    "ai-fixture-history",
+    "ai-fixture-nature",
+    "ai-fixture-product_copy",
+    "ai-fixture-science",
+    "ai-fixture-technology",
+    "ai-fixture-travel",
+    "ai-sample-01",
+    "ai-sample-02",
+    "ai-sample-04",
+    "ai-sample-05",
+    "ai-sample-06",
+    "ai-sample-07",
+    "ai-sample-08",
+    "ai-sample-09",
+    "ai-sample-10",
+    "hum-curated-blog-01",
+    "hum-curated-blog-02",
+    "hum-curated-blog-03",
+    "hum-curated-email-02",
+    "hum-curated-nonnative-01",
+    "hum-curated-nonnative-02",
+    "hum-curated-nonnative-03",
+    "hum-fixture-academic",
+    "hum-fixture-bullets",
+    "hum-fixture-business",
+    "hum-fixture-casual",
+    "hum-fixture-protected",
+    "hum-fixture-punctuation",
+    "hum-fixture-remote_work",
+    "hum-gut-federalist-long-01",
+    "hum-gut-federalist-long-02",
+    "hum-gut-federalist-long-03",
+    "hum-gut-federalist-long-04",
+    "hum-gut-federalist-medium-02",
+    "hum-gut-federalist-medium-03",
+    "hum-gut-federalist-medium-04",
+    "hum-gut-federalist-medium-05"
+  ],
+  "levels": [
+    {
+      "level": 1,
+      "label": "Minimal",
+      "configured_shipped": true,
+      "recommended_shipped": true,
+      "recommendation": "ship",
+      "targets": {
+        "max_sentences_restructured_pct": 0.0,
+        "lexical_substitution_rate": 0.01,
+        "clause_reordering": "none",
+        "burstiness_target_cv": 0.15,
+        "meaning_damage_threshold": 0.02,
+        "min_fact_recall": 0.98
+      },
+      "measured": {
+        "restructured_rate": 0.0,
+        "substitution_rate": 0.0,
+        "burstiness_cv": 0.2617,
+        "change_share": 0.0,
+        "fact_recall": 1.0,
+        "fact_recall_ci": [
+          0.999,
+          1.0
+        ],
+        "facts_checked": 31,
+        "meaning_damage": 0.0,
+        "meaning_damage_ci": [
+          0.0,
+          0.001
+        ],
+        "hard_rate": 0.0,
+        "soft_rate": 0.0,
+        "latency_ms_p50": 62.4,
+        "latency_ms_p95": 1047.115,
+        "rows": 40,
+        "hard_codes": []
+      }
+    },
+    {
+      "level": 2,
+      "label": "Light copyedit",
+      "configured_shipped": true,
+      "recommended_shipped": true,
+      "recommendation": "ship",
+      "targets": {
+        "max_sentences_restructured_pct": 10.0,
+        "lexical_substitution_rate": 0.03,
+        "clause_reordering": "none",
+        "burstiness_target_cv": 0.18,
+        "meaning_damage_threshold": 0.02,
+        "min_fact_recall": 0.98
+      },
+      "measured": {
+        "restructured_rate": 0.0289,
+        "substitution_rate": 0.0011,
+        "burstiness_cv": 0.2639,
+        "change_share": 0.0038,
+        "fact_recall": 0.999,
+        "fact_recall_ci": [
+          0.996,
+          1.0
+        ],
+        "facts_checked": 31,
+        "meaning_damage": 0.001,
+        "meaning_damage_ci": [
+          0.0,
+          0.004
+        ],
+        "hard_rate": 0.025,
+        "soft_rate": 0.025,
+        "latency_ms_p50": 63.95,
+        "latency_ms_p95": 1072.97,
+        "rows": 40,
+        "hard_codes": [
+          "missing_negation",
+          "missing_quantifier"
+        ]
+      }
+    },
+    {
+      "level": 3,
+      "label": "Clear",
+      "configured_shipped": true,
+      "recommended_shipped": true,
+      "recommendation": "ship",
+      "targets": {
+        "max_sentences_restructured_pct": 25.0,
+        "lexical_substitution_rate": 0.05,
+        "clause_reordering": "none",
+        "burstiness_target_cv": 0.22,
+        "meaning_damage_threshold": 0.02,
+        "min_fact_recall": 0.98
+      },
+      "measured": {
+        "restructured_rate": 0.075,
+        "substitution_rate": 0.0205,
+        "burstiness_cv": 0.2674,
+        "change_share": 0.0264,
+        "fact_recall": 0.998,
+        "fact_recall_ci": [
+          0.996,
+          1.0
+        ],
+        "facts_checked": 31,
+        "meaning_damage": 0.002,
+        "meaning_damage_ci": [
+          0.0,
+          0.004
+        ],
+        "hard_rate": 0.05,
+        "soft_rate": 0.15,
+        "latency_ms_p50": 63.7,
+        "latency_ms_p95": 1076.365,
+        "rows": 40,
+        "hard_codes": [
+          "missing_negation",
+          "missing_quantifier"
+        ]
+      }
+    },
+    {
+      "level": 4,
+      "label": "Natural",
+      "configured_shipped": true,
+      "recommended_shipped": true,
+      "recommendation": "ship",
+      "targets": {
+        "max_sentences_restructured_pct": 40.0,
+        "lexical_substitution_rate": 0.08,
+        "clause_reordering": "limited",
+        "burstiness_target_cv": 0.26,
+        "meaning_damage_threshold": 0.02,
+        "min_fact_recall": 0.97
+      },
+      "measured": {
+        "restructured_rate": 0.1323,
+        "substitution_rate": 0.0228,
+        "burstiness_cv": 0.2699,
+        "change_share": 0.0426,
+        "fact_recall": 0.998,
+        "fact_recall_ci": [
+          0.996,
+          1.0
+        ],
+        "facts_checked": 31,
+        "meaning_damage": 0.002,
+        "meaning_damage_ci": [
+          0.0,
+          0.004
+        ],
+        "hard_rate": 0.05,
+        "soft_rate": 0.175,
+        "latency_ms_p50": 64.05,
+        "latency_ms_p95": 1067.28,
+        "rows": 40,
+        "hard_codes": [
+          "missing_negation",
+          "missing_quantifier"
+        ]
+      }
+    },
+    {
+      "level": 5,
+      "label": "Standard",
+      "configured_shipped": true,
+      "recommended_shipped": true,
+      "recommendation": "ship",
+      "targets": {
+        "max_sentences_restructured_pct": 55.0,
+        "lexical_substitution_rate": 0.1,
+        "clause_reordering": "limited",
+        "burstiness_target_cv": 0.3,
+        "meaning_damage_threshold": 0.02,
+        "min_fact_recall": 0.97
+      },
+      "measured": {
+        "restructured_rate": 0.2199,
+        "substitution_rate": 0.037,
+        "burstiness_cv": 0.2732,
+        "change_share": 0.0668,
+        "fact_recall": 0.998,
+        "fact_recall_ci": [
+          0.996,
+          1.0
+        ],
+        "facts_checked": 31,
+        "meaning_damage": 0.002,
+        "meaning_damage_ci": [
+          0.0,
+          0.004
+        ],
+        "hard_rate": 0.05,
+        "soft_rate": 0.275,
+        "latency_ms_p50": 65.15,
+        "latency_ms_p95": 1071.69,
+        "rows": 40,
+        "hard_codes": [
+          "missing_negation",
+          "missing_quantifier"
+        ]
+      }
+    },
+    {
+      "level": 6,
+      "label": "Rewrite",
+      "configured_shipped": true,
+      "recommended_shipped": true,
+      "recommendation": "ship",
+      "targets": {
+        "max_sentences_restructured_pct": 70.0,
+        "lexical_substitution_rate": 0.14,
+        "clause_reordering": "limited",
+        "burstiness_target_cv": 0.34,
+        "meaning_damage_threshold": 0.03,
+        "min_fact_recall": 0.97
+      },
+      "measured": {
+        "restructured_rate": 0.2525,
+        "substitution_rate": 0.0514,
+        "burstiness_cv": 0.2751,
+        "change_share": 0.0841,
+        "fact_recall": 0.998,
+        "fact_recall_ci": [
+          0.994,
+          1.0
+        ],
+        "facts_checked": 31,
+        "meaning_damage": 0.002,
+        "meaning_damage_ci": [
+          0.0,
+          0.006
+        ],
+        "hard_rate": 0.05,
+        "soft_rate": 0.375,
+        "latency_ms_p50": 68.35,
+        "latency_ms_p95": 1112.485,
+        "rows": 40,
+        "hard_codes": [
+          "missing_negation",
+          "missing_quantifier"
+        ]
+      }
+    },
+    {
+      "level": 7,
+      "label": "Strong",
+      "configured_shipped": true,
+      "recommended_shipped": true,
+      "recommendation": "ship",
+      "targets": {
+        "max_sentences_restructured_pct": 80.0,
+        "lexical_substitution_rate": 0.18,
+        "clause_reordering": "allowed",
+        "burstiness_target_cv": 0.38,
+        "meaning_damage_threshold": 0.03,
+        "min_fact_recall": 0.96
+      },
+      "measured": {
+        "restructured_rate": 0.3453,
+        "substitution_rate": 0.0538,
+        "burstiness_cv": 0.2895,
+        "change_share": 0.09,
+        "fact_recall": 0.998,
+        "fact_recall_ci": [
+          0.994,
+          1.0
+        ],
+        "facts_checked": 31,
+        "meaning_damage": 0.002,
+        "meaning_damage_ci": [
+          0.0,
+          0.006
+        ],
+        "hard_rate": 0.05,
+        "soft_rate": 0.5,
+        "latency_ms_p50": 74.7,
+        "latency_ms_p95": 1308.575,
+        "rows": 40,
+        "hard_codes": [
+          "missing_negation",
+          "missing_quantifier"
+        ]
+      }
+    },
+    {
+      "level": 8,
+      "label": "Deep",
+      "configured_shipped": true,
+      "recommended_shipped": true,
+      "recommendation": "ship",
+      "targets": {
+        "max_sentences_restructured_pct": 90.0,
+        "lexical_substitution_rate": 0.22,
+        "clause_reordering": "allowed",
+        "burstiness_target_cv": 0.42,
+        "meaning_damage_threshold": 0.03,
+        "min_fact_recall": 0.96
+      },
+      "measured": {
+        "restructured_rate": 0.3895,
+        "substitution_rate": 0.0468,
+        "burstiness_cv": 0.2977,
+        "change_share": 0.0856,
+        "fact_recall": 0.998,
+        "fact_recall_ci": [
+          0.994,
+          1.0
+        ],
+        "facts_checked": 31,
+        "meaning_damage": 0.002,
+        "meaning_damage_ci": [
+          0.0,
+          0.006
+        ],
+        "hard_rate": 0.05,
+        "soft_rate": 0.575,
+        "latency_ms_p50": 74.85,
+        "latency_ms_p95": 1317.23,
+        "rows": 40,
+        "hard_codes": [
+          "missing_negation",
+          "missing_quantifier"
+        ]
+      }
+    },
+    {
+      "level": 9,
+      "label": "Maximum",
+      "configured_shipped": false,
+      "recommended_shipped": false,
+      "recommendation": "local curve passes but the Groq path is unmeasured at this level",
+      "targets": {
+        "max_sentences_restructured_pct": 100.0,
+        "lexical_substitution_rate": 0.28,
+        "clause_reordering": "allowed",
+        "burstiness_target_cv": 0.46,
+        "meaning_damage_threshold": 0.03,
+        "min_fact_recall": 0.96
+      },
+      "measured": {
+        "restructured_rate": 0.4428,
+        "substitution_rate": 0.0526,
+        "burstiness_cv": 0.3031,
+        "change_share": 0.0947,
+        "fact_recall": 0.997,
+        "fact_recall_ci": [
+          0.994,
+          1.0
+        ],
+        "facts_checked": 31,
+        "meaning_damage": 0.003,
+        "meaning_damage_ci": [
+          0.0,
+          0.006
+        ],
+        "hard_rate": 0.075,
+        "soft_rate": 0.575,
+        "latency_ms_p50": 74.45,
+        "latency_ms_p95": 1328.19,
+        "rows": 40,
+        "hard_codes": [
+          "missing_negation",
+          "missing_quantifier"
+        ]
+      }
+    },
+    {
+      "level": 10,
+      "label": "Experimental",
+      "configured_shipped": false,
+      "recommended_shipped": false,
+      "recommendation": "no measurable change over level 9; local curve passes but the Groq path is unmeasured at this level",
+      "targets": {
+        "max_sentences_restructured_pct": 100.0,
+        "lexical_substitution_rate": 0.34,
+        "clause_reordering": "allowed",
+        "burstiness_target_cv": 0.5,
+        "meaning_damage_threshold": 0.03,
+        "min_fact_recall": 0.96
+      },
+      "measured": {
+        "restructured_rate": 0.4428,
+        "substitution_rate": 0.0526,
+        "burstiness_cv": 0.3031,
+        "change_share": 0.0947,
+        "fact_recall": 0.997,
+        "fact_recall_ci": [
+          0.994,
+          1.0
+        ],
+        "facts_checked": 31,
+        "meaning_damage": 0.003,
+        "meaning_damage_ci": [
+          0.0,
+          0.006
+        ],
+        "hard_rate": 0.075,
+        "soft_rate": 0.575,
+        "latency_ms_p50": 75.6,
+        "latency_ms_p95": 1326.475,
+        "rows": 40,
+        "hard_codes": [
+          "missing_negation",
+          "missing_quantifier"
+        ]
+      }
+    }
+  ],
+  "monotonicity": {
+    "restructured_rate": {
+      "label": "restructured rate",
+      "passed": true,
+      "drops": [],
+      "values": [
+        0.0,
+        0.0289,
+        0.075,
+        0.1323,
+        0.2199,
+        0.2525,
+        0.3453,
+        0.3895,
+        0.4428,
+        0.4428
+      ]
+    },
+    "substitution_rate": {
+      "label": "lexical substitution",
+      "passed": true,
+      "drops": [],
+      "values": [
+        0.0,
+        0.0011,
+        0.0205,
+        0.0228,
+        0.037,
+        0.0514,
+        0.0538,
+        0.0468,
+        0.0526,
+        0.0526
+      ]
+    },
+    "burstiness_cv": {
+      "label": "burstiness CV",
+      "passed": true,
+      "drops": [],
+      "values": [
+        0.2617,
+        0.2639,
+        0.2674,
+        0.2699,
+        0.2732,
+        0.2751,
+        0.2895,
+        0.2977,
+        0.3031,
+        0.3031
+      ]
+    },
+    "passed": true
+  },
+  "configured_shipped": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+  ],
+  "recommended_shipped": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8
+  ]
+}

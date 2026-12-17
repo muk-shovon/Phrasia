@@ -1,0 +1,87 @@
+{
+  "run_at": "2026-12-16T06:17:10.064976+00:00",
+  "provider_requested": "local",
+  "actual_modes": [
+    "rule"
+  ],
+  "level": 5,
+  "split": "dev",
+  "source_rows": 180,
+  "documents": [
+    {
+      "target_words": 1000,
+      "actual_words": 1009,
+      "samples_ms": [
+        1483.7
+      ],
+      "median_ms": 1483.7,
+      "p95_ms": 1483.7,
+      "chunks": null,
+      "output_words": 935,
+      "fact_recall": 1.0,
+      "hard": 0,
+      "soft": 3,
+      "actual_mode": "rule",
+      "models": [
+        "openai/gpt-oss-120b"
+      ],
+      "usage": {
+        "calls": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "models": []
+      }
+    },
+    {
+      "target_words": 3000,
+      "actual_words": 3010,
+      "samples_ms": [
+        4343.2
+      ],
+      "median_ms": 4343.2,
+      "p95_ms": 4343.2,
+      "chunks": 3,
+      "output_words": 2933,
+      "fact_recall": 1.0,
+      "hard": 0,
+      "soft": 3,
+      "actual_mode": "rule",
+      "models": [
+        "openai/gpt-oss-120b"
+      ],
+      "usage": {
+        "calls": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "models": []
+      }
+    },
+    {
+      "target_words": 5000,
+      "actual_words": 4996,
+      "samples_ms": [
+        6923.0
+      ],
+      "median_ms": 6923.0,
+      "p95_ms": 6923.0,
+      "chunks": 6,
+      "output_words": 4909,
+      "fact_recall": 0.9903,
+      "hard": 2,
+      "soft": 4,
+      "actual_mode": "rule",
+      "models": [
+        "openai/gpt-oss-120b"
+      ],
+      "usage": {
+        "calls": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "models": []
+      }
+    }
+  ]
+}

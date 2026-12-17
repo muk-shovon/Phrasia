@@ -1,0 +1,127 @@
+{
+  "meta": {
+    "run_at": "2026-12-17T04:14:28.447550+00:00",
+    "timestamp": "20261217T041428Z",
+    "label": "",
+    "config_sha256": "53d5b5c85972ae1d6d497ab360ec81d379de1b233a423cf4fcd85b02c4c7fa0d",
+    "config": {
+      "dataset": "eval/data/prompts.v1.jsonl",
+      "run": {
+        "label": "",
+        "seed": 12345,
+        "split": "dev",
+        "subset": "smoke",
+        "smoke_ids": [
+          "ai-fixture-nature",
+          "ai-fixture-product_copy",
+          "ai-fixture-academic_abstract",
+          "ai-sample-01",
+          "ai-sample-06",
+          "ai-sample-10",
+          "hum-fixture-academic",
+          "hum-fixture-protected",
+          "hum-gut-origin-short-01",
+          "hum-gut-pride-short-04",
+          "hum-gut-sherlock-short-08",
+          "hum-gut-souls-short-03",
+          "hum-gut-federalist-medium-03",
+          "hum-gut-origin-medium-01",
+          "hum-gut-pride-medium-01",
+          "hum-gut-souls-medium-01",
+          "hum-gut-wealth-medium-02",
+          "hum-gut-federalist-long-01",
+          "hum-gut-origin-long-02",
+          "hum-gut-pride-long-02"
+        ],
+        "ids": [],
+        "limit": null,
+        "tone": "neutral",
+        "strength": "standard",
+        "purpose": "general",
+        "variation": 0,
+        "level": null,
+        "allow_unshipped_level": false,
+        "progress_every": 5
+      },
+      "provider": {
+        "mode": "local"
+      },
+      "rewrite": {
+        "candidates": 1,
+        "max_provider_calls": null,
+        "rerank": null
+      },
+      "metrics": {
+        "proxy_pass_threshold": 40.0,
+        "external_detectors": [],
+        "semantic": {
+          "embedding_url": null,
+          "nli_url": null,
+          "timeout_seconds": 20,
+          "lexical_similarity": true
+        },
+        "bootstrap": {
+          "iterations": 500,
+          "confidence": 0.95
+        },
+        "style_signal": {
+          "enabled": true,
+          "threshold": 0.5,
+          "bootstrap_iterations": 500
+        }
+      },
+      "pricing": {
+        "input_usd_per_million": 0.0,
+        "output_usd_per_million": 0.0
+      },
+      "gate": {
+        "max_hard_violation_rate": 0.1,
+        "max_soft_violation_rate": 0.65,
+        "min_fact_recall": 0.9,
+        "max_error_rate": 0.0,
+        "max_hard_violation_increase": 0.0,
+        "min_fact_recall_delta": -0.02,
+        "max_soft_violation_increase": 0.05,
+        "max_error_increase": 0.05,
+        "max_grammar_error_delta_increase": 0.05
+      },
+      "label": "ci-smoke"
+    },
+    "dataset": "D:\\GitHub\\Phrasia\\eval\\data\\prompts.v1.jsonl",
+    "dataset_sha256": "8b720526b3a6614bd47c7c04dc052c9d2e9f5a23b24cb020877a736dad7b6451",
+    "git_sha": "12a4cb37d8571f2bef45ff6c5d6ab034de4dbc41",
+    "seed": 12345,
+    "provider_mode": "local",
+    "provider_available": {
+      "groq_configured": true,
+      "groq_models": [
+        "openai/gpt-oss-120b",
+        "qwen/qwen3.8-27b",
+        "openai/gpt-oss-20b"
+      ],
+      "groq_disabled": false
+    }
+  },
+  "ids": [
+    "ai-fixture-academic_abstract",
+    "ai-fixture-nature",
+    "ai-fixture-product_copy",
+    "ai-sample-01",
+    "ai-sample-06",
+    "ai-sample-10",
+    "hum-fixture-academic",
+    "hum-fixture-protected",
+    "hum-gut-federalist-long-01",
+    "hum-gut-federalist-medium-03",
+    "hum-gut-origin-long-02",
+    "hum-gut-origin-medium-01",
+    "hum-gut-origin-short-01",
+    "hum-gut-pride-long-02",
+    "hum-gut-pride-medium-01",
+    "hum-gut-pride-short-04",
+    "hum-gut-sherlock-short-08",
+    "hum-gut-souls-medium-01",
+    "hum-gut-souls-short-03",
+    "hum-gut-wealth-medium-02"
+  ]
+}

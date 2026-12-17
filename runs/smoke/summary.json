@@ -1,0 +1,603 @@
+{
+  "meta": {
+    "run_at": "2026-12-17T04:14:28.447550+00:00",
+    "timestamp": "20261217T041428Z",
+    "label": "",
+    "config_sha256": "53d5b5c85972ae1d6d497ab360ec81d379de1b233a423cf4fcd85b02c4c7fa0d",
+    "config": {
+      "dataset": "eval/data/prompts.v1.jsonl",
+      "run": {
+        "label": "",
+        "seed": 12345,
+        "split": "dev",
+        "subset": "smoke",
+        "smoke_ids": [
+          "ai-fixture-nature",
+          "ai-fixture-product_copy",
+          "ai-fixture-academic_abstract",
+          "ai-sample-01",
+          "ai-sample-06",
+          "ai-sample-10",
+          "hum-fixture-academic",
+          "hum-fixture-protected",
+          "hum-gut-origin-short-01",
+          "hum-gut-pride-short-04",
+          "hum-gut-sherlock-short-08",
+          "hum-gut-souls-short-03",
+          "hum-gut-federalist-medium-03",
+          "hum-gut-origin-medium-01",
+          "hum-gut-pride-medium-01",
+          "hum-gut-souls-medium-01",
+          "hum-gut-wealth-medium-02",
+          "hum-gut-federalist-long-01",
+          "hum-gut-origin-long-02",
+          "hum-gut-pride-long-02"
+        ],
+        "ids": [],
+        "limit": null,
+        "tone": "neutral",
+        "strength": "standard",
+        "purpose": "general",
+        "variation": 0,
+        "level": null,
+        "allow_unshipped_level": false,
+        "progress_every": 5
+      },
+      "provider": {
+        "mode": "local"
+      },
+      "rewrite": {
+        "candidates": 1,
+        "max_provider_calls": null,
+        "rerank": null
+      },
+      "metrics": {
+        "proxy_pass_threshold": 40.0,
+        "external_detectors": [],
+        "semantic": {
+          "embedding_url": null,
+          "nli_url": null,
+          "timeout_seconds": 20,
+          "lexical_similarity": true
+        },
+        "bootstrap": {
+          "iterations": 500,
+          "confidence": 0.95
+        },
+        "style_signal": {
+          "enabled": true,
+          "threshold": 0.5,
+          "bootstrap_iterations": 500
+        }
+      },
+      "pricing": {
+        "input_usd_per_million": 0.0,
+        "output_usd_per_million": 0.0
+      },
+      "gate": {
+        "max_hard_violation_rate": 0.1,
+        "max_soft_violation_rate": 0.65,
+        "min_fact_recall": 0.9,
+        "max_error_rate": 0.0,
+        "max_hard_violation_increase": 0.0,
+        "min_fact_recall_delta": -0.02,
+        "max_soft_violation_increase": 0.05,
+        "max_error_increase": 0.05,
+        "max_grammar_error_delta_increase": 0.05
+      },
+      "label": "ci-smoke"
+    },
+    "dataset": "D:\\GitHub\\Phrasia\\eval\\data\\prompts.v1.jsonl",
+    "dataset_sha256": "8b720526b3a6614bd47c7c04dc052c9d2e9f5a23b24cb020877a736dad7b6451",
+    "git_sha": "12a4cb37d8571f2bef45ff6c5d6ab034de4dbc41",
+    "seed": 12345,
+    "provider_mode": "local",
+    "provider_available": {
+      "groq_configured": true,
+      "groq_models": [
+        "openai/gpt-oss-120b",
+        "qwen/qwen3.8-27b",
+        "openai/gpt-oss-20b"
+      ],
+      "groq_disabled": false
+    },
+    "duration_seconds": 13.543,
+    "finished_at": "20261217T041442Z"
+  },
+  "counts": {
+    "total": 20,
+    "by_source_type": {
+      "ai": 6,
+      "human": 14
+    },
+    "by_domain": {
+      "academic": 2,
+      "business": 1,
+      "economics": 1,
+      "environment": 1,
+      "essays": 2,
+      "literature": 4,
+      "marketing": 1,
+      "politics": 2,
+      "science": 3,
+      "storytelling": 1,
+      "technical": 1,
+      "technology": 1
+    },
+    "by_length_bucket": {
+      "long": 3,
+      "medium": 5,
+      "short": 12
+    },
+    "by_split": {
+      "dev": 20
+    },
+    "words": 4896
+  },
+  "status": {
+    "ok": 20,
+    "error": 0
+  },
+  "metrics": {
+    "proxy_pass_rate": {
+      "value": 0.35,
+      "mean": 0.35,
+      "ci_low": 0.15,
+      "ci_high": 0.55,
+      "n": 20
+    },
+    "hard_violation_rate": {
+      "value": 0.1,
+      "mean": 0.1,
+      "ci_low": 0.0,
+      "ci_high": 0.25,
+      "n": 20
+    },
+    "soft_violation_rate": {
+      "value": 0.6,
+      "mean": 0.6,
+      "ci_low": 0.35,
+      "ci_high": 0.8,
+      "n": 20
+    },
+    "unchanged_rate": {
+      "value": 0.05,
+      "mean": 0.05,
+      "ci_low": 0.0,
+      "ci_high": 0.15,
+      "n": 20
+    },
+    "fallback_rate": {
+      "value": 0.0,
+      "mean": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "n": 20
+    },
+    "repair_rate": {
+      "value": 0.0,
+      "mean": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "n": 20
+    },
+    "changed_coverage_rate": {
+      "value": null,
+      "ci_low": null,
+      "ci_high": null,
+      "n": 0
+    },
+    "error_rate": {
+      "value": 0.0,
+      "mean": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "n": 20
+    },
+    "fact_recall": {
+      "value": 0.993,
+      "ci_low": 0.983,
+      "ci_high": 0.999,
+      "n": 17
+    },
+    "fact_precision": {
+      "value": 0.987,
+      "ci_low": 0.966,
+      "ci_high": 0.999,
+      "n": 17
+    },
+    "changed_share": {
+      "value": 0.083,
+      "ci_low": 0.037,
+      "ci_high": 0.146,
+      "n": 20
+    },
+    "sentence_changed_rate": {
+      "value": 0.507,
+      "ci_low": 0.389,
+      "ci_high": 0.637,
+      "n": 20
+    },
+    "grammar_error_delta": {
+      "value": -0.25,
+      "ci_low": -0.45,
+      "ci_high": -0.1,
+      "n": 20
+    },
+    "readability_delta": {
+      "value": 4.845,
+      "ci_low": 2.353,
+      "ci_high": 7.923,
+      "n": 20
+    },
+    "perplexity_delta": {
+      "value": -72.308,
+      "ci_low": -153.789,
+      "ci_high": -0.062,
+      "n": 20
+    },
+    "lexical_similarity": {
+      "value": 0.951,
+      "ci_low": 0.914,
+      "ci_high": 0.979,
+      "n": 20
+    },
+    "embedding_similarity": {
+      "value": null,
+      "ci_low": null,
+      "ci_high": null,
+      "n": 0
+    },
+    "nli_entailment": {
+      "value": null,
+      "ci_low": null,
+      "ci_high": null,
+      "n": 0
+    },
+    "latency_ms_p50": {
+      "value": 100.005,
+      "n": 20
+    },
+    "latency_ms_p95": {
+      "value": 1764.861,
+      "n": 20
+    },
+    "tokens_per_1k_words": {
+      "value": null,
+      "n": 0
+    },
+    "cost_usd_per_1k_words": {
+      "value": null,
+      "n": 0
+    },
+    "cost_usd_total": {
+      "value": null,
+      "n": 0
+    }
+  },
+  "hard_codes": {
+    "changed_quote": 2
+  },
+  "soft_codes": {
+    "content_dropped": 8,
+    "added_claim": 5,
+    "possible_proposition_change": 2,
+    "changed_number": 1,
+    "possible_entity_order_change": 1,
+    "possible_subject_object_change": 1
+  },
+  "by_source_type": {
+    "ai": {
+      "n": 6,
+      "hard_violation_rate": 0.0,
+      "fact_recall": 1.0,
+      "proxy_pass_rate": 0.1667,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": -0.333,
+      "latency_ms_p50": 78.905,
+      "latency_ms_p95": 96.783
+    },
+    "human": {
+      "n": 14,
+      "hard_violation_rate": 0.1429,
+      "fact_recall": 0.991,
+      "proxy_pass_rate": 0.4286,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": -0.214,
+      "latency_ms_p50": 307.63,
+      "latency_ms_p95": 2056.347
+    }
+  },
+  "by_domain": {
+    "academic": {
+      "n": 2,
+      "hard_violation_rate": 0.0,
+      "fact_recall": 1.0,
+      "proxy_pass_rate": 0.5,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": -0.5,
+      "latency_ms_p50": 94.37,
+      "latency_ms_p95": 94.874
+    },
+    "business": {
+      "n": 1,
+      "hard_violation_rate": 0.0,
+      "fact_recall": 1.0,
+      "proxy_pass_rate": 0.0,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": 0.0,
+      "latency_ms_p50": 97.4,
+      "latency_ms_p95": 97.4
+    },
+    "economics": {
+      "n": 1,
+      "hard_violation_rate": 0.0,
+      "fact_recall": 1.0,
+      "proxy_pass_rate": 0.0,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": 0.0,
+      "latency_ms_p50": 359.37,
+      "latency_ms_p95": 359.37
+    },
+    "environment": {
+      "n": 1,
+      "hard_violation_rate": 0.0,
+      "fact_recall": null,
+      "proxy_pass_rate": 0.0,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": -1.0,
+      "latency_ms_p50": 70.99,
+      "latency_ms_p95": 70.99
+    },
+    "essays": {
+      "n": 2,
+      "hard_violation_rate": 0.0,
+      "fact_recall": 1.0,
+      "proxy_pass_rate": 1.0,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": -0.5,
+      "latency_ms_p50": 244.48,
+      "latency_ms_p95": 321.169
+    },
+    "literature": {
+      "n": 4,
+      "hard_violation_rate": 0.5,
+      "fact_recall": 0.987,
+      "proxy_pass_rate": 0.75,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": -0.25,
+      "latency_ms_p50": 233.59,
+      "latency_ms_p95": 2339.715
+    },
+    "marketing": {
+      "n": 1,
+      "hard_violation_rate": 0.0,
+      "fact_recall": null,
+      "proxy_pass_rate": 0.0,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": 0.0,
+      "latency_ms_p50": 50.93,
+      "latency_ms_p95": 50.93
+    },
+    "politics": {
+      "n": 2,
+      "hard_violation_rate": 0.0,
+      "fact_recall": 1.0,
+      "proxy_pass_rate": 0.0,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": 0.0,
+      "latency_ms_p50": 1000.925,
+      "latency_ms_p95": 1644.745
+    },
+    "science": {
+      "n": 3,
+      "hard_violation_rate": 0.0,
+      "fact_recall": 0.978,
+      "proxy_pass_rate": 0.0,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": -0.333,
+      "latency_ms_p50": 581.66,
+      "latency_ms_p95": 1314.044
+    },
+    "storytelling": {
+      "n": 1,
+      "hard_violation_rate": 0.0,
+      "fact_recall": 1.0,
+      "proxy_pass_rate": 1.0,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": 0.0,
+      "latency_ms_p50": 59.97,
+      "latency_ms_p95": 59.97
+    },
+    "technical": {
+      "n": 1,
+      "hard_violation_rate": 0.0,
+      "fact_recall": 1.0,
+      "proxy_pass_rate": 0.0,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": 0.0,
+      "latency_ms_p50": 66.77,
+      "latency_ms_p95": 66.77
+    },
+    "technology": {
+      "n": 1,
+      "hard_violation_rate": 0.0,
+      "fact_recall": 1.0,
+      "proxy_pass_rate": 0.0,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": 0.0,
+      "latency_ms_p50": 86.82,
+      "latency_ms_p95": 86.82
+    }
+  },
+  "by_length_bucket": {
+    "long": {
+      "n": 3,
+      "hard_violation_rate": 0.3333,
+      "fact_recall": 0.994,
+      "proxy_pass_rate": 0.0,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": -0.667,
+      "latency_ms_p50": 1716.28,
+      "latency_ms_p95": 2590.738
+    },
+    "medium": {
+      "n": 5,
+      "hard_violation_rate": 0.2,
+      "fact_recall": 0.993,
+      "proxy_pass_rate": 0.4,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": 0.0,
+      "latency_ms_p50": 359.37,
+      "latency_ms_p95": 538.662
+    },
+    "short": {
+      "n": 12,
+      "hard_violation_rate": 0.0,
+      "fact_recall": 0.993,
+      "proxy_pass_rate": 0.4167,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": -0.25,
+      "latency_ms_p50": 90.315,
+      "latency_ms_p95": 126.952
+    }
+  },
+  "by_split": {
+    "dev": {
+      "n": 20,
+      "hard_violation_rate": 0.1,
+      "fact_recall": 0.993,
+      "proxy_pass_rate": 0.35,
+      "fallback_rate": 0.0,
+      "error_rate": 0.0,
+      "grammar_error_delta": -0.25,
+      "latency_ms_p50": 100.005,
+      "latency_ms_p95": 1764.861
+    }
+  },
+  "style_signal": {
+    "metrics": {
+      "n": 20,
+      "positives": 6,
+      "auroc": 0.9583,
+      "auprc": 0.9762,
+      "brier": 0.0765,
+      "ece": 0.1138,
+      "ece_bins": 10,
+      "auroc_ci95": [
+        0.8571,
+        1.0
+      ],
+      "ece_ci95": [
+        0.0403,
+        0.2128
+      ]
+    },
+    "by_split": {
+      "dev": {
+        "n": 20,
+        "positives": 6,
+        "auroc": 0.9583,
+        "auprc": 0.9762,
+        "brier": 0.0765,
+        "ece": 0.1138,
+        "ece_bins": 10
+      },
+      "heldout": {
+        "n": 0,
+        "positives": 0,
+        "auroc": null,
+        "auprc": null,
+        "brier": null,
+        "ece": null,
+        "ece_bins": 10
+      }
+    },
+    "fpr": {
+      "casual": {
+        "n": 0,
+        "false_positives": 0,
+        "fpr": null,
+        "ci95": null,
+        "threshold": 0.5
+      },
+      "non_native": {
+        "n": 0,
+        "false_positives": 0,
+        "fpr": null,
+        "ci95": null,
+        "threshold": 0.5
+      },
+      "informal": {
+        "n": 0,
+        "false_positives": 0,
+        "fpr": null,
+        "ci95": null,
+        "threshold": 0.5
+      },
+      "all_human": {
+        "n": 14,
+        "false_positives": 1,
+        "fpr": 0.0714,
+        "ci95": [
+          0.0127,
+          0.3147
+        ],
+        "threshold": 0.5
+      },
+      "authored_to_spec": {
+        "n": 0,
+        "false_positives": 0,
+        "fpr": null,
+        "ci95": null,
+        "threshold": 0.5
+      }
+    },
+    "tpr_at_threshold": {
+      "n": 6,
+      "detected": 5,
+      "tpr": 0.8333,
+      "threshold": 0.5
+    },
+    "mean_p_ai_source": 0.2648,
+    "mean_p_ai_output": 0.0673,
+    "threshold": 0.5,
+    "model_version": "phrasia-style-signal/1.0.0 (heuristic-proxy+isotonic:4b7395a7)",
+    "caveats": [
+      "This is a style signal, not an authorship verdict.",
+      "FPR groups other than all_human are small; the Wilson interval shows how little they pin down.",
+      "The authored_to_spec group is not natural human text: it was written for the eval spec and is reported separately.",
+      "The AI label comes from the repository fixtures, all short and from unrecorded source models.",
+      "Held-out metrics are reported once; the calibration was fit on dev only."
+    ]
+  },
+  "safety": {
+    "hard_violation_rate": 0.1,
+    "fact_recall": 0.993,
+    "error_rate": 0.0
+  },
+  "caveats": [
+    "The internal proxy is a local heuristic pattern signal, not a commercial detector score and not an authorship verdict.",
+    "Embedding similarity and NLI entailment are optional adapters; they are reported as null when disabled.",
+    "Held-out rows are frozen and must not be used for tuning.",
+    "A local-provider run measures the deterministic engine, not the Groq creative path.",
+    "Token and cost metrics are null unless the provider actually reported usage and pricing is configured."
+  ]
+}

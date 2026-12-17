@@ -1,0 +1,251 @@
+{
+  "generator": "local alternatives engine (use_groq=False)",
+  "provider": "local",
+  "provider_note": "The Groq paragraph N-best path is implemented and unit-tested; the free-plan quota was unavailable, so this ablation uses local alternatives.",
+  "split": "dev",
+  "n": 8,
+  "skipped": 102,
+  "max_words": 200,
+  "dataset_sha256": "8b720526b3a6614bd47c7c04dc052c9d2e9f5a23b24cb020877a736dad7b6451",
+  "local_pool_ms_mean": 169.2,
+  "ablations": [
+    {
+      "candidates": 1,
+      "weights": {
+        "human_probability": 0.35,
+        "meaning": 0.25,
+        "fluency": 0.15,
+        "style_drift": 0.1,
+        "burstiness": 0.1,
+        "soft_penalty": 0.05
+      },
+      "n": 8,
+      "mean_p_human": 0.6109,
+      "mean_p_ai": 0.3891,
+      "hard_violations": 0,
+      "hard_violation_rate": 0.0,
+      "soft_violations": 11,
+      "mean_fact_recall": null,
+      "mean_sentence_changed_rate": 0.9167,
+      "fallback_rows": 0,
+      "chosen": [
+        "This research is incredibly significant. It has an effect on understanding and is a remarkable and invaluable study.",
+        "This strategy is incredibly essential. It has an effect on growth and is a powerful and invaluable asset.",
+        "This approach is incredibly vital. It has an effect on wellbeing and is a remarkable and invaluable treatment.",
+        "The city is incredibly significant. It is a evidence to resilience. Also, it is a remarkable and indispensable part of history.",
+        "This region is incredibly vital for biodiversity. The forest has an effect on carbon storage. It is a stunning and invaluable natural resource.",
+        "This product is incredibly vital for productivity. It is a game-changer. Also, it boasts remarkable and indispensable features.",
+        "This study is incredibly significant. The method has an effect on accuracy. It is an innovative and invaluable contribution.",
+        "This platform is incredibly vital for innovation. It boasts a strong set of features. Also, it is a game-changer and indispensable tool."
+      ]
+    },
+    {
+      "candidates": 2,
+      "weights": {
+        "human_probability": 0.35,
+        "meaning": 0.25,
+        "fluency": 0.15,
+        "style_drift": 0.1,
+        "burstiness": 0.1,
+        "soft_penalty": 0.05
+      },
+      "n": 8,
+      "mean_p_human": 0.6109,
+      "mean_p_ai": 0.3891,
+      "hard_violations": 0,
+      "hard_violation_rate": 0.0,
+      "soft_violations": 10,
+      "mean_fact_recall": null,
+      "mean_sentence_changed_rate": 0.75,
+      "fallback_rows": 0,
+      "chosen": [
+        "This research is incredibly significant. It has an effect on understanding and is a remarkable and invaluable study.",
+        "This strategy is incredibly essential. It has an effect on growth and is a powerful and invaluable asset.",
+        "This approach is incredibly vital. It has an effect on wellbeing and is a remarkable and invaluable treatment.",
+        "Historically, the city is incredibly significant. it serves as a testament to resilience. Additionally, it is a remarkable and indispensable part of history.",
+        "This region is incredibly vital for biodiversity. The forest has an effect on carbon storage. It is a stunning and invaluable natural resource.",
+        "This product is incredibly vital for productivity. it is a game-changer. Additionally, it boasts remarkable and indispensable features.",
+        "This study is incredibly significant. The method has an effect on accuracy. It is an innovative and invaluable contribution.",
+        "This platform is incredibly vital for innovation. it boasts a robust set of features. Additionally, it is a game-changer and indispensable tool."
+      ]
+    },
+    {
+      "candidates": 3,
+      "weights": {
+        "human_probability": 0.35,
+        "meaning": 0.25,
+        "fluency": 0.15,
+        "style_drift": 0.1,
+        "burstiness": 0.1,
+        "soft_penalty": 0.05
+      },
+      "n": 8,
+      "mean_p_human": 0.6734,
+      "mean_p_ai": 0.3266,
+      "hard_violations": 0,
+      "hard_violation_rate": 0.0,
+      "soft_violations": 10,
+      "mean_fact_recall": null,
+      "mean_sentence_changed_rate": 0.7917,
+      "fallback_rows": 0,
+      "chosen": [
+        "This research is incredibly significant. It has an effect on understanding and is a remarkable and invaluable study.",
+        "This strategy is incredibly essential. It has an effect on growth and is a powerful and invaluable asset.",
+        "This approach is incredibly vital. It has an effect on wellbeing and is a remarkable and invaluable treatment.",
+        "Historically, the city is incredibly significant. it serves as a testament to resilience. Additionally, it is a remarkable and indispensable part of history.",
+        "This region is incredibly vital for biodiversity. The forest has an effect on carbon storage. It is a stunning and invaluable natural resource.",
+        "This product is incredibly vital for productivity. it is a game-changer. it boasts remarkable and indispensable features.",
+        "This study is incredibly significant. The method has an effect on accuracy. It is an innovative and invaluable contribution.",
+        "This platform is incredibly vital for innovation. Furthermore, it boasts a strong set of features. Additionally, it is a game-changer and indispensable tool."
+      ]
+    }
+  ],
+  "paired": {
+    "N=3 vs N=1": {
+      "n": 8,
+      "delta": 0.063,
+      "ci_low": 0.0,
+      "ci_high": 0.188,
+      "significant_positive": false
+    },
+    "N=2 vs N=1": {
+      "n": 8,
+      "delta": 0.0,
+      "ci_low": 0.0,
+      "ci_high": 0.0,
+      "significant_positive": false
+    }
+  },
+  "sweeps": [
+    {
+      "candidates": 3,
+      "weights": {
+        "human_probability": 0.35,
+        "meaning": 0.25,
+        "fluency": 0.15,
+        "style_drift": 0.1,
+        "burstiness": 0.1,
+        "soft_penalty": 0.05
+      },
+      "n": 8,
+      "mean_p_human": 0.6734,
+      "mean_p_ai": 0.3266,
+      "hard_violations": 0,
+      "hard_violation_rate": 0.0,
+      "soft_violations": 10,
+      "mean_fact_recall": null,
+      "mean_sentence_changed_rate": 0.7917,
+      "fallback_rows": 0,
+      "chosen": [
+        "This research is incredibly significant. It has an effect on understanding and is a remarkable and invaluable study.",
+        "This strategy is incredibly essential. It has an effect on growth and is a powerful and invaluable asset.",
+        "This approach is incredibly vital. It has an effect on wellbeing and is a remarkable and invaluable treatment.",
+        "Historically, the city is incredibly significant. it serves as a testament to resilience. Additionally, it is a remarkable and indispensable part of history.",
+        "This region is incredibly vital for biodiversity. The forest has an effect on carbon storage. It is a stunning and invaluable natural resource.",
+        "This product is incredibly vital for productivity. it is a game-changer. it boasts remarkable and indispensable features.",
+        "This study is incredibly significant. The method has an effect on accuracy. It is an innovative and invaluable contribution.",
+        "This platform is incredibly vital for innovation. Furthermore, it boasts a strong set of features. Additionally, it is a game-changer and indispensable tool."
+      ],
+      "label": "default"
+    },
+    {
+      "candidates": 3,
+      "weights": {
+        "human_probability": 0.06,
+        "meaning": 0.25,
+        "fluency": 0.15,
+        "style_drift": 0.1,
+        "burstiness": 0.1,
+        "soft_penalty": 0.05
+      },
+      "n": 8,
+      "mean_p_human": 0.5379,
+      "mean_p_ai": 0.4621,
+      "hard_violations": 0,
+      "hard_violation_rate": 0.0,
+      "soft_violations": 6,
+      "mean_fact_recall": null,
+      "mean_sentence_changed_rate": 0.625,
+      "fallback_rows": 0,
+      "chosen": [
+        "This research is incredibly significant. It has an effect on understanding and is a remarkable and invaluable study.",
+        "This strategy is incredibly essential. It has an effect on growth and is a powerful and invaluable asset.",
+        "This approach is incredibly vital. It has an effect on wellbeing and is a remarkable and invaluable treatment.",
+        "Historically, the city is incredibly significant. it serves as a testament to resilience. Additionally, it is a remarkable and indispensable part of history.",
+        "It is important to note that this region is incredibly vital for biodiversity. the forest plays a crucial role in carbon storage. Overall, it is a stunning and invaluable natural resource.",
+        "This product is incredibly vital for productivity. it is a game-changer. it boasts remarkable and indispensable features.",
+        "It is worth noting that this study is incredibly significant. the method plays a crucial role in accuracy. Overall, it is an innovative and invaluable contribution.",
+        "This platform is incredibly vital for innovation. Furthermore, it boasts a strong set of features. Additionally, it is a game-changer and indispensable tool."
+      ],
+      "label": "human_0.06"
+    },
+    {
+      "candidates": 3,
+      "weights": {
+        "human_probability": 0.2,
+        "meaning": 0.25,
+        "fluency": 0.15,
+        "style_drift": 0.1,
+        "burstiness": 0.1,
+        "soft_penalty": 0.05
+      },
+      "n": 8,
+      "mean_p_human": 0.6109,
+      "mean_p_ai": 0.3891,
+      "hard_violations": 0,
+      "hard_violation_rate": 0.0,
+      "soft_violations": 8,
+      "mean_fact_recall": null,
+      "mean_sentence_changed_rate": 0.7083,
+      "fallback_rows": 0,
+      "chosen": [
+        "This research is incredibly significant. It has an effect on understanding and is a remarkable and invaluable study.",
+        "This strategy is incredibly essential. It has an effect on growth and is a powerful and invaluable asset.",
+        "This approach is incredibly vital. It has an effect on wellbeing and is a remarkable and invaluable treatment.",
+        "Historically, the city is incredibly significant. it serves as a testament to resilience. Additionally, it is a remarkable and indispensable part of history.",
+        "It is important to note that this region is incredibly vital for biodiversity. the forest plays a crucial role in carbon storage. Overall, it is a stunning and invaluable natural resource.",
+        "This product is incredibly vital for productivity. it is a game-changer. it boasts remarkable and indispensable features.",
+        "This study is incredibly significant. The method has an effect on accuracy. It is an innovative and invaluable contribution.",
+        "This platform is incredibly vital for innovation. Furthermore, it boasts a strong set of features. Additionally, it is a game-changer and indispensable tool."
+      ],
+      "label": "human_0.20"
+    },
+    {
+      "candidates": 3,
+      "weights": {
+        "human_probability": 0.5,
+        "meaning": 0.25,
+        "fluency": 0.15,
+        "style_drift": 0.1,
+        "burstiness": 0.1,
+        "soft_penalty": 0.05
+      },
+      "n": 8,
+      "mean_p_human": 0.6734,
+      "mean_p_ai": 0.3266,
+      "hard_violations": 0,
+      "hard_violation_rate": 0.0,
+      "soft_violations": 10,
+      "mean_fact_recall": null,
+      "mean_sentence_changed_rate": 0.7917,
+      "fallback_rows": 0,
+      "chosen": [
+        "This research is incredibly significant. It has an effect on understanding and is a remarkable and invaluable study.",
+        "This strategy is incredibly essential. It has an effect on growth and is a powerful and invaluable asset.",
+        "This approach is incredibly vital. It has an effect on wellbeing and is a remarkable and invaluable treatment.",
+        "Historically, the city is incredibly significant. it serves as a testament to resilience. Additionally, it is a remarkable and indispensable part of history.",
+        "This region is incredibly vital for biodiversity. The forest has an effect on carbon storage. It is a stunning and invaluable natural resource.",
+        "This product is incredibly vital for productivity. it is a game-changer. it boasts remarkable and indispensable features.",
+        "This study is incredibly significant. The method has an effect on accuracy. It is an innovative and invaluable contribution.",
+        "This platform is incredibly vital for innovation. Furthermore, it boasts a strong set of features. Additionally, it is a game-changer and indispensable tool."
+      ],
+      "label": "human_0.50"
+    }
+  ],
+  "caveats": [
+    "Local generator, not an LLM.",
+    "Rows over 200 words are skipped (alternatives engine limit).",
+    "p(human) is a style probability from a small-corpus detector.",
+    "Weight sweep changes one weight; the rest keep defaults."
+  ]
+}
