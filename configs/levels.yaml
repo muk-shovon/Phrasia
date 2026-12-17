@@ -1,0 +1,397 @@
+# Phrasia edit levels 1-10.
+#
+# Each level is an explicit edit contract, not a prompt adjective. The local
+# engine enforces `allowed_rules`, `allowed_structural_ops` and
+# `restructure_bias`; the Groq path receives the same numbers as a prompt
+# brief. `max_sentences_restructured_pct`, `lexical_substitution_rate`,
+# `clause_reordering` and `burstiness_target_cv` are the targets the evaluator
+# measures against (see docs/LEVELS.md and `python -m eval.levels`).
+#
+# `shipped` is deliberately conservative. A level is only shipped after the
+# eval meaning-safety curve passes `meaning_damage_threshold` and
+# `min_fact_recall`. Levels 9-10 start unshipped until that measurement is
+# recorded. The API and UI only offer shipped levels.
+version: 1
+scale:
+  min: 1
+  max: 10
+  default: 5
+levels:
+  1:
+    label: "Minimal"
+    description: "Keep every sentence and word; only safe cleanup and punctuation normalization."
+    engine_strength: light
+    ai_strength: light
+    allow_skill_fixes: true
+    max_sentences_restructured_pct: 0
+    lexical_substitution_rate: 0.01
+    clause_reordering: none
+    burstiness_target_cv: 0.15
+    restructure_bias: 0.0
+    allowed_rules:
+      - noun-phrase-verb
+      - contraction
+      - phrase-swap
+    allowed_structural_ops: []
+    forbidden:
+      - sentence_split
+      - sentence_merge
+      - clause_reorder
+      - content_drop
+    meaning_damage_threshold: 0.02
+    min_fact_recall: 0.98
+    shipped: true
+  2:
+    label: "Light copyedit"
+    description: "Tighten wording and remove obvious filler, without rebuilding sentences."
+    engine_strength: light
+    ai_strength: light
+    allow_skill_fixes: true
+    max_sentences_restructured_pct: 10
+    lexical_substitution_rate: 0.03
+    clause_reordering: none
+    burstiness_target_cv: 0.18
+    restructure_bias: 0.1
+    allowed_rules:
+      - noun-phrase-verb
+      - contraction
+      - phrase-swap
+      - synonym
+    allowed_structural_ops:
+      - cut_empty_filler
+    forbidden:
+      - sentence_split
+      - sentence_merge
+      - clause_reorder
+    meaning_damage_threshold: 0.02
+    min_fact_recall: 0.98
+    shipped: true
+  3:
+    label: "Clear"
+    description: "Remove stock openers and mechanical tells; structure stays mostly stable."
+    engine_strength: light
+    ai_strength: light
+    allow_skill_fixes: true
+    max_sentences_restructured_pct: 25
+    lexical_substitution_rate: 0.05
+    clause_reordering: none
+    burstiness_target_cv: 0.22
+    restructure_bias: 0.2
+    allowed_rules:
+      - noun-phrase-verb
+      - contraction
+      - phrase-swap
+      - synonym
+      - opener
+      - connective
+      - skill-triad
+      - skill-contrast-restatement
+    allowed_structural_ops:
+      - cut_empty_filler
+      - repeated_opening
+    forbidden:
+      - sentence_split
+      - sentence_merge
+      - clause_reorder
+    meaning_damage_threshold: 0.02
+    min_fact_recall: 0.98
+    shipped: true
+  4:
+    label: "Natural"
+    description: "Vary openings and fix awkward phrasing while keeping the paragraph plan."
+    engine_strength: medium
+    ai_strength: standard
+    allow_skill_fixes: true
+    max_sentences_restructured_pct: 40
+    lexical_substitution_rate: 0.08
+    clause_reordering: limited
+    burstiness_target_cv: 0.26
+    restructure_bias: 0.4
+    allowed_rules:
+      - noun-phrase-verb
+      - contraction
+      - phrase-swap
+      - synonym
+      - opener
+      - connective
+      - skill-triad
+      - skill-contrast-restatement
+      - front-adverb
+      - some-others-split
+    allowed_structural_ops:
+      - cut_empty_filler
+      - repeated_opening
+      - participial
+      - appositive
+    forbidden:
+      - sentence_merge
+      - wholesale_rewrite
+    meaning_damage_threshold: 0.02
+    min_fact_recall: 0.97
+    shipped: true
+  5:
+    label: "Standard"
+    description: "The default rewrite: rework wording and rhythm, keep every fact."
+    engine_strength: medium
+    ai_strength: standard
+    allow_skill_fixes: true
+    max_sentences_restructured_pct: 55
+    lexical_substitution_rate: 0.10
+    clause_reordering: limited
+    burstiness_target_cv: 0.30
+    restructure_bias: 0.6
+    allowed_rules:
+      - noun-phrase-verb
+      - contraction
+      - phrase-swap
+      - synonym
+      - opener
+      - connective
+      - skill-triad
+      - skill-contrast-restatement
+      - front-adverb
+      - some-others-split
+      - move-tail-to-front
+      - move-lead-to-end
+    allowed_structural_ops:
+      - cut_empty_filler
+      - repeated_opening
+      - participial
+      - appositive
+      - split_participial
+      - shallow_ing
+      - dash_appositive
+    forbidden:
+      - sentence_merge
+      - wholesale_rewrite
+    meaning_damage_threshold: 0.02
+    min_fact_recall: 0.97
+    shipped: true
+  6:
+    label: "Rewrite"
+    description: "Rebuild clauses and split clumsy sentences; still no merging of separate facts."
+    engine_strength: medium
+    ai_strength: standard
+    allow_skill_fixes: true
+    max_sentences_restructured_pct: 70
+    lexical_substitution_rate: 0.14
+    clause_reordering: limited
+    burstiness_target_cv: 0.34
+    restructure_bias: 0.8
+    allowed_rules:
+      - noun-phrase-verb
+      - contraction
+      - phrase-swap
+      - synonym
+      - opener
+      - connective
+      - skill-triad
+      - skill-contrast-restatement
+      - front-adverb
+      - some-others-split
+      - move-tail-to-front
+      - move-lead-to-end
+      - move-relative-to-front
+    allowed_structural_ops:
+      - cut_empty_filler
+      - repeated_opening
+      - participial
+      - appositive
+      - split_participial
+      - shallow_ing
+      - dash_appositive
+      - triad_reshape
+      - list
+      - drop_initial_adverbial
+      - move_initial_adverbial
+    forbidden:
+      - sentence_merge
+      - wholesale_rewrite
+    meaning_damage_threshold: 0.03
+    min_fact_recall: 0.97
+    shipped: true
+  7:
+    label: "Strong"
+    description: "Aggressive restructuring with clause reordering; facts still gate every edit."
+    engine_strength: heavy
+    ai_strength: deep
+    allow_skill_fixes: true
+    max_sentences_restructured_pct: 80
+    lexical_substitution_rate: 0.18
+    clause_reordering: allowed
+    burstiness_target_cv: 0.38
+    restructure_bias: 1.0
+    allowed_rules:
+      - noun-phrase-verb
+      - contraction
+      - phrase-swap
+      - synonym
+      - opener
+      - connective
+      - skill-triad
+      - skill-contrast-restatement
+      - front-adverb
+      - some-others-split
+      - move-tail-to-front
+      - move-lead-to-end
+      - move-relative-to-front
+      - split-bridge
+    allowed_structural_ops:
+      - cut_empty_filler
+      - repeated_opening
+      - participial
+      - appositive
+      - split_participial
+      - shallow_ing
+      - dash_appositive
+      - triad_reshape
+      - list
+      - drop_initial_adverbial
+      - move_initial_adverbial
+      - clause
+      - split
+    forbidden:
+      - wholesale_rewrite
+    meaning_damage_threshold: 0.03
+    min_fact_recall: 0.96
+    shipped: true
+  8:
+    label: "Deep"
+    description: "Merge and split where the meaning survives; the deepest shipped rewrite."
+    engine_strength: heavy
+    ai_strength: deep
+    allow_skill_fixes: true
+    max_sentences_restructured_pct: 90
+    lexical_substitution_rate: 0.22
+    clause_reordering: allowed
+    burstiness_target_cv: 0.42
+    restructure_bias: 1.2
+    allowed_rules:
+      - noun-phrase-verb
+      - contraction
+      - phrase-swap
+      - synonym
+      - opener
+      - connective
+      - skill-triad
+      - skill-contrast-restatement
+      - front-adverb
+      - some-others-split
+      - move-tail-to-front
+      - move-lead-to-end
+      - move-relative-to-front
+      - split-bridge
+      - merge-shared-subject
+    allowed_structural_ops:
+      - cut_empty_filler
+      - repeated_opening
+      - participial
+      - appositive
+      - split_participial
+      - shallow_ing
+      - dash_appositive
+      - triad_reshape
+      - list
+      - drop_initial_adverbial
+      - move_initial_adverbial
+      - clause
+      - split
+      - merge
+    forbidden: []
+    meaning_damage_threshold: 0.03
+    min_fact_recall: 0.96
+    shipped: true
+  9:
+    label: "Maximum"
+    description: "Every safe local transformation is available. Experimental until the meaning curve passes."
+    engine_strength: heavy
+    ai_strength: deep
+    allow_skill_fixes: true
+    max_sentences_restructured_pct: 100
+    lexical_substitution_rate: 0.28
+    clause_reordering: allowed
+    burstiness_target_cv: 0.46
+    restructure_bias: 1.4
+    allowed_rules:
+      - noun-phrase-verb
+      - contraction
+      - phrase-swap
+      - synonym
+      - opener
+      - connective
+      - skill-triad
+      - skill-contrast-restatement
+      - front-adverb
+      - some-others-split
+      - move-tail-to-front
+      - move-lead-to-end
+      - move-relative-to-front
+      - split-bridge
+      - merge-shared-subject
+    allowed_structural_ops:
+      - cut_empty_filler
+      - repeated_opening
+      - participial
+      - appositive
+      - split_participial
+      - shallow_ing
+      - dash_appositive
+      - triad_reshape
+      - list
+      - drop_initial_adverbial
+      - move_initial_adverbial
+      - clause
+      - split
+      - merge
+    forbidden: []
+    meaning_damage_threshold: 0.03
+    min_fact_recall: 0.96
+    shipped: false
+    unshipped_reason: "Local meaning curve passes; the Groq path is unmeasured at this level."
+  10:
+    label: "Experimental"
+    description: "No additional safety headroom. Unshipped until it is proven not to damage meaning."
+    engine_strength: heavy
+    ai_strength: deep
+    allow_skill_fixes: true
+    max_sentences_restructured_pct: 100
+    lexical_substitution_rate: 0.34
+    clause_reordering: allowed
+    burstiness_target_cv: 0.50
+    restructure_bias: 1.6
+    allowed_rules:
+      - noun-phrase-verb
+      - contraction
+      - phrase-swap
+      - synonym
+      - opener
+      - connective
+      - skill-triad
+      - skill-contrast-restatement
+      - front-adverb
+      - some-others-split
+      - move-tail-to-front
+      - move-lead-to-end
+      - move-relative-to-front
+      - split-bridge
+      - merge-shared-subject
+    allowed_structural_ops:
+      - cut_empty_filler
+      - repeated_opening
+      - participial
+      - appositive
+      - split_participial
+      - shallow_ing
+      - dash_appositive
+      - triad_reshape
+      - list
+      - drop_initial_adverbial
+      - move_initial_adverbial
+      - clause
+      - split
+      - merge
+    forbidden: []
+    meaning_damage_threshold: 0.03
+    min_fact_recall: 0.96
+    shipped: false
+    unshipped_reason: "No measurable change over level 9 in the local sample; Groq path unmeasured."

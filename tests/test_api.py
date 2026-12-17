@@ -118,7 +118,10 @@ def test_detector_is_a_pattern_signal(client) -> None:
     body = response.json()
     assert "not proof of authorship" in body["disclaimer"].lower()
     assert isinstance(body["patterns"], list)
-    assert "%" not in str(body)
+    signal = body["style_signal"]
+    assert 0.0 < signal["p_ai"] < 1.0
+    assert "likelihood of AI-like style" in signal["headline"]
+    assert "passed" not in signal and "verdict" not in signal
 
 
 def test_unknown_api_path_is_404(client) -> None:

@@ -42,7 +42,7 @@ HUMAN = (
     "I said yes and got home by half past six."
 )
 BANGLA = (
-    "আমি আজ সকালে বাজারে গিয়েছিলাম। "
+    "à¦†à¦®à¦¿ à¦†à¦œ à¦¸à¦•à¦¾à¦²à§‡ à¦¬à¦¾à¦œà¦¾à¦°à§‡ à¦—à¦¿à¦¯à¦¼à§‡à¦›à¦¿à¦²à¦¾à¦®à¥¤ "
     "The market opens at 7:30 and the fishwives close at noon. "
     "Furthermore, Sana buys rice there every Monday."
 )
@@ -126,7 +126,7 @@ def test_human_written_text_barely_changes() -> None:
 
 def test_mixed_bangla_english_keeps_bangla_exact() -> None:
     output = _rewrite(BANGLA)
-    assert "আমি আজ সকালে বাজারে গিয়েছিলাম।" in output
+    assert "à¦†à¦®à¦¿ à¦†à¦œ à¦¸à¦•à¦¾à¦²à§‡ à¦¬à¦¾à¦œà¦¾à¦°à§‡ à¦—à¦¿à¦¯à¦¼à§‡à¦›à¦¿à¦²à¦¾à¦®à¥¤" in output
     assert "7:30" in output
     assert "Monday" in output
     assert "Furthermore" not in output
@@ -152,16 +152,16 @@ def test_empty_input_is_a_clear_error_not_a_crash() -> None:
 
 
 def test_over_limit_input_is_a_clear_error_not_a_crash() -> None:
-    with pytest.raises(ValueError, match="1500 words"):
-        humanizer.humanize(" ".join(["word"] * 1501))
+    with pytest.raises(ValueError, match="5000 words"):
+        humanizer.humanize(" ".join(["word"] * 5001))
 
 
 def test_api_empty_and_over_limit_return_clear_messages(client) -> None:
     over = client.post(
-        "/api/humanize", json={"text": " ".join(["word"] * 1501)}
+        "/api/humanize", json={"text": " ".join(["word"] * 5001)}
     )
     assert over.status_code == 422
-    assert "1500 words" in over.text
+    assert "5000 words" in over.text
 
     blank = client.post("/api/humanize", json={"text": "   "})
     assert blank.status_code == 422

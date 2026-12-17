@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="660" height="440" viewBox="0 0 660 440">
+  <rect x="0" y="0" width="660" height="440" fill="#ffffff"/>
+  <text x="70" y="28" font-family="Segoe UI, Arial" font-size="16" font-weight="600" fill="#1f2933">Style-signal calibration (5-fold cross-validated, dev split)</text>
+  <text x="70" y="46" font-family="Segoe UI, Arial" font-size="12" fill="#52606d">n=311 windows, 18 AI windows, ECE=0.0172, Brier=0.0217, AUROC=0.9589</text>
+  <line x1="70.0" y1="60" x2="70.0" y2="330" stroke="#e4e7eb" stroke-width="1"/>
+  <line x1="70" y1="330.0" x2="620" y2="330.0" stroke="#e4e7eb" stroke-width="1"/>
+  <text x="70.0" y="348" text-anchor="middle" font-family="Segoe UI, Arial" font-size="10" fill="#52606d">0.0</text>
+  <text x="60" y="333.0" text-anchor="end" font-family="Segoe UI, Arial" font-size="10" fill="#52606d">0.0</text>
+  <line x1="125.0" y1="60" x2="125.0" y2="330" stroke="#e4e7eb" stroke-width="1"/>
+  <line x1="70" y1="303.0" x2="620" y2="303.0" stroke="#e4e7eb" stroke-width="1"/>
+  <text x="125.0" y="348" text-anchor="middle" font-family="Segoe UI, Arial" font-size="10" fill="#52606d">0.1</text>
+  <text x="60" y="306.0" text-anchor="end" font-family="Segoe UI, Arial" font-size="10" fill="#52606d">0.1</text>
+  <line x1="180.0" y1="60" x2="180.0" y2="330" stroke="#e4e7eb" stroke-width="1"/>
+  <line x1="70" y1="276.0" x2="620" y2="276.0" stroke="#e4e7eb" stroke-width="1"/>
+  <text x="180.0" y="348" text-anchor="middle" font-family="Segoe UI, Arial" font-size="10" fill="#52606d">0.2</text>
+  <text x="60" y="279.0" text-anchor="end" font-family="Segoe UI, Arial" font-size="10" fill="#52606d">0.2</text>
+  <line x1="235.0" y1="60" x2="235.0" y2="330" stroke="#e4e7eb" stroke-width="1"/>
+  <line x1="70" y1="249.0" x2="620" y2="249.0" stroke="#e4e7eb" stroke-width="1"/>
+  <text x="235.0" y="348" text-anchor="middle" font-family="Segoe UI, Arial" font-size="10" fill="#52606d">0.3</text>
+  <text x="60" y="252.0" text-anchor="end" font-family="Segoe UI, Arial" font-size="10" fill="#52606d">0.3</text>
+  <line x1="290.0" y1="60" x2="290.0" y2="330" stroke="#e4e7eb" stroke-width="1"/>
+  <line x1="70" y1="222.0" x2="620" y2="222.0" stroke="#e4e7eb" stroke-width="1"/>
+  <text x="290.0" y="348" text-anchor="middle" font-family="Segoe UI, Arial" font-size="10" fill="#52606d">0.4</text>
+  <text x="60" y="225.0" text-anchor="end" font-family="Segoe UI, Arial" font-size="10" fill="#52606d">0.4</text>
+  <line x1="345.0" y1="60" x2="345.0" y2="330" stroke="#e4e7eb" stroke-width="1"/>
+  <line x1="70" y1="195.0" x2="620" y2="195.0" stroke="#e4e7eb" stroke-width="1"/>
+  <text x="345.0" y="348" text-anchor="middle" font-family="Segoe UI, Arial" font-size="10" fill="#52606d">0.5</text>
+  <text x="60" y="198.0" text-anchor="end" font-family="Segoe UI, Arial" font-size="10" fill="#52606d">0.5</text>
+  <line x1="400.0" y1="60" x2="400.0" y2="330" stroke="#e4e7eb" stroke-width="1"/>
+  <line x1="70" y1="168.0" x2="620" y2="168.0" stroke="#e4e7eb" stroke-width="1"/>
+  <text x="400.0" y="348" text-anchor="middle" font-family="Segoe UI, Arial" font-size="10" fill="#52606d">0.6</text>
+  <text x="60" y="171.0" text-anchor="end" font-family="Segoe UI, Arial" font-size="10" fill="#52606d">0.6</text>
+  <line x1="455.0" y1="60" x2="455.0" y2="330" stroke="#e4e7eb" stroke-width="1"/>
+  <line x1="70" y1="141.0" x2="620" y2="141.0" stroke="#e4e7eb" stroke-width="1"/>
+  <text x="455.0" y="348" text-anchor="middle" font-family="Segoe UI, Arial" font-size="10" fill="#52606d">0.7</text>
+  <text x="60" y="144.0" text-anchor="end" font-family="Segoe UI, Arial" font-size="10" fill="#52606d">0.7</text>
+  <line x1="510.0" y1="60" x2="510.0" y2="330" stroke="#e4e7eb" stroke-width="1"/>
+  <line x1="70" y1="114.0" x2="620" y2="114.0" stroke="#e4e7eb" stroke-width="1"/>
+  <text x="510.0" y="348" text-anchor="middle" font-family="Segoe UI, Arial" font-size="10" fill="#52606d">0.8</text>
+  <text x="60" y="117.0" text-anchor="end" font-family="Segoe UI, Arial" font-size="10" fill="#52606d">0.8</text>
+  <line x1="565.0" y1="60" x2="565.0" y2="330" stroke="#e4e7eb" stroke-width="1"/>
+  <line x1="70" y1="87.0" x2="620" y2="87.0" stroke="#e4e7eb" stroke-width="1"/>
+  <text x="565.0" y="348" text-anchor="middle" font-family="Segoe UI, Arial" font-size="10" fill="#52606d">0.9</text>
+  <text x="60" y="90.0" text-anchor="end" font-family="Segoe UI, Arial" font-size="10" fill="#52606d">0.9</text>
+  <line x1="620.0" y1="60" x2="620.0" y2="330" stroke="#e4e7eb" stroke-width="1"/>
+  <line x1="70" y1="60.0" x2="620" y2="60.0" stroke="#e4e7eb" stroke-width="1"/>
+  <text x="620.0" y="348" text-anchor="middle" font-family="Segoe UI, Arial" font-size="10" fill="#52606d">1.0</text>
+  <text x="60" y="63.0" text-anchor="end" font-family="Segoe UI, Arial" font-size="10" fill="#52606d">1.0</text>
+  <line x1="70" y1="330" x2="620" y2="60" stroke="#9aa5b1" stroke-width="1.5" stroke-dasharray="6 4"/>
+  <polyline points="75.5,330.0 75.5,330.0 75.5,330.0 75.5,330.0 75.5,330.0 75.5,330.0 75.5,330.0 75.5,330.0 89.8,304.7 466.7,153.9" fill="none" stroke="#2f6f5e" stroke-width="2"/>
+  <circle cx="75.5" cy="330.0" r="8.7" fill="#2f6f5e" fill-opacity="0.75"/>
+  <circle cx="75.5" cy="330.0" r="8.7" fill="#2f6f5e" fill-opacity="0.75"/>
+  <circle cx="75.5" cy="330.0" r="8.7" fill="#2f6f5e" fill-opacity="0.75"/>
+  <circle cx="75.5" cy="330.0" r="8.7" fill="#2f6f5e" fill-opacity="0.75"/>
+  <circle cx="75.5" cy="330.0" r="8.7" fill="#2f6f5e" fill-opacity="0.75"/>
+  <circle cx="75.5" cy="330.0" r="8.7" fill="#2f6f5e" fill-opacity="0.75"/>
+  <circle cx="75.5" cy="330.0" r="8.7" fill="#2f6f5e" fill-opacity="0.75"/>
+  <circle cx="75.5" cy="330.0" r="8.7" fill="#2f6f5e" fill-opacity="0.75"/>
+  <circle cx="89.8" cy="304.7" r="8.7" fill="#2f6f5e" fill-opacity="0.75"/>
+  <circle cx="466.7" cy="153.9" r="7.8" fill="#2f6f5e" fill-opacity="0.75"/>
+  <text x="345.0" y="370" text-anchor="middle" font-family="Segoe UI, Arial" font-size="12" fill="#1f2933">Predicted probability</text>
+  <text x="18" y="195.0" text-anchor="middle" transform="rotate(-90 18 195.0)" font-family="Segoe UI, Arial" font-size="12" fill="#1f2933">Observed AI share</text>
+  <text x="70" y="422" font-family="Segoe UI, Arial" font-size="10" fill="#52606d">Marker size grows with the number of windows in the bin. Dashed line = perfect calibration. This is a style signal, not an authorship verdict.</text>
+</svg>

@@ -2,16 +2,24 @@
 from __future__ import annotations
 
 import difflib
+import hashlib
+import json
 import re
+import time
+from datetime import datetime, timezone
 from typing import Any, Callable
 
-from fastapi import APIRouter, Depends, HTTPException, Response
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
+from fastapi.responses import JSONResponse, StreamingResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
+from backend import plans
 from backend.api import jobs
-from backend.api.deps import require_owner
+from backend.api.deps import get_current_user, ip_hash, require_owner
 from backend.api.errors import fail
+from backend.auth import UserContext
+from backend.core import policy as content_policy
+from backend.core import groq as groq_client
 from backend.api.schemas import (
     AlternativesRequest,
     ExportRequest,
@@ -20,7 +28,7 @@ from backend.api.schemas import (
     SentenceRequest,
 )
 from backend.core import alternatives, humanizer
-from backend.api.routes_settings import load_settings
+from backend.api.routes_settings import load_settings, user_groq_key
 from backend.core.documents import export_docx, safe_filename
 from backend.core.rewrite_diff import diff_from_alignment
 from backend.db import repository
@@ -45,27 +53,103 @@ def _title(text: str) -> str:
     return " ".join(words) or "Untitled document"
 
 
-def _run_humanize(payload: HumanizeRequest, on_progress: Progress | None = None, owner_id: str = "default") -> dict[str, Any]:
-    # Locked keywords: request value wins when sent (even []), else stored Settings.
-    locked_keywords = (
-        payload.locked_keywords
-        if payload.locked_keywords is not None
-        else list(load_settings().get("locked_keywords") or [])
-    )
-    try:
-        result = humanizer.humanize(
-            payload.text,
-            tone=payload.tone,
-            strength=payload.strength,
-            variation=payload.variation,
-            clean_invisible=payload.clean_invisible,
-            replace_dashes=payload.replace_dashes,
-            straight_quotes=payload.straight_quotes,
-            intensity=payload.intensity,
-            locked_keywords=locked_keywords,
-            purpose=payload.purpose,
-            on_progress=on_progress,
+def _text_fingerprint(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()[:12]
+
+
+def _screen_or_422(text: str, request: Request, user: UserContext) -> None:
+    verdict = content_policy.screen_text(text)
+    if verdict.blocked:
+        repository.record_audit(
+            actor_user_id=user.id, ip_hash=ip_hash(request),
+            action="policy.blocked", target=request.url.path,
+            metadata={"categories": list(verdict.categories),
+                      "text_sha256": _text_fingerprint(text)},
         )
+        raise fail(422, verdict.message, "policy_violation")
+
+
+def _consume_quota(user: UserContext, text: str, request: Request) -> dict[str, Any]:
+    plan = plans.get(user.plan)
+    words = len(text.split())
+    verdict = repository.consume_words(
+        user.id, words,
+        daily_limit=int(plan["daily_words"]), monthly_limit=int(plan["monthly_words"]),
+    )
+    if verdict["allowed"]:
+        repository.record_audit(
+            actor_user_id=user.id, ip_hash=ip_hash(request),
+            action="quota.consumed", target=request.url.path,
+            metadata={"words": words, "used_day": verdict["used_day"],
+                      "used_month": verdict["used_month"], "plan": plan["name"]},
+        )
+        return verdict
+    reset_at = verdict["reset_day_at"] if verdict.get("exceeded") == "day" else verdict["reset_month_at"]
+    try:
+        reset_dt = datetime.fromisoformat(reset_at)
+        retry_after = max(1, int((reset_dt - datetime.now(timezone.utc)).total_seconds()))
+    except ValueError:
+        retry_after = 3600
+    repository.record_audit(
+        actor_user_id=user.id, ip_hash=ip_hash(request),
+        action="quota.exceeded", target=request.url.path,
+        metadata={"words": words, "plan": plan["name"], "reset_at": reset_at},
+    )
+    raise HTTPException(
+        status_code=429,
+        headers={"Retry-After": str(retry_after)},
+        detail={"error": {
+            "code": "quota_exceeded",
+            "message": plans.quota_exceeded_message(plan, reset_at),
+            "reset_at": reset_at,
+            "plan": plan["name"],
+            "used_day": verdict["used_day"],
+            "used_month": verdict["used_month"],
+            "limit_day": verdict["limit_day"],
+            "limit_month": verdict["limit_month"],
+        }},
+    )
+
+
+def _locked_for(user: UserContext, requested: list[str] | None) -> list[str]:
+    if requested is not None:
+        return requested
+    return list(load_settings(user.id).get("locked_keywords") or [])
+
+
+def _run_humanize(
+    payload: HumanizeRequest,
+    on_progress: Progress | None = None,
+    owner_id: str | None = None,
+    on_partial: Callable[[str], None] | None = None,
+    locked_keywords: list[str] | None = None,
+    groq_key: str | None = None,
+) -> dict[str, Any]:
+    # Locked keywords: an explicit value wins (even []), else the owner's
+    # stored Settings (resolved by the caller for durable jobs).
+    if locked_keywords is None:
+        locked_keywords = (
+            payload.locked_keywords
+            if payload.locked_keywords is not None
+            else list(load_settings(owner_id).get("locked_keywords") or [])
+        )
+    try:
+        with groq_client.using_api_key(groq_key):
+            result = humanizer.humanize(
+                payload.text,
+                tone=payload.tone,
+                strength=payload.strength,
+                variation=payload.variation,
+                clean_invisible=payload.clean_invisible,
+                replace_dashes=payload.replace_dashes,
+                straight_quotes=payload.straight_quotes,
+                intensity=payload.intensity,
+                locked_keywords=locked_keywords,
+                purpose=payload.purpose,
+                on_progress=on_progress,
+                level=payload.level,
+                on_partial=on_partial,
+            )
     except ValueError as exc:
         raise fail(422, str(exc), "invalid_input") from exc
 
@@ -99,29 +183,183 @@ def _run_humanize(payload: HumanizeRequest, on_progress: Progress | None = None,
 
 
 @router.post("/humanize")
-def create_humanization(payload: HumanizeRequest) -> JSONResponse:
-    # owner_id is extracted from the authentication token in require_owner
-    # For now, use a default since we don't have a way to extract the user identity from the bare bearer token
-    body = _run_humanize(payload, owner_id="default")
+def create_humanization(
+    payload: HumanizeRequest,
+    request: Request,
+    user: UserContext = Depends(get_current_user),
+) -> JSONResponse:
+    _screen_or_422(payload.text, request, user)
+    _consume_quota(user, payload.text, request)
+    body = _run_humanize(
+        payload, owner_id=user.id,
+        locked_keywords=_locked_for(user, payload.locked_keywords),
+        groq_key=user_groq_key(user.id) or None,
+    )
+    repository.record_audit(
+        actor_user_id=user.id, ip_hash=ip_hash(request),
+        action="humanize.completed", target=str(body.get("document_id") or ""),
+        metadata={"words": len(payload.text.split()),
+                  "text_sha256": _text_fingerprint(payload.text)},
+    )
     return JSONResponse(body, media_type="application/json; charset=utf-8")
 
 
+def _job_handler(
+    payload: dict[str, Any],
+    progress: jobs.Progress,
+    partial: jobs.Partial,
+    _cancelled: jobs.CancelCheck,
+) -> dict[str, Any]:
+    data = dict(payload)
+    owner_id = str(data.pop("_owner_id", "") or "") or None
+    request = HumanizeRequest(**data)
+    # Locked keywords were resolved into the payload at submission time; the
+    # per-user Groq key is resolved now from encrypted storage (never stored
+    # in the job payload).
+    return _run_humanize(
+        request,
+        progress,
+        owner_id=owner_id,
+        on_partial=partial,
+        groq_key=user_groq_key(owner_id) or None,
+    )
+
+
+jobs.register("humanize", _job_handler)
+
+
 @router.post("/humanize/jobs", status_code=202)
-def start_humanization(payload: HumanizeRequest) -> dict[str, Any]:
-    job_id = jobs.start(lambda progress: _run_humanize(payload, progress, owner_id="default"))
-    return {"job_id": job_id, "status": "queued"}
+def start_humanization(
+    payload: HumanizeRequest,
+    request: Request,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
+    user: UserContext = Depends(get_current_user),
+) -> dict[str, Any]:
+    _screen_or_422(payload.text, request, user)
+    key = (idempotency_key or "").strip() or None
+    if key:
+        existing = jobs.find_by_idempotency(user.id, key)
+        if existing is not None:
+            return {"job_id": existing.id, "status": existing.status}
+    _consume_quota(user, payload.text, request)
+    body = payload.model_dump()
+    body["locked_keywords"] = _locked_for(user, payload.locked_keywords)
+    body["_owner_id"] = user.id
+    job_id = jobs.start(
+        payload=body,
+        kind="humanize",
+        idempotency_key=key,
+        owner_id=user.id,
+    )
+    repository.record_audit(
+        actor_user_id=user.id, ip_hash=ip_hash(request),
+        action="humanize.job_submitted", target=job_id,
+        metadata={"words": len(payload.text.split()),
+                  "text_sha256": _text_fingerprint(payload.text),
+                  "idempotency_key": bool(key)},
+    )
+    job = jobs.get(job_id)
+    status = job.status if job is not None else "queued"
+    return {"job_id": job_id, "status": status}
+
+
+def _owned_job(job_id: str, user: UserContext) -> jobs.Job:
+    job = jobs.get(job_id)
+    if job is None or job.owner_id != user.id:
+        raise fail(404, "That rewrite job is not available.", "not_found")
+    return job
 
 
 @router.get("/humanize/jobs/{job_id}")
-def read_humanization_job(job_id: str) -> dict[str, Any]:
-    job = jobs.get(job_id)
-    if job is None:
-        raise fail(404, "That rewrite job is not available.", "not_found")
-    return job.as_dict()
+def read_humanization_job(
+    job_id: str, user: UserContext = Depends(get_current_user)
+) -> dict[str, Any]:
+    return _owned_job(job_id, user).as_dict()
+
+
+@router.delete("/humanize/jobs/{job_id}")
+def cancel_humanization_job(
+    job_id: str, request: Request, user: UserContext = Depends(get_current_user)
+) -> dict[str, Any]:
+    job = _owned_job(job_id, user)
+    cancelled = jobs.cancel(job_id)
+    current = jobs.get(job_id)
+    repository.record_audit(
+        actor_user_id=user.id, ip_hash=ip_hash(request),
+        action="humanize.job_cancelled", target=job_id,
+        metadata={"cancelled": cancelled},
+    )
+    return {
+        "job_id": job_id,
+        "cancelled": cancelled,
+        "status": current.status if current is not None else job.status,
+    }
+
+
+def _sse_event(event: dict[str, Any]) -> str:
+    return (
+        f"id: {event['id']}\n"
+        f"event: {event['type']}\n"
+        f"data: {json.dumps(event['data'], ensure_ascii=False)}\n\n"
+    )
+
+
+@router.get("/humanize/jobs/{job_id}/events")
+def stream_humanization_job(
+    job_id: str,
+    request: Request,
+    last_event_id: str | None = Query(default=None),
+    last_event_header: str | None = Header(default=None, alias="Last-Event-ID"),
+    user: UserContext = Depends(get_current_user),
+) -> StreamingResponse:
+    _owned_job(job_id, user)
+    try:
+        cursor = int((last_event_id or last_event_header or "0").split(":", 1)[0] or 0)
+    except ValueError:
+        cursor = 0
+
+    def generate():
+        nonlocal cursor
+        heartbeat = time.time()
+        deadline = time.time() + 900
+        yield "retry: 1000\n\n"
+        while time.time() < deadline:
+            batch = jobs.events(job_id, after=cursor)
+            for event in batch:
+                cursor = int(event["id"])
+                yield _sse_event(event)
+                if event["type"] in {"done", "error", "cancelled"}:
+                    return
+            now = time.time()
+            if now - heartbeat >= 15:
+                heartbeat = now
+                yield ": keep-alive\n\n"
+            time.sleep(0.2)
+            current = jobs.get(job_id)
+            if current is None:
+                return
+            if current.status in {"done", "error", "cancelled"} and not jobs.events(job_id, after=cursor):
+                return
+        yield "event: timeout\ndata: {\"message\": \"The stream timed out; reconnect with Last-Event-ID.\"}\n\n"
+
+    return StreamingResponse(
+        generate(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @router.post("/humanize/sentence")
-def refresh_sentence(payload: SentenceRequest) -> dict[str, Any]:
+def refresh_sentence(
+    payload: SentenceRequest,
+    request: Request,
+    user: UserContext = Depends(get_current_user),
+) -> dict[str, Any]:
+    _screen_or_422(payload.text, request, user)
     try:
         result = humanizer.humanize_sentence(
             payload.text,
@@ -129,6 +367,7 @@ def refresh_sentence(payload: SentenceRequest) -> dict[str, Any]:
             strength=payload.strength,
             replace_dashes=payload.replace_dashes,
             straight_quotes=payload.straight_quotes,
+            level=payload.level,
         )
     except ValueError as exc:
         raise fail(422, str(exc), "invalid_input") from exc
@@ -136,29 +375,34 @@ def refresh_sentence(payload: SentenceRequest) -> dict[str, Any]:
 
 
 @router.post("/humanize/alternatives")
-def sentence_alternatives(payload: AlternativesRequest) -> dict[str, Any]:
+def sentence_alternatives(
+    payload: AlternativesRequest,
+    request: Request,
+    user: UserContext = Depends(get_current_user),
+) -> dict[str, Any]:
     """Ranked, fact-checked alternatives for one sentence, on demand."""
-    locked_keywords = (
-        payload.locked_keywords
-        if payload.locked_keywords is not None
-        else list(load_settings().get("locked_keywords") or [])
-    )
+    _screen_or_422(payload.text, request, user)
+    locked_keywords = _locked_for(user, payload.locked_keywords)
     try:
-        return alternatives.generate(
-            payload.text,
-            intent=payload.intent,
-            tone=payload.tone,
-            strength=payload.strength,
-            purpose=payload.purpose,
-            locked_keywords=locked_keywords,
-            limit=payload.limit,
-        )
+        with groq_client.using_api_key(user_groq_key(user.id) or None):
+            return alternatives.generate(
+                payload.text,
+                intent=payload.intent,
+                tone=payload.tone,
+                strength=payload.strength,
+                purpose=payload.purpose,
+                locked_keywords=locked_keywords,
+                limit=payload.limit,
+            )
     except ValueError as exc:
         raise fail(422, str(exc), "invalid_input") from exc
 
 
 @router.post("/feedback", status_code=201)
-def record_feedback(payload: FeedbackRequest) -> dict[str, Any]:
+def record_feedback(
+    payload: FeedbackRequest,
+    user: UserContext = Depends(get_current_user),
+) -> dict[str, Any]:
     feedback_id = repository.add_feedback(
         version_id=payload.version_id,
         sentence_idx=payload.sentence_idx,
@@ -166,9 +410,14 @@ def record_feedback(payload: FeedbackRequest) -> dict[str, Any]:
         source_text=payload.source_text,
         final_text=payload.final_text,
         operation=payload.operation,
+        owner_id=user.id,
     )
     saved = False
-    if payload.action in {"accepted", "edited"} and payload.final_text.strip():
+    # Example pairs feed later prompts, so for hosted accounts they require
+    # the account's explicit training consent (off by default). Local mode
+    # keeps its explicit-accept behaviour on the operator's own machine.
+    may_save_example = user.training_consent or user.provider in {"local", "token"}
+    if may_save_example and payload.action in {"accepted", "edited"} and payload.final_text.strip():
         if payload.source_text.strip():
             repository.add_example_pair(
                 tone=payload.tone,

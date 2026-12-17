@@ -33,6 +33,20 @@ jobs:
       - name: Run Python tests
         run: python -m pytest
 
+      - name: Validate eval dataset
+        run: python -m eval.dataset eval/data/prompts.v1.jsonl --minimum 200
+
+      - name: Eval smoke (deterministic engine, 20 prompts)
+        run: python -m eval.run --config configs/smoke.yaml --out runs/smoke
+
+      - name: Eval regression gate
+        run: python -m eval.gate --config configs/smoke.yaml --current runs/smoke --baseline eval/data/smoke_baseline.json
+
+      - name: Dependency audit (Python)
+        run: |
+          python -m pip install pip-audit
+          python -m pip_audit -r requirements.txt -r requirements-dev.txt
+
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci
@@ -44,3 +58,7 @@ jobs:
       - name: Build frontend
         working-directory: frontend
         run: npm run build
+
+      - name: Dependency audit (frontend)
+        working-directory: frontend
+        run: npm audit --audit-level=high

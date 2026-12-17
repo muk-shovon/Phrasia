@@ -1,0 +1,25 @@
+# Subscription plans and word quotas (Phase 5).
+#
+# Quotas are enforced server-side at humanize submission (direct and jobs)
+# against usage_counters in SQLite, inside one immediate transaction — see
+# backend/db/repository.py:consume_words. Limits can be overridden per plan
+# with PHRASIA_PLAN_<NAME>_DAILY_WORDS / _MONTHLY_WORDS environment variables.
+# Stripe price ids are read from the environment (STRIPE_PRICE_<NAME>); they
+# are deliberately not hard-coded here.
+version: 1
+plans:
+  free:
+    label: "Free"
+    daily_words: 50000
+    monthly_words: 500000
+    max_words_per_request: 5000
+  pro:
+    label: "Pro"
+    daily_words: 500000
+    monthly_words: 5000000
+    max_words_per_request: 5000
+  team:
+    label: "Team"
+    daily_words: 2000000
+    monthly_words: 20000000
+    max_words_per_request: 5000

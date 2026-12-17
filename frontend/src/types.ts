@@ -62,11 +62,55 @@ export interface DetectorPatternGroup {
   matches: DetectorPatternMatch[];
 }
 
+export interface StyleSignalSentence {
+  index: number;
+  start: number;
+  end: number;
+  text: string;
+  raw_score: number;
+  pattern_share: number;
+  tells: string[];
+  calibrated: boolean;
+}
+
+export interface StyleSignalWindow {
+  start: number;
+  end: number;
+  words: number;
+  raw_score: number;
+  p_ai: number | null;
+}
+
+export interface StyleSignal {
+  p_ai: number | null;
+  p_human: number | null;
+  confidence: number;
+  uncertainty_band: {
+    low: number | null;
+    high: number | null;
+    width: number;
+    level: "high" | "medium" | "low" | string;
+    method: string;
+    calibration_n?: number;
+    extrapolated?: boolean;
+  };
+  per_sentence: StyleSignalSentence[];
+  model_version: string;
+  calibrated: boolean;
+  raw_score: number | null;
+  windows: StyleSignalWindow[];
+  aggregation: string;
+  headline: string;
+  note: string;
+  reasons: string[];
+}
+
 export interface DetectorReport {
   disclaimer: string;
   word_count: number;
   total_matches: number;
   patterns: DetectorPatternGroup[];
+  style_signal: StyleSignal;
 }
 
 export interface Reference {
@@ -132,6 +176,26 @@ export interface HumanizePayload {
   intensity?: string;
   purpose?: string;
   locked_keywords?: string[];
+  /** Explicit edit level 1-10; replaces the legacy strength names. */
+  level?: number;
+}
+
+export interface EditLevel {
+  level: number;
+  label: string;
+  description: string;
+  max_sentences_restructured_pct: number;
+  lexical_substitution_rate: number;
+  clause_reordering: "none" | "limited" | "allowed";
+  burstiness_target_cv: number;
+  shipped: boolean;
+}
+
+export interface JobEvent {
+  id: number;
+  type: "queued" | "progress" | "partial" | "retry" | "done" | "error" | "cancelled" | "cancelling" | string;
+  data: Record<string, unknown>;
+  created_at?: number;
 }
 
 export interface ValidationSummary {
@@ -202,14 +266,85 @@ export interface AppSettings {
 
 export interface JobStatus {
   job_id: string;
-  status: "queued" | "running" | "done" | "error";
+  status: "queued" | "running" | "done" | "error" | "cancelled";
   stage: string;
   current: number;
   total: number;
   message: string;
   error: string | null;
   code: string;
+  attempts?: number;
+  max_attempts?: number;
+  /** Paragraph-level output streamed while the job runs. */
+  partial?: string;
   result?: HumanizeResult;
+}
+
+export interface AuthUser {
+  id: string;
+  email: string | null;
+  provider: string;
+  plan: string;
+  is_admin: boolean;
+  training_consent: boolean;
+  auth_mode: string;
+}
+
+export interface AuthMe {
+  user: AuthUser;
+  subscription: {
+    provider: string;
+    status: string;
+    plan: string;
+    current_period_end: number | null;
+  };
+}
+
+export interface PlanInfo {
+  name: string;
+  label: string;
+  daily_words: number;
+  monthly_words: number;
+  max_words_per_request: number;
+  purchasable: boolean;
+}
+
+export interface SubscriptionInfo {
+  plan: PlanInfo;
+  status: string;
+  customer_id: string;
+  subscription_id: string;
+  current_period_end: number | null;
+  usage: { used_day: number; used_month: number; reset_day_at: string; reset_month_at: string };
+}
+
+export interface PrivacyInfo {
+  retention_days: number;
+  training_consent: boolean;
+  training_default: string;
+  data_categories: string[];
+  provider_processing: string;
+  deletion: string;
+}
+
+export interface OpsMetrics {
+  window_hours: number;
+  requests_total: number;
+  error_rate: number;
+  latency_ms: { p50: number | null; p95: number | null; mean: number | null };
+  queue_depth: number;
+  jobs_by_status: Record<string, number>;
+  jobs_finished: number;
+  fallback_rate: number | null;
+  violation_rate: number | null;
+  cost: {
+    priced_requests: number;
+    total_usd: number | null;
+    per_request_usd: number | null;
+    pricing_configured: boolean;
+  };
+  tracing_enabled: boolean;
+  alerts_fired?: unknown[];
 }
 
 export interface SentenceResult {

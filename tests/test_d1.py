@@ -16,10 +16,13 @@ def test_invisible_char_cleaning() -> None:
     assert clean(raw) == "Hello world! This is clean."
 
 
-def test_detector_output_has_no_percentage_or_verdict() -> None:
+def test_detector_output_has_probability_but_no_verdict() -> None:
     result = analyze("Furthermore, it is important to note that this is pivotal.")
-    assert "%" not in str(result)
-    assert "percent" not in str(result).lower()
-    assert "verdict" not in result
-    assert "label" not in result
+    signal = result["style_signal"]
+    assert "%" in signal["headline"]
+    assert "passed" not in signal
+    assert "verdict" not in signal
+    assert "label" not in signal
+    assert 0.0 < signal["p_ai"] < 1.0
+    assert signal["p_ai"] + signal["p_human"] == 1.0
     assert "not proof of authorship" in result["disclaimer"].lower()

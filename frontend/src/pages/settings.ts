@@ -46,13 +46,21 @@ export async function renderSettings(root: HTMLElement): Promise<void> {
   const host = el("div");
   root.append(host);
 
+  const accountCard = card("mb-4");
+  accountCard.append(el("h2", "page-title text-xl", "Account"));
+  host.append(accountCard);
+
   let settings: AppSettings;
   try {
     settings = await api.settings();
   } catch (err) {
     host.append(el("p", "text-sm text-[var(--color-danger)]", errorMessage(err)));
+    // Hosted deployments require sign-in before settings load; the account
+    // card below carries the login/register forms.
+    void renderAccount();
     return;
   }
+  void renderAccount();
 
   const cardEl = card("mb-4");
   cardEl.append(el("h2", "page-title text-xl", "Rewriting"));
@@ -183,6 +191,120 @@ export async function renderSettings(root: HTMLElement): Promise<void> {
   modeSel.addEventListener("change", () => {
     roundsInput.value = String(MAX_ROUNDS_FOR_MODE[modeSel.value] ?? 1);
   });
+
+  async function renderAccount(): Promise<void> {
+    const body = el("div", "mt-3 space-y-3");
+    accountCard.append(body);
+    let me;
+    try {
+      me = await api.authMe();
+    } catch {
+      const emailInput = input("email", "Email");
+      const passwordInput = input("password", "Password");
+      passwordInput.autocomplete = "current-password";
+      const grid = el("div", "grid gap-3 sm:grid-cols-2");
+      grid.append(fieldWrap("Email", emailInput), fieldWrap("Password", passwordInput));
+      body.append(
+        el("p", "text-sm text-[var(--color-text-muted)]",
+          "Sign in to sync your documents, plan and usage to your account. Local mode needs no account."),
+        grid,
+      );
+      const actions = el("div", "flex flex-wrap gap-2");
+      const loginBtn = button("Sign in", "primary", () => void submitAuth(false));
+      const registerBtn = button("Create account", "secondary", () => void submitAuth(true));
+      const oidcBtn = button("Continue with provider", "ghost", () => {
+        window.location.assign("/api/auth/oidc/authorize");
+      });
+      actions.append(loginBtn, registerBtn, oidcBtn);
+      body.append(actions);
+      async function submitAuth(register: boolean): Promise<void> {
+        try {
+          if (register) {
+            await api.register({ email: emailInput.value.trim(), password: passwordInput.value });
+          } else {
+            await api.login({ email: emailInput.value.trim(), password: passwordInput.value });
+          }
+          toast(register ? "Account created." : "Signed in.", "success");
+          void renderSettings(root);
+        } catch (err) { toast(errorMessage(err), "error"); }
+      }
+      return;
+    }
+
+    const user = me.user;
+    body.append(el(
+      "p", "text-sm text-[var(--color-text)]",
+      `${user.email ?? user.provider + " account"} · ${user.provider} · plan ${me.subscription.plan} (${me.subscription.status})`,
+    ));
+    try {
+      const sub = await api.subscription();
+      body.append(el(
+        "p", "text-xs text-[var(--color-text-muted)]",
+        `Usage today: ${sub.usage.used_day.toLocaleString()} words (resets ${sub.usage.reset_day_at}). This month: ${sub.usage.used_month.toLocaleString()} words.`,
+      ));
+      const plans = await api.plans();
+      const planRow = el("div", "space-y-2");
+      for (const plan of plans.plans) {
+        const row = el("div", "flex flex-wrap items-center gap-2 text-sm");
+        row.append(el("span", "font-medium text-[var(--color-text)]",
+          `${plan.label} — ${plan.daily_words.toLocaleString()} words/day, ${plan.monthly_words.toLocaleString()}/month`));
+        if (plan.name !== sub.plan.name && plan.purchasable) {
+          row.append(button(`Upgrade to ${plan.label}`, "secondary", async () => {
+            try {
+              const session = await api.checkout(plan.name);
+              if (session.url) window.location.assign(session.url);
+            } catch (err) { toast(errorMessage(err), "error"); }
+          }, { size: "sm" }));
+        }
+        planRow.append(row);
+      }
+      if (sub.customer_id) {
+        planRow.append(button("Manage billing", "ghost", async () => {
+          try {
+            const session = await api.billingPortal();
+            if (session.url) window.location.assign(session.url);
+          } catch (err) { toast(errorMessage(err), "error"); }
+        }, { size: "sm" }));
+      }
+      body.append(planRow);
+    } catch {
+      // Plan/usage details are best-effort on this card.
+    }
+
+    const consentRow = el("label", "flex items-center gap-3 min-h-[42px] cursor-pointer");
+    const consentToggle = toggle(user.training_consent, "Allow my accepted edits to be saved as examples");
+    consentToggle.addEventListener("change", () => {
+      void api.setTrainingConsent(getToggle(consentToggle))
+        .then(() => toast("Training consent updated.", "success"))
+        .catch((err) => toast(errorMessage(err), "error"));
+    });
+    consentRow.append(
+      consentToggle,
+      el("span", "text-sm font-medium text-[var(--color-text)]",
+        "Allow my accepted edits to be saved as examples (off by default; your text is never used for training without this)"),
+    );
+    body.append(consentRow);
+
+    const deleteRow = el("div", "flex flex-wrap gap-2 items-center");
+    const deletePassword = input("password", "Password to confirm deletion");
+    deletePassword.autocomplete = "current-password";
+    deleteRow.append(
+      fieldWrap("Delete account", deletePassword),
+      button("Delete my data", "ghost", async () => {
+        if (!window.confirm("Delete your account and all of your Phrasia data? This cannot be undone.")) return;
+        try {
+          await api.deleteAccount({ confirm: true, password: deletePassword.value || undefined });
+          toast("Your data has been deleted.", "success");
+          void renderSettings(root);
+        } catch (err) { toast(errorMessage(err), "error"); }
+      }),
+      button("Sign out", "secondary", async () => {
+        try { await api.logout(); } catch { /* cookie may already be gone */ }
+        void renderSettings(root);
+      }),
+    );
+    body.append(deleteRow);
+  }
 
   async function save(): Promise<void> {
     setButtonLoading(saveBtn, true, "Saving...");

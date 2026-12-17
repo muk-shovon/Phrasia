@@ -1,4 +1,4 @@
-"""The style signal must stay honest: no percentage, no verdict."""
+"""The style signal must stay honest: a calibrated probability, never a verdict."""
 from __future__ import annotations
 
 from backend.core.detector import DISCLAIMER, analyze
@@ -10,12 +10,20 @@ FORMULAIC = (
 )
 
 
-def test_detector_has_no_percentage_or_verdict() -> None:
+def test_detector_has_no_pass_fail_verdict() -> None:
     result = analyze(FORMULAIC)
-    assert "percent" not in str(result).lower()
-    assert "%" not in str(result)
+    signal = result["style_signal"]
     assert "verdict" not in result
     assert "label" not in result
+    assert "passed" not in signal
+    assert "verdict" not in signal
+    # A percentage may appear only as the calibrated probability with a band
+    # and the misclassification caveat.
+    assert signal["p_ai"] is not None
+    assert 0.0 < signal["p_ai"] < 1.0
+    assert signal["uncertainty_band"]["low"] <= signal["uncertainty_band"]["high"]
+    assert "likelihood of AI-like style" in signal["headline"]
+    assert "May misclassify casual or non-native writing." in signal["headline"]
 
 
 def test_detector_returns_pattern_groups() -> None:

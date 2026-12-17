@@ -18,6 +18,8 @@ class HumanizeRequest(BaseModel):
     replace_dashes: bool = True
     straight_quotes: bool = True
     purpose: str = Field(default="general", max_length=40)
+    # Explicit edit level 1-10. None keeps the legacy strength mapping.
+    level: int | None = Field(default=None, ge=1, le=10)
     # Optional: None means "use the stored Settings list".
     locked_keywords: list[Annotated[str, Field(max_length=120)]] | None = Field(
         default=None, max_length=200
@@ -67,6 +69,7 @@ class SentenceRequest(BaseModel):
     text: str = Field(min_length=1, max_length=4000)
     tone: str = Field(default="casual", max_length=40)
     strength: str = Field(default="medium", max_length=20)
+    level: int | None = Field(default=None, ge=1, le=10)
     replace_dashes: bool = True
     straight_quotes: bool = True
 
@@ -174,6 +177,30 @@ class TextRequest(BaseModel):
 class ExportRequest(BaseModel):
     text: str = Field(min_length=1, max_length=MAX_INPUT_CHARS)
     title: str | None = Field(default=None, max_length=200)
+
+
+class RegisterRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+    password: str = Field(min_length=8, max_length=200)
+    display_name: str = Field(default="", max_length=200)
+
+
+class LoginRequest(BaseModel):
+    email: str = Field(min_length=3, max_length=320)
+    password: str = Field(min_length=1, max_length=200)
+
+
+class ConsentRequest(BaseModel):
+    granted: bool
+
+
+class CheckoutRequest(BaseModel):
+    plan: str = Field(min_length=1, max_length=40)
+
+
+class DeleteAccountRequest(BaseModel):
+    confirm: bool = False
+    password: str | None = Field(default=None, max_length=200)
 
 
 class ReferenceRequest(BaseModel):

@@ -1,0 +1,48 @@
+{
+  "builder_version": "finetune-data/1.0.0",
+  "generator": "local alternatives engine (use_groq=False)",
+  "label_source": "reranker proxy scores, not human preferences",
+  "split_policy": "dev rows only; held-out rows are never read",
+  "privacy": "No user data: source is a dev-split eval-corpus row only. No user documents, saved texts, or provider requests are included. User text may only be added under a future dataset version with explicit consent.",
+  "licensing": {
+    "public_domain": "Public domain (US) Project Gutenberg text; redistribution terms in eval/data/prompts.v1.manifest.json",
+    "repository_fixture": "Project-owned text under the MIT License (see LICENSE)",
+    "authored_to_spec": "Project-owned text under the MIT License (see LICENSE)"
+  },
+  "config": {
+    "intents": [
+      "natural",
+      "conservative",
+      "concise"
+    ],
+    "min_margin_points": 1.0,
+    "min_fact_recall": 0.98,
+    "max_words": 200,
+    "dataset_sha256": "8b720526b3a6614bd47c7c04dc052c9d2e9f5a23b24cb020877a736dad7b6451"
+  },
+  "counts": {
+    "candidates_hard_rejected": 1,
+    "rows_eligible": 78,
+    "rows_no_candidates": 45,
+    "rows_no_meaning_safe_candidates": 1,
+    "rows_seen": 220,
+    "rows_with_meaning_safe_candidates": 32,
+    "rows_with_preference_pairs": 22,
+    "skipped_length": 102,
+    "skipped_not_dev": 40
+  },
+  "totals": {
+    "sft_examples": 32,
+    "preference_pairs": 40,
+    "preference_prompts": 22,
+    "pairs_by_provenance": {
+      "public_domain": 6,
+      "repository_fixture": 34
+    }
+  },
+  "caveats": [
+    "Chosen/rejected labels come from the shipped reranker, so training on them optimizes the same proxy used for selection; do not judge the result with that proxy alone.",
+    "Candidates with any hard fact-ledger violation are excluded.",
+    "Rows over the alternatives length limit are excluded."
+  ]
+}

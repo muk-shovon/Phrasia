@@ -29,7 +29,7 @@ We read the real sources. The local engine implements the studied techniques as 
 
 ## Phrasia current direction
 
-- Positioning: "A meaning-safe natural writing editor powered by Groq and checked locally by Phrasia."
+- Positioning: "Natural, meaning-safe rewriting with an honest style signal."
 - Groq performs creative rewriting when configured (Settings key or `GROQ_API_KEY`; `PHRASIA_GROQ=off` disables it; default model `openai/gpt-oss-120b`, `GROQ_MODEL` pins one model, free-plan fallback models otherwise). Text is sent to Groq only when Groq mode is enabled/configured.
 - Phrasia protects facts and validates output locally: fact ledger hard/soft issues, anchors, voice, length, grammar. Failed candidates get a repair attempt, then fall back per paragraph to the local deterministic engine. Free Groq limits may trigger repair or fallback.
 - Local mode (no key) keeps processing on the user's machine and is deterministic for the same input + seed. Numbers, names, URLs, quotes, code and protected facts are preserved whenever possible; some sentences intentionally remain unchanged when rewriting risks meaning.

@@ -14,7 +14,9 @@ import threading
 import time
 import urllib.error
 import urllib.request
-from typing import Any
+from contextlib import contextmanager
+from contextvars import ContextVar
+from typing import Any, Iterator
 
 from backend.core.ai import AiRewriteFailed
 
@@ -66,8 +68,27 @@ def _stored_api_key() -> str:
     return text
 
 
+_KEY_OVERRIDE: ContextVar[str | None] = ContextVar("phrasia_groq_key", default=None)
+
+
+@contextmanager
+def using_api_key(key: str | None) -> Iterator[None]:
+    """Run provider calls with a per-user key override (hosted mode)."""
+    if not key:
+        yield
+        return
+    token = _KEY_OVERRIDE.set(key)
+    try:
+        yield
+    finally:
+        _KEY_OVERRIDE.reset(token)
+
+
 def api_key() -> str:
-    """Env var wins; otherwise the key saved in Settings (local file only)."""
+    """Per-user override wins; then env; then the local Settings file key."""
+    override = _KEY_OVERRIDE.get()
+    if override:
+        return override
     return os.environ.get("GROQ_API_KEY", "").strip() or _stored_api_key()
 
 
@@ -78,8 +99,11 @@ def configured() -> bool:
 
 
 def model_name() -> str:
-    text = os.environ.get("GROQ_MODEL", "").strip()
-    return text if re.fullmatch(r"[A-Za-z0-9][\w:./-]{0,119}", text) else DEFAULT_MODEL
+    # Configured in configs/models.yaml (env pins still win). An invalid
+    # config file raises instead of silently falling back to constants.
+    from backend import model_config
+
+    return model_config.model_name()
 
 
 def _record_model(model: str) -> None:
@@ -123,21 +147,17 @@ def last_model() -> str:
 
 
 def model_chain() -> list[str]:
-    """Models to try in order. GROQ_MODEL pins a single one."""
-    if os.environ.get("GROQ_MODEL", "").strip():
-        return [model_name()]
-    chain = [DEFAULT_MODEL]
-    for name in FALLBACK_MODELS:
-        if name not in chain:
-            chain.append(name)
-    return chain
+    """Models to try in order, from configs/models.yaml (GROQ_MODEL pins one)."""
+    from backend import model_config
+
+    return model_config.model_chain()
 
 
 def alternate_model() -> str:
     """A different model for a second opinion, unless GROQ_MODEL pins one."""
-    if os.environ.get("GROQ_MODEL", "").strip():
-        return model_name()
-    return FALLBACK_MODELS[0]
+    from backend import model_config
+
+    return model_config.alternate_model()
 
 
 def _pacing_enabled() -> bool:
@@ -163,6 +183,53 @@ def _record_usage(tokens: int, model: str | None = None) -> None:
         name = model or model_name()
         with _LOCK:
             _WINDOWS.setdefault(name, []).append((time.monotonic(), int(tokens)))
+
+
+def _empty_usage() -> dict[str, Any]:
+    return {
+        "calls": 0,
+        "prompt_tokens": 0,
+        "completion_tokens": 0,
+        "total_tokens": 0,
+        "models": [],
+    }
+
+
+def reset_usage() -> None:
+    """Clear this thread's token accounting for one document/run."""
+    _LOCAL.usage = _empty_usage()
+
+
+def usage() -> dict[str, Any]:
+    """Token usage for the current thread since ``reset_usage``.
+
+    Only successful completions count. When the provider omits ``usage``,
+    the local estimate is recorded so cost/telemetry stays honest about
+    being an estimate (the runner labels it).
+    """
+    current = getattr(_LOCAL, "usage", None) or _empty_usage()
+    return {
+        "calls": int(current.get("calls", 0)),
+        "prompt_tokens": int(current.get("prompt_tokens", 0)),
+        "completion_tokens": int(current.get("completion_tokens", 0)),
+        "total_tokens": int(current.get("total_tokens", 0)),
+        "models": list(current.get("models", [])),
+    }
+
+
+def _record_completion_usage(
+    prompt_tokens: int, completion_tokens: int, total_tokens: int, model: str
+) -> None:
+    current = getattr(_LOCAL, "usage", None)
+    if current is None:
+        current = _LOCAL.usage = _empty_usage()
+    current["calls"] = int(current.get("calls", 0)) + 1
+    current["prompt_tokens"] = int(current.get("prompt_tokens", 0)) + max(0, prompt_tokens)
+    current["completion_tokens"] = int(current.get("completion_tokens", 0)) + max(0, completion_tokens)
+    current["total_tokens"] = int(current.get("total_tokens", 0)) + max(0, total_tokens)
+    models = current.setdefault("models", [])
+    if model not in models:
+        models.append(model)
 
 
 def _note_headers(model: str, headers: Any) -> None:
@@ -451,9 +518,20 @@ def chat(
             raise AiRewriteFailed("the API returned an unexpected response") from None
         if not content:
             raise AiRewriteFailed("the API returned an empty response")
-        usage = data.get("usage") if isinstance(data, dict) else None
-        used = int(usage.get("total_tokens", 0)) if isinstance(usage, dict) else 0
+        usage_data = data.get("usage") if isinstance(data, dict) else None
+        used = int(usage_data.get("total_tokens", 0)) if isinstance(usage_data, dict) else 0
+        prompt_tokens = int(usage_data.get("prompt_tokens", 0)) if isinstance(usage_data, dict) else 0
+        completion_tokens = (
+            int(usage_data.get("completion_tokens", 0)) if isinstance(usage_data, dict) else 0
+        )
+        if not prompt_tokens:
+            prompt_tokens = _estimate_tokens(system, user)
+        if not completion_tokens:
+            completion_tokens = max(0, (used or estimate) - prompt_tokens)
         _record_usage(used or estimate, model)
+        _record_completion_usage(
+            prompt_tokens, completion_tokens, used or estimate, model
+        )
         _record_model(model)
         return content
     now = time.monotonic()

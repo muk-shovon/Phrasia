@@ -7,22 +7,24 @@ from __future__ import annotations
 
 import logging
 import os
+import time
+import uuid
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from typing import AsyncIterator
 
-from fastapi import Depends, FastAPI, HTTPException
-from fastapi.responses import FileResponse, HTMLResponse
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from backend.api import ROUTERS
-from backend.api.deps import require_owner
-from backend.config import FRONTEND_DIST
+from backend import observability
+from backend.api import ROUTERS, auth_router, billing_router
+from backend.api.deps import ip_hash, require_owner
+from backend.config import FRONTEND_DIST, retention_days
 from backend.db import repository
 
-logging.basicConfig(
-    level=logging.INFO,
-    format="%(asctime)s %(levelname)s %(name)s: %(message)s",
-)
+observability.configure_logging()
+logger = logging.getLogger("phrasia")
 
 # Security headers applied to every response.
 SECURE_HEADERS = {
@@ -43,6 +45,15 @@ ALLOWED_HOSTS = [
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     repository.init_db()
+    observability.setup_tracing()
+    try:
+        repository.purge_expired(retention_days())
+    except Exception:  # retention must never block startup
+        logger.exception("retention purge failed")
+    # A durable job may have been running when the process stopped. Requeue it
+    # so the queue survives a restart; no job is silently lost.
+    from backend.api import jobs
+    jobs.start_workers()
     yield
 
 
@@ -61,16 +72,149 @@ if ALLOWED_HOSTS:
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=ALLOWED_HOSTS)
 
 
+def _error_body(code: str, message: str, request_id: str = "") -> dict:
+    error: dict = {"code": code, "message": message}
+    if request_id:
+        error["request_id"] = request_id
+    return {"error": error}
+
+
+def _rate_limit_per_minute() -> int:
+    try:
+        return max(1, int(os.environ.get("PHRASIA_RATE_LIMIT_PER_MINUTE", "600")))
+    except ValueError:
+        return 600
+
+
+def _max_body_bytes() -> int:
+    try:
+        return max(1024, int(os.environ.get("PHRASIA_MAX_BODY_BYTES", "1000000")))
+    except ValueError:
+        return 1_000_000
+
+
 @app.middleware("http")
-async def add_security_headers(request, call_next):
-    response = await call_next(request)
+async def observability_middleware(request: Request, call_next):
+    request_id = request.headers.get("x-request-id") or uuid.uuid4().hex
+    request.state.request_id = request_id
+    started = time.perf_counter()
+    path = request.url.path
+    is_api = path.startswith("/api/") or path == "/api"
+    ip = ip_hash(request)
+    status_code = 500
+    response = None
+    try:
+        if is_api and request.method in {"POST", "PUT", "PATCH"}:
+            length_header = request.headers.get("content-length")
+            if length_header is not None:
+                too_big = int(length_header or 0) > _max_body_bytes()
+            else:
+                too_big = len(await request.body()) > _max_body_bytes()
+            if too_big:
+                response = JSONResponse(
+                    status_code=413,
+                    content=_error_body("payload_too_large", "The request body is too large.", request_id),
+                )
+                status_code = 413
+                return _finish(request, response, request_id, ip, started)
+        if is_api and path != "/api/health":
+            try:
+                verdict = repository.rate_limit_hit(
+                    f"ip:{ip}", limit=_rate_limit_per_minute(), window_seconds=60
+                )
+            except Exception:
+                logger.exception("rate limit check failed")
+                verdict = {"allowed": True, "reset_at": time.time()}
+            if not verdict["allowed"]:
+                retry_after = max(1, int(float(verdict["reset_at"]) - time.time()))
+                reset_iso = datetime.fromtimestamp(
+                    float(verdict["reset_at"]), tz=timezone.utc
+                ).isoformat()
+                body = _error_body(
+                    "rate_limited",
+                    f"Too many requests. Try again after {reset_iso}. "
+                    "Contact support if this persists.",
+                    request_id,
+                )
+                body["error"]["reset_at"] = reset_iso
+                response = JSONResponse(
+                    status_code=429, content=body,
+                    headers={"Retry-After": str(retry_after)},
+                )
+                status_code = 429
+                return _finish(request, response, request_id, ip, started)
+        with observability.start_span(f"{request.method} {path}"):
+            response = await call_next(request)
+        status_code = response.status_code
+        return _finish(request, response, request_id, ip, started)
+    except Exception as exc:
+        duration_ms = (time.perf_counter() - started) * 1000
+        user_id = str(getattr(getattr(request, "state", None), "user_id", "") or "")
+        route = _route_template(request)
+        try:
+            repository.add_error_event(
+                request_id=request_id, user_id=user_id, route=route,
+                error_type=type(exc).__name__, message=str(exc),
+            )
+            repository.add_request_log(
+                request_id=request_id, user_id=user_id, method=request.method,
+                route=route, status=500, duration_ms=duration_ms, ip_hash=ip,
+            )
+        except Exception:
+            logger.exception("failed to record request error")
+        observability.log_event(
+            "request_failed", level=logging.ERROR, request_id=request_id,
+            user_id=user_id, method=request.method, route=route,
+            status=500, duration_ms=round(duration_ms, 1),
+            error_type=type(exc).__name__,
+        )
+        logger.exception("unhandled request error", extra={
+            "extra_fields": {"request_id": request_id, "route": route}
+        })
+        return JSONResponse(
+            status_code=500,
+            content=_error_body("internal_error", "Something went wrong on our side.", request_id),
+            headers={"X-Request-ID": request_id},
+        )
+
+
+def _route_template(request: Request) -> str:
+    route = request.scope.get("route")
+    template = getattr(route, "path", None)
+    return str(template or request.url.path)
+
+
+def _finish(request, response, request_id: str, ip: str, started: float):
+    duration_ms = (time.perf_counter() - started) * 1000
     for key, value in SECURE_HEADERS.items():
         response.headers.setdefault(key, value)
+    response.headers.setdefault("X-Request-ID", request_id)
+    if request.url.path.startswith("/api/"):
+        user_id = str(getattr(getattr(request, "state", None), "user_id", "") or "")
+        route = _route_template(request)
+        try:
+            repository.add_request_log(
+                request_id=request_id, user_id=user_id, method=request.method,
+                route=route, status=response.status_code,
+                duration_ms=duration_ms, ip_hash=ip,
+            )
+        except Exception:
+            logger.exception("failed to record request log")
+        observability.log_event(
+            "request", request_id=request_id, user_id=user_id,
+            method=request.method, route=route, status=response.status_code,
+            duration_ms=round(duration_ms, 1),
+        )
     return response
 
 
 for _router in ROUTERS:
-    app.include_router(_router, dependencies=[Depends(require_owner)])
+    # Auth (login/register) and billing (Stripe webhook) must be reachable
+    # without an app session; every other router requires the current user.
+    if _router in (auth_router, billing_router):
+        app.include_router(_router)
+    else:
+        app.include_router(_router, dependencies=[Depends(require_owner)])
 
 _ASSETS_DIR = FRONTEND_DIST / "assets"
 if _ASSETS_DIR.is_dir():

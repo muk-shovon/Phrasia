@@ -1,0 +1,50 @@
+# Real-provider baseline. Requires GROQ_API_KEY (or a saved key) and costs
+# free-plan requests; the runner refuses to mock the provider.
+#
+# Run it when the daily quota is available:
+#   python -m eval.run --config configs/groq.yaml --out runs/groq-<date>
+#
+# Pricing is intentionally left at zero. Groq's limits and prices are
+# per model and change; pin GROQ_MODEL first, then set the two rates below so
+# the cost column is real. With zero rates the report shows null cost.
+# The report records the actual models that answered.
+label: baseline-groq
+dataset: eval/data/prompts.v1.jsonl
+
+run:
+  seed: 12345
+  split: all
+  tone: neutral
+  strength: standard
+  purpose: general
+  variation: 0
+  progress_every: 10
+
+provider:
+  mode: groq
+
+metrics:
+  proxy_pass_threshold: 40.0
+  external_detectors: []
+  semantic:
+    embedding_url: null
+    nli_url: null
+    lexical_similarity: true
+  bootstrap:
+    iterations: 1000
+    confidence: 0.95
+
+pricing:
+  input_usd_per_million: 0.0
+  output_usd_per_million: 0.0
+
+gate:
+  max_hard_violation_rate: 0.02
+  max_soft_violation_rate: 0.60
+  min_fact_recall: 0.90
+  max_error_rate: 0.05
+  max_hard_violation_increase: 0.0
+  min_fact_recall_delta: -0.02
+  max_soft_violation_increase: 0.05
+  max_error_increase: 0.05
+  max_grammar_error_delta_increase: 0.05

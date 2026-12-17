@@ -25,6 +25,7 @@ def record(
     flagged_sentences: list[str],
     proxy_score: float,
     feature_snapshot: dict[str, Any] | None = None,
+    owner_id: str | None = None,
 ) -> int:
     return repository.add_calibration(
         detector_name=detector_name,
@@ -32,17 +33,18 @@ def record(
         flagged_sentences=flagged_sentences,
         proxy_score=proxy_score,
         feature_snapshot=feature_snapshot or {},
+        owner_id=owner_id,
     )
 
 
-def calibrate(limit: int = 500) -> dict[str, Any]:
+def calibrate(limit: int = 500, owner_id: str | None = None) -> dict[str, Any]:
     """Manual-log summary only.
 
     The proxy is a local pattern signal, not a commercial detector score,
     so external percentages are never used to scale or retrain it. Rows are
     kept in SQLite as a research log; the mean ratio is diagnostic only.
     """
-    rows = repository.list_calibration(limit=limit)
+    rows = repository.list_calibration(limit=limit, owner_id=owner_id)
     if len(rows) < 2:
         return {"updated": False, "reason": "need at least 2 calibration rows", "rows": len(rows)}
     external = [float(r["external_percent"]) for r in rows]

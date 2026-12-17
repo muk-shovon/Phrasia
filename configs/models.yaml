@@ -1,0 +1,14 @@
+# Provider models (versioned; schema-validated by backend/model_config.py).
+#
+# The Groq model chain lives here instead of in code. Environment overrides:
+#   GROQ_MODEL            pin a single model (existing behaviour)
+#   PHRASIA_GROQ_MODELS   comma-separated chain replacing the configured one
+# Free-plan limits are per model, so fallbacks are real second buckets. The
+# report records the models that actually answered.
+version: 1
+provider: groq
+default_model: openai/gpt-oss-120b
+fallback_models:
+  - qwen/qwen3.8-27b
+  - openai/gpt-oss-20b
+alternate_model: qwen/qwen3.8-27b

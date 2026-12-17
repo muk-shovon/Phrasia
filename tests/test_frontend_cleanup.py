@@ -61,10 +61,13 @@ def test_humanizer_main_screen_is_input_humanize_output_copy() -> None:
     assert 'fieldWrap("Purpose", purposeSel)' in source
     # The visible action row is Humanize, Copy, and Regenerate only.
     assert "row.append(humanizeBtn, copyBtn, regenerateBtn);" in source
-    # Requests send the selected values, initialised from Settings.
+    # Requests send the selected values, initialised from Settings. Phase 3:
+    # the edit level replaces the old strength selector; strength is derived
+    # from the level for the legacy backend field.
     assert "tone: toneSel.value," in source
-    assert "strength: intensitySel.value," in source
-    assert "intensity: intensitySel.value," in source
+    assert "strength: strengthForLevel(currentLevel())," in source
+    assert "level: currentLevel()," in source
+    assert "intensitySel" not in source
     assert "purpose: purposeSel.value," in source
     assert "initialRegister = registerForTone(settings.tone);" in source
     assert "initialPurpose = purposeFor(settings.purpose);" in source

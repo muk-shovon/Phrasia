@@ -16,3 +16,13 @@ Thumbs.db
 coverage/
 *.sqlite
 *.db
+
+# Evaluation runs are local artifacts. The Phase 0 baseline summary is the
+# only run file intended to be committed.
+runs/*
+!runs/baseline/
+runs/baseline/*
+!runs/baseline/summary.json
+
+# Downloaded public-domain books used only to rebuild the dataset.
+eval/data/cache/

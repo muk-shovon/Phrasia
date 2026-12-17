@@ -13,6 +13,7 @@ from backend.engine.operations.base import Context as OperationContext
 from backend.engine.skill import apply_skill
 from backend.engine.skill import scan as skill_scan
 from backend.engine.skill.apply import build_report
+from backend import levels as level_table
 
 _WORD = re.compile(r"[A-Za-z0-9']+")
 _NUMBER = re.compile(r"\d+(?:[.,]\d+)?")
@@ -155,6 +156,59 @@ def _group_pairs(left: list[str], right: list[str]) -> list[tuple[list[tuple[int
             continue
         merged.append((sources, output))
     return merged
+
+
+def _level_allows(source_text: str, level_spec: level_table.LevelSpec, variation: int) -> bool:
+    """Deterministic sentence selector so higher levels are strict supersets."""
+    allowance = level_spec.max_sentences_restructured_pct / 100.0
+    if allowance >= 1.0:
+        return True
+    if allowance <= 0.0:
+        return False
+    digest = sha256(
+        f"{variation}|{' '.join(source_text.split()).lower()}".encode("utf-8")
+    ).digest()
+    value = int.from_bytes(digest[:8], "big") / float(1 << 64)
+    return value < allowance
+
+
+def _enforce_level_budget(
+    source: str,
+    candidate: str,
+    level_spec: level_table.LevelSpec | None,
+    variation: int,
+) -> str:
+    """Revert sentences the level does not allow, keeping punctuation-only fixes.
+
+    The local engine can rewrite every sentence it sees. The level contract says
+    "at most N% restructured", so sentences outside the deterministic budget go
+    back to their source wording. A record whose word tokens are unchanged is a
+    punctuation/formatting fix (dashes, quotes, spacing) and survives every
+    level, including level 1.
+    """
+    if level_spec is None:
+        return candidate
+    records = _realign(source, candidate)
+    parts: list[str] = []
+    for record in records:
+        original = str(record.get("source") or "").strip()
+        rewritten = str(record.get("text") or "").strip()
+        if not original:
+            if rewritten:
+                parts.append(rewritten)
+            continue
+        if (
+            _level_allows(original, level_spec, variation)
+            or _tokens(original) == _tokens(rewritten)
+        ):
+            parts.append(rewritten or original)
+        else:
+            parts.append(original)
+    return " ".join(part for part in parts if part)
+
+
+def _tokens(text: str) -> list[str]:
+    return _WORD.findall((text or "").lower())
 
 
 def _realign(
@@ -409,20 +463,23 @@ def _apply_structural(
     options: dict[str, Any],
     next_core: str = "",
     context: OperationContext | None = None,
+    allowed_ops: tuple[str, ...] | None = None,
 ) -> tuple[str, str]:
     """Try safe structural operations; roll back on validation or meaning loss."""
     ctx = context or OperationContext(following=next_core, next_core=next_core, tone="casual")
+    permitted = set(allowed_ops) if allowed_ops is not None else None
     # Empty-filler cuts use their own guard and per-category content threshold.
-    cut = operations.cut_empty_filler.best(current, ctx)
-    if cut is not None:
-        candidate = cut.text.strip()
-        # ``best`` already applied the dedicated deletion guard (per-category
-        # content threshold, dropped-token exemption, critical/voice/new-tell
-        # checks). Re-running the generic meaning guard here would reject the
-        # removal of whitelisted filler such as "very", so trust the cut guard.
-        if not candidate:
-            return "", "cut_empty_filler"
-        return candidate, "cut_empty_filler"
+    if permitted is None or "cut_empty_filler" in permitted:
+        cut = operations.cut_empty_filler.best(current, ctx)
+        if cut is not None:
+            candidate = cut.text.strip()
+            # ``best`` already applied the dedicated deletion guard (per-category
+            # content threshold, dropped-token exemption, critical/voice/new-tell
+            # checks). Re-running the generic meaning guard here would reject the
+            # removal of whitelisted filler such as "very", so trust the cut guard.
+            if not candidate:
+                return "", "cut_empty_filler"
+            return candidate, "cut_empty_filler"
     # The targeted split runs before the generic splitter so a participial or
     # non-restrictive relative tail is never cut at an internal conjunction.
     for op in (
@@ -430,6 +487,8 @@ def _apply_structural(
         "move_initial_adverbial", "appositive", "dash_appositive",
         "participial", "list", "triad_reshape", "split", "merge",
     ):
+        if permitted is not None and op not in permitted:
+            continue
         for cand in operations.apply_operation(op, current, ctx):
             candidate = cand.text.strip()
             if not candidate or candidate == current.strip():
@@ -472,6 +531,7 @@ def _rewrite_offline(
     replace_dashes: bool = True,
     straight_quotes: bool = True,
     locked_keywords: list[str] | None = None,
+    level_spec: level_table.LevelSpec | None = None,
 ) -> dict[str, Any]:
     """Rewrite text locally, returning the result and per-sentence records."""
     raw = text or ""
@@ -483,9 +543,18 @@ def _rewrite_offline(
     options = {"replace_dashes": replace_dashes, "straight_quotes": straight_quotes}
     found = skill_scan.scan(source_text, options)
     source_blocks = blocks.parse(source_text)
-    prepared, skill_report = apply_skill(
-        assemble.assemble(source_blocks), options, found=found
-    )
+    if level_spec is not None and not level_spec.allow_skill_fixes:
+        # Levels 1-2 keep the author's pattern choices: the proofread target is
+        # "no restructuring", so the skill pre-pass must not remove tells.
+        prepared = source_text
+        skill_report: dict[str, Any] = {
+            "reason": "level holds pattern fixes",
+            "dropped_by_rule": [],
+        }
+    else:
+        prepared, skill_report = apply_skill(
+            assemble.assemble(source_blocks), options, found=found
+        )
     if _protected_changed(source_text, prepared):
         # A skill edit touched a protected span (code, quote, URL...):
         # discard the prepared edits and work from the untouched source.
@@ -523,12 +592,18 @@ def _rewrite_offline(
                 "cut_content_min": dict(operations.cut_empty_filler.CONTENT_MIN),
                 "fallback_used": False,
                 "errors": [],
+                "level": level_spec.level if level_spec else None,
+                "level_label": level_spec.label if level_spec else "",
+                "level_targets": level_spec.as_dict() if level_spec else None,
             },
             "audit": audit,
         }
 
     parsed = blocks.parse(prepared)
     available = rules.available(strength=strength, tone=tone)
+    if level_spec is not None:
+        permitted_rules = set(level_spec.allowed_rules)
+        available = [rule for rule in available if rule["id"] in permitted_rules]
     prepared_ids = {tell["id"] for tell in found} | {
         tell["id"] for tell in skill_scan.scan(prepared, options)
     }
@@ -545,11 +620,24 @@ def _rewrite_offline(
     block_texts: list[str] = []
     cut_decisions: list[dict[str, Any]] = []
 
-    for block in parsed:
+    for position, block in enumerate(parsed):
         working = block.body if block.label else block.text
         if not working.strip():
             block_texts.append(block.text)
             continue
+        # The level budget must revert to the *original* sentences. ``prepared``
+        # already contains the skill pre-pass, so comparing against it would let
+        # every skill edit survive at level 1.
+        source_block = (
+            source_blocks[position]
+            if len(source_blocks) == len(parsed)
+            else None
+        )
+        original_working = (
+            (source_block.body if source_block.label else source_block.text)
+            if source_block is not None
+            else working
+        )
         pieces = sentences.split(working)
         plain = [piece.strip() for piece in pieces if piece.strip()]
         targets = plan.targets(plain) if preserve_formatting else [11] * len(pieces)
@@ -642,6 +730,10 @@ def _rewrite_offline(
                     ),
                     restructured=status == "restructured",
                 )
+                if level_spec is not None and status == "restructured":
+                    # Higher levels prefer a genuine structural candidate over a
+                    # synonym swap; the hard validators still run first.
+                    score += level_spec.restructure_bias
                 if score > best_score + 0.0001:
                     best_score = score
                     best_text = candidate
@@ -651,7 +743,8 @@ def _rewrite_offline(
             final_text = best_text
             applied_rules = [] if best_rule == "unchanged" else [best_rule]
             structural, structural_op = _apply_structural(
-                core, final_text, options, next_core=next_core, context=op_ctx
+                core, final_text, options, next_core=next_core, context=op_ctx,
+                allowed_ops=level_spec.allowed_structural_ops if level_spec else None,
             )
             cut_decisions.extend(op_ctx.cut_decisions)
             if structural != final_text:
@@ -715,6 +808,9 @@ def _rewrite_offline(
             rewritten_pieces.append(final_text + trailing if final_text else "")
 
         new_working = "".join(rewritten_pieces)
+        new_working = _enforce_level_budget(
+            original_working, new_working, level_spec, variation
+        )
         if block.label and block.body:
             block_texts.append(block.text.replace(block.body, new_working, 1))
         else:
@@ -732,14 +828,19 @@ def _rewrite_offline(
         })
     first_text = assemble.assemble(parsed, block_texts)
     first_tells = skill_scan.survivors(first_text, found, options)
-    final_text, second_changes = _targeted_second_pass(
-        first_text,
-        first_tells,
-        options,
-        locked=locked,
-        tone=tone,
-        seed=seed,
-    )
+    if level_spec is not None:
+        # The level budget owns the final shape; a second pass would rewrite
+        # sentences outside the allowance and break the stated target.
+        final_text, second_changes = first_text, []
+    else:
+        final_text, second_changes = _targeted_second_pass(
+            first_text,
+            first_tells,
+            options,
+            locked=locked,
+            tone=tone,
+            seed=seed,
+        )
     remaining = skill_scan.survivors(final_text, found, options)
     proxy_before = proxy.score(source_text, options)
     proxy_after = proxy.score(final_text, options)
@@ -783,6 +884,9 @@ def _rewrite_offline(
             "cut_content_min": dict(operations.cut_empty_filler.CONTENT_MIN),
             "fallback_used": False,
             "errors": [],
+            "level": level_spec.level if level_spec else None,
+            "level_label": level_spec.label if level_spec else "",
+            "level_targets": level_spec.as_dict() if level_spec else None,
         },
     }
 
@@ -834,19 +938,23 @@ def rewrite(
     intensity: str | None = None,
     locked_keywords: list[str] | None = None,
     on_progress: Any = None,
+    level: int | None = None,
     **_ignored: Any,
 ) -> dict[str, Any]:
     """Rewrite text locally and deterministically. No provider, network or model."""
-    level = (intensity or strength or "medium").strip().lower()
-    if level not in {"light", "basic", "medium", "aggressive", "heavy", "enhanced", "ninja"}:
-        level = "medium"
+    level_spec = level_table.get(level) if level is not None else None
+    level_name = (intensity or strength or "medium").strip().lower()
+    if level_name not in {"light", "basic", "medium", "aggressive", "heavy", "enhanced", "ninja"}:
+        level_name = "medium"
     offline_strength = strength if strength in {"light", "medium", "heavy"} else "medium"
-    if level in {"aggressive", "heavy"}:
+    if level_name in {"aggressive", "heavy"}:
         offline_strength = "heavy"
-    elif level in {"ninja", "enhanced"}:
+    elif level_name in {"ninja", "enhanced"}:
         offline_strength = "heavy"
-    elif level == "light" or level == "basic":
+    elif level_name == "light" or level_name == "basic":
         offline_strength = "light"
+    if level_spec is not None:
+        offline_strength = level_spec.engine_strength
 
     def emit(stage: str, current: int, total: int, message: str) -> None:
         if on_progress is None:
@@ -867,9 +975,10 @@ def rewrite(
         replace_dashes=replace_dashes,
         straight_quotes=straight_quotes,
         locked_keywords=locked_keywords,
+        level_spec=level_spec,
     )
     emit("done", 1, 1, "Done")
-    _noop_alarm(result, text or "", level)
+    _noop_alarm(result, text or "", level_name)
     return result
 
 
@@ -880,6 +989,7 @@ def rewrite_sentence(
     strength: str = "medium",
     replace_dashes: bool = True,
     straight_quotes: bool = True,
+    level: int | None = None,
     **_ignored: Any,
 ) -> dict[str, Any]:
     """Rewrite one sentence with the local rule engine only."""
@@ -887,6 +997,9 @@ def rewrite_sentence(
     if not source:
         raise ValueError("Text is empty.")
     offline_strength = strength if strength in {"light", "medium", "heavy"} else "medium"
+    level_spec = level_table.get(level) if level is not None else None
+    if level_spec is not None:
+        offline_strength = level_spec.engine_strength
     result = _rewrite_offline(
         source,
         tone=tone,
@@ -896,6 +1009,7 @@ def rewrite_sentence(
         clean_invisible=True,
         replace_dashes=replace_dashes,
         straight_quotes=straight_quotes,
+        level_spec=level_spec,
     )
     return {
         "text": result["text"],

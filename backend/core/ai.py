@@ -14,7 +14,8 @@ from pathlib import Path
 from typing import Callable
 
 from backend.config import PURPOSES, REGISTERS
-from backend.core import fact_ledger, quality
+from backend import levels as level_table
+from backend.core import fact_ledger, quality, rerank
 from backend.engine import meaning, protect, sentences, validators
 from backend.engine.lexicon import AUXILIARIES, MODALS, NEGATIONS
 from backend.engine.skill import scan as skill_scan
@@ -223,14 +224,22 @@ def local_tone_for(purpose: object, tone: object) -> str:
     return "casual" if register in {"conversational", "friendly", "warm"} else "professional"
 
 
-def _purpose_tone_section(purpose: object, tone: object, strength: object) -> str:
-    """Prompt section for purpose/register/strength (defaults stay silent)."""
+def _purpose_tone_section(
+    purpose: object, tone: object, strength: object, level: object = None
+) -> str:
+    """Prompt section for purpose/register/strength/level (defaults stay silent)."""
     purpose_name = normalize_purpose(purpose)
     register = normalize_register(tone) if tone else "neutral"
     strength_name = normalize_strength(strength) if strength else "standard"
-    if purpose_name == "general" and register == "neutral" and strength_name == "standard":
+    level_spec = level_table.get(level) if level is not None else None
+    if (
+        purpose_name == "general"
+        and register == "neutral"
+        and strength_name == "standard"
+        and level_spec is None
+    ):
         return ""
-    return (
+    parts = [
         f"\n\nPurpose: {purpose_name}. Tone/register: {register}. "
         f"Rewrite strength: {strength_name}.\n"
         "- Purpose and tone guide register and structure only; they never add, "
@@ -240,7 +249,10 @@ def _purpose_tone_section(purpose: object, tone: object, strength: object) -> st
         f"- {_PURPOSE_GUIDANCE[purpose_name]}\n"
         f"- {_REGISTER_GUIDANCE[register]}\n"
         f"- {_STRENGTH_GUIDANCE[strength_name]}"
-    )
+    ]
+    if level_spec is not None:
+        parts.append(f"- {level_spec.prompt_brief()}")
+    return "".join(parts)
 
 
 @lru_cache(maxsize=1)
@@ -260,9 +272,10 @@ def system_prompt(
     purpose: object = "general",
     tone: object = None,
     strength: object = "standard",
+    level: object = None,
 ) -> str:
     prompt = PROMPT_HEAD + "\n\n" + (COMPACT_RULES if compact else guide())
-    prompt += _purpose_tone_section(purpose, tone, strength)
+    prompt += _purpose_tone_section(purpose, tone, strength, level=level)
     prompt += GROQ_OPERATING_PROCEDURE
     if second_pass:
         prompt += SECOND_PASS
@@ -882,19 +895,39 @@ _FENCED = re.compile(r"```[a-zA-Z0-9_-]*\s*(.*?)```", re.S)
 
 
 def document_system_prompt(
-    *, purpose: object = "general", tone: object = None, strength: object = "standard"
+    *, purpose: object = "general", tone: object = None, strength: object = "standard",
+    level: object = None,
 ) -> str:
     # Compact contract (not the full guide): the free-plan token budget must
     # stretch to repairs, and the compact rules + operating procedure carry
     # the same hard requirements.
     return (
-        system_prompt(compact=True, purpose=purpose, tone=tone, strength=strength)
+        system_prompt(
+            compact=True, purpose=purpose, tone=tone, strength=strength, level=level
+        )
         + "\n\n" + _DOC_INSTRUCTIONS
     )
 
 
-def _batch_message(sources: list[str]) -> str:
-    return "\n\n".join(f"<p>{source}</p>" for source in sources)
+def _batch_message(sources: list[str], variation: int = 0) -> str:
+    body = "\n\n".join(f"<p>{source}</p>" for source in sources)
+    if variation <= 0:
+        return body
+    hints = {
+        1: (
+            "Rewrite each paragraph again with a clearly different structure "
+            "from your previous answer: reorder clauses, split or merge "
+            "sentences, and change the opening. Keep every fact, number, "
+            "name, quote and the meaning identical."
+        ),
+        2: (
+            "One more independent attempt per paragraph. Use a plainer, more "
+            "direct structure with varied sentence lengths. Keep every fact, "
+            "number, name, quote and the meaning identical."
+        ),
+    }
+    hint = hints.get(variation, hints[2])
+    return f"{hint}\n\n{body}"
 
 
 _PLACEHOLDER_RE = re.compile(r"\[PHRASIA_PROTECT_(\d+)\]")
@@ -1102,6 +1135,7 @@ def _rewrite_leftovers(
     purpose: object = "general",
     tone: object = None,
     strength: object = "standard",
+    level: object = None,
 ) -> str | None:
     """Rewrite copied or cosmetic-only eligible sentences, then splice back."""
     eligible = set(_eligible_source_sentences(source))
@@ -1130,7 +1164,8 @@ def _rewrite_leftovers(
         try:
             reply = chat(
                 system_prompt(
-                    compact=True, purpose=purpose, tone=tone, strength=strength
+                    compact=True, purpose=purpose, tone=tone, strength=strength,
+                    level=level,
                 ),
                 prompt + (stronger if position else ""),
             )
@@ -1191,6 +1226,12 @@ def _accept_paragraph(source: str, candidate: str) -> str | None:
 # safe local rewrite wins instead of chasing maximum change.
 _OVER_EDIT_LIMIT = 50.0
 _LAST_RETRY_COUNT = 0
+_LAST_STATS: dict[str, Any] = {}
+
+
+def last_stats() -> dict[str, Any]:
+    """Structured per-document rewrite stats for callers and the eval harness."""
+    return dict(_LAST_STATS)
 
 
 # Repair trigger is deliberately above the ranking limit: over-edit scores
@@ -1391,6 +1432,7 @@ def _rank_pool(
     strength: object = "standard",
     purpose: object = "general",
     tone: object = None,
+    rerank_weights: dict | None = None,
 ) -> list[quality.RankedCandidate]:
     """Rank candidates after the hard gate.
 
@@ -1399,6 +1441,11 @@ def _rank_pool(
     Ranking is deterministic for a fixed input and does not chase the lowest
     AI-pattern score on its own. When the best AI rewrite is over-edited, the
     best safe local rewrite wins even if its composite is lower.
+
+    ``rerank_weights`` enables the Phase 2 weighted reranker. It only reorders
+    candidates that already pass the safety prefix of the existing ladder
+    (protected spans, unchanged, fluency breaks, unsupported details,
+    cosmetic-only); hard fact violations were filtered before this point.
     """
     safe: list[tuple[str, str]] = []
     seen: set[str] = set()
@@ -1437,6 +1484,15 @@ def _rank_pool(
         purpose=normalize_purpose(purpose),
         register=normalize_register(tone),
     )
+    if rerank_weights and len(ranked) > 1:
+        ranked = _rerank_order(
+            source,
+            ranked,
+            weights=rerank_weights,
+            purpose=normalize_purpose(purpose),
+            register=normalize_register(tone),
+            strength=normalize_strength(strength),
+        )
     ai_best = next((item for item in ranked if item.provider == "ai"), None)
     local_best = next((item for item in ranked if item.provider == "local"), None)
     accepted = ai_best
@@ -1454,6 +1510,91 @@ def _rank_pool(
     return ranked
 
 
+def _rerank_order(
+    source: str,
+    ranked: list[quality.RankedCandidate],
+    *,
+    weights: dict,
+    purpose: str,
+    register: str,
+    strength: str,
+) -> list[quality.RankedCandidate]:
+    """Reorder the safety-clean head of the ladder by the weighted score."""
+    # The first five rank_key terms are the safety prefix: protected spans,
+    # unchanged, fluency breaks, unsupported new details, cosmetic-only.
+    clean = [item for item in ranked if item.key[:5] == (0, 0, 0, 0, 0)]
+    if len(clean) < 2:
+        return ranked
+    outcome = rerank.rerank(
+        source,
+        [item.text for item in clean],
+        weights=rerank.RerankWeights.from_dict(weights),
+        purpose=purpose,
+        register=register,
+        strength=strength,
+    )
+    by_text = {item.text: item for item in clean}
+    ordered = [by_text[item.text] for item in outcome.kept if item.text in by_text]
+    kept = {item.text for item in ordered}
+    rest = [item for item in ranked if item.text not in kept]
+    return ordered + rest
+
+
+def _gate_candidate(
+    source: str,
+    candidate: str,
+    *,
+    strength: object,
+    purpose: object,
+    tone: object,
+    locked_keywords: list[str] | None,
+) -> tuple[str | None, str | None]:
+    """Strict acceptance plus the over-edit and final-audit hints."""
+    accepted = _strict_accept(source, candidate)
+    hint = (
+        _overedit_hint(source, accepted, strength=strength, purpose=purpose, tone=tone)
+        if accepted
+        else None
+    )
+    if accepted is not None and hint is None:
+        hint = _final_audit_hint(
+            source, accepted, purpose=purpose, locked_keywords=locked_keywords or ()
+        )
+    if accepted is not None and hint is None:
+        return accepted, None
+    return None, hint
+
+
+class _Budget:
+    """Provider-call budget for one document."""
+
+    def __init__(self, maximum: int | None = None) -> None:
+        self.maximum = maximum
+        self.used = 0
+
+    def remaining(self) -> int | None:
+        if self.maximum is None:
+            return None
+        return max(0, self.maximum - self.used)
+
+    def take(self) -> bool:
+        if self.maximum is not None and self.used >= self.maximum:
+            return False
+        self.used += 1
+        return True
+
+
+def _candidate_rounds_for(words: int, configured: int, budget: _Budget) -> int:
+    """Adaptive N-best cap: longer paragraphs benefit more, budget wins."""
+    if configured <= 1:
+        return 1
+    allowed = 1 if words < 80 else 2 if words < 300 else configured
+    remaining = budget.remaining()
+    if remaining is not None:
+        allowed = min(allowed, max(1, remaining))
+    return max(1, min(configured, allowed))
+
+
 def rewrite_document(
     text: str,
     *,
@@ -1465,6 +1606,10 @@ def rewrite_document(
     purpose: object = "general",
     tone: object = None,
     strength: object = "standard",
+    n_candidates: int = 1,
+    rerank_weights: dict | None = None,
+    max_provider_calls: int | None = None,
+    level: object = None,
 ) -> tuple[str, int, list[int], list[str]]:
     """Rewrite the whole text in batched calls, then repair what failed.
 
@@ -1472,9 +1617,33 @@ def rewrite_document(
     minute), so all paragraphs travel together. Only paragraphs that fail the
     checks are sent again, with the compact contract. Returns the same tuple as
     rewrite_paragraphs.
+
+    ``n_candidates`` asks for independent extra replies per batch (varying the
+    prompt, not the transport), capped by paragraph length and by
+    ``max_provider_calls``. Every candidate still passes the hard gate before
+    it can be reranked. Identical paragraphs are rewritten once and copied.
     """
+    def _doc_prompt() -> str:
+        return document_system_prompt(
+            purpose=purpose, tone=tone, strength=strength, level=level
+        )
+
+    def _sys_prompt(**extra: object) -> str:
+        return system_prompt(
+            purpose=purpose, tone=tone, strength=strength, level=level, **extra
+        )
+
     parts = paragraph_parts(text)
     total = sum(1 for _chunk, is_para in parts if is_para)
+    repair_rounds = 0
+    batches = 0
+    single_calls = 0
+    leftover_calls = 0
+    final_regenerations = 0
+    extra_candidate_calls = 0
+    rerank_swaps = 0
+    budget = _Budget(max_provider_calls)
+    gated_pool: dict[int, list[str]] = {}
     sources: dict[int, str] = {}
     output: dict[int, str] = {}
     index = 0
@@ -1487,12 +1656,20 @@ def rewrite_document(
         if is_engine_only(source):
             output[index] = fallback(source)
     work = [(number, source) for number, source in sources.items() if number not in output]
+    # Identical paragraphs are rewritten once. The copies are filled at the
+    # end, and `processed` already counts them as done.
+    by_source: dict[str, list[int]] = {}
+    for number, source in work:
+        by_source.setdefault(source, []).append(number)
+    cached_paragraphs = sum(len(numbers) - 1 for numbers in by_source.values())
+    work = [(numbers[0], source) for source, numbers in by_source.items()]
     ai_done = 0
     retry_count = 0
     fallback_indexes: list[int] = []
     fallback_reasons: list[str] = []
     processed = total - len(work)
     for batch in _make_batches(work):
+        batches += 1
         if on_progress is not None:
             on_progress(
                 "ai", processed, total,
@@ -1509,7 +1686,7 @@ def rewrite_document(
         transport_failed = False
         try:
             reply = chat_fn(
-                document_system_prompt(purpose=purpose, tone=tone, strength=strength),
+                _doc_prompt(),
                 _batch_message(masked_sources),
             )
             candidates = _parse_tagged(reply, len(batch))
@@ -1536,12 +1713,10 @@ def rewrite_document(
             for (number, source), masked in zip(batch, masked_sources):
                 single: str | None = None
                 if len(batch) > 1:
+                    single_calls += 1
                     try:
                         reply = chat_fn(
-                            system_prompt(
-                                compact=True, purpose=purpose,
-                                tone=tone, strength=strength,
-                            ),
+                            _sys_prompt(compact=True),
                             _repair_message([(number, masked, [])]),
                         )
                         single_parts = _parse_tagged(reply, 1)
@@ -1587,17 +1762,83 @@ def rewrite_document(
                     fail_hint = _final_audit_hint(source, accepted, purpose=purpose, locked_keywords=locked_keywords or ())
                 if accepted is not None and fail_hint is None:
                     output[number] = accepted
+                    gated_pool.setdefault(number, []).append(accepted)
                     ai_done += 1
                 else:
                     attempts[number] = [candidate]
                     failing.append(
                         (number, source, [fail_hint] if fail_hint else failure_hints(source, candidate))
                     )
-        pending = failing
+            if n_candidates > 1:
+                batch_words = max(len(source.split()) for _number, source in batch)
+                rounds = _candidate_rounds_for(batch_words, n_candidates, budget)
+                for extra in range(1, rounds):
+                    if not budget.take():
+                        break
+                    extra_candidate_calls += 1
+                    if on_progress is not None:
+                        on_progress(
+                            "ai", processed, total,
+                            f"Generating alternative {extra + 1}/{rounds} for {len(batch)} paragraph(s)",
+                        )
+                    try:
+                        reply = chat_fn(
+                            _doc_prompt(),
+                            _batch_message(masked_sources, variation=extra),
+                        )
+                    except AiRewriteFailed:
+                        break
+                    parsed = _parse_tagged(reply, len(batch))
+                    if parsed is None:
+                        break
+                    for (number, source), masked_candidate in zip(batch, parsed):
+                        candidate = _restore_paragraph(
+                            masked_candidate, spans_by_number[number]
+                        )
+                        if candidate is None:
+                            continue
+                        accepted, _hint = _gate_candidate(
+                            source,
+                            candidate,
+                            strength=strength,
+                            purpose=purpose,
+                            tone=tone,
+                            locked_keywords=locked_keywords,
+                        )
+                        if accepted is not None:
+                            gated_pool.setdefault(number, []).append(accepted)
+                for number, source in batch:
+                    pool = gated_pool.get(number, [])
+                    if not pool:
+                        continue
+                    if len(pool) == 1:
+                        best = pool[0]
+                    else:
+                        ranked = _rank_pool(
+                            source,
+                            [(item, "ai") for item in pool],
+                            strength=strength,
+                            purpose=purpose,
+                            tone=tone,
+                            rerank_weights=rerank_weights,
+                        )
+                        if not ranked:
+                            continue
+                        best = ranked[0].text
+                    if output.get(number) != best:
+                        rerank_swaps += 1
+                        was_accepted = number in output
+                        output[number] = best
+                        if not was_accepted:
+                            ai_done += 1
+        pending = [
+            item for item in failing if item[0] not in output
+        ]
         repair_failure = ""
         for attempt in range(2):
             if not pending:
                 break
+            repair_rounds += 1
             if on_progress is not None:
                 on_progress(
                     "ai", processed, total,
@@ -1613,9 +1854,7 @@ def rewrite_document(
             retry_count += 1
             try:
                 reply = chat_fn(
-                    system_prompt(
-                        compact=True, purpose=purpose, tone=tone, strength=strength
-                    ),
+                    _sys_prompt(compact=True),
                     _repair_message(masked_pending, stronger=attempt == 1),
                 )
                 repaired = _parse_tagged(reply, len(pending))
@@ -1669,13 +1908,16 @@ def rewrite_document(
             cheap_ok = any(
                 final_changed_gate(source, item)["passed"] for item in cheap_candidates
             )
+            leftover_attempted = bool(candidate and not cheap_ok)
+            if leftover_attempted:
+                leftover_calls += 1
             fixed = (
                 _rewrite_leftovers(
                     source, candidate, chat_fn, alt_chat_fn,
                     locked_keywords=locked_keywords,
-                    purpose=purpose, tone=tone, strength=strength,
+                    purpose=purpose, tone=tone, strength=strength, level=level,
                 )
-                if candidate and not cheap_ok
+                if leftover_attempted
                 else None
             )
             # Rank every candidate that survived the hard gate. The local
@@ -1691,7 +1933,8 @@ def rewrite_document(
             fallback_text = fallback(source)
             pool.append((fallback_text, "local"))
             ranked = _rank_pool(
-                source, pool, strength=strength, purpose=purpose, tone=tone
+                source, pool, strength=strength, purpose=purpose, tone=tone,
+                rerank_weights=rerank_weights,
             )
             chosen = ranked[0] if ranked else None
             chosen_text = chosen.text if chosen is not None and chosen.provider == "ai" else fallback_text
@@ -1700,6 +1943,7 @@ def rewrite_document(
                 # every eligible sentence: one last whole-paragraph Groq
                 # regeneration with the coverage failure named explicitly.
                 retry_count += 1
+                final_regenerations += 1
                 unchanged_now = _coverage_unchanged(source, chosen_text)
                 cov_hint = (
                     "changed coverage incomplete: these eligible sentences came "
@@ -1708,10 +1952,7 @@ def rewrite_document(
                 masked_final, spans_final = _mask_paragraph(source, locked_keywords)
                 try:
                     reply = chat_fn(
-                        system_prompt(
-                            retry=True, hints=[cov_hint],
-                            purpose=purpose, tone=tone, strength=strength,
-                        ),
+                        _sys_prompt(retry=True, hints=[cov_hint]),
                         _repair_message([(number, masked_final, [cov_hint])], stronger=True),
                     )
                     final_parts = _parse_tagged(reply, 1)
@@ -1750,6 +1991,11 @@ def rewrite_document(
                     else fallback_text
                 )
         processed += len(batch)
+    # Fill the duplicate paragraphs that were rewritten once.
+    for source, numbers in by_source.items():
+        primary = numbers[0]
+        for number in numbers[1:]:
+            output[number] = output.get(primary, fallback(source))
     rebuilt: list[str] = []
     index = 0
     for chunk, is_para in parts:
@@ -1758,6 +2004,24 @@ def rewrite_document(
             continue
         index += 1
         rebuilt.append(output.get(index, chunk))
-    global _LAST_RETRY_COUNT
+    global _LAST_RETRY_COUNT, _LAST_STATS
     _LAST_RETRY_COUNT = retry_count
+    _LAST_STATS = {
+        "paragraphs": total,
+        "ai_done": ai_done,
+        "fallback_paragraphs": len(fallback_indexes),
+        "fallback_reasons": fallback_reasons[:5],
+        "batches": batches,
+        "single_calls": single_calls,
+        "repair_rounds": repair_rounds,
+        "leftover_calls": leftover_calls,
+        "final_regenerations": final_regenerations,
+        "retries": retry_count,
+        "candidate_rounds": n_candidates,
+        "extra_candidate_calls": extra_candidate_calls,
+        "cached_paragraphs": cached_paragraphs,
+        "rerank_swaps": rerank_swaps,
+        "rerank_enabled": bool(rerank_weights),
+        "candidate_budget": {"max": max_provider_calls, "used": budget.used},
+    }
     return "".join(rebuilt), ai_done, fallback_indexes, fallback_reasons
