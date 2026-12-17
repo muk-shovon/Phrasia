@@ -1,7 +1,7 @@
 import { api, errorMessage } from "../api";
 import type { AppSettings } from "../types";
 import {
-  button, card, el, fieldWrap, getToggle, groqStatusPill, input, pageHead, select,
+  button, card, el, fieldWrap, getToggle, groqStatusPill, input, offlineStatusPill, pageHead, select,
   setButtonLoading, textarea, toast, toggle,
 } from "../ui";
 
@@ -21,6 +21,12 @@ const PURPOSE_OPTIONS = [
   "general", "academic", "blog", "business", "email", "technical", "personal", "storytelling", "marketing",
   "readme", "design_doc", "code_comment", "slack",
 ].map((value) => ({ value, label: PURPOSE_LABELS[value] ?? value[0]!.toUpperCase() + value.slice(1) }));
+const ENGINE_OPTIONS = [
+  { value: "auto", label: "Auto (Groq key, else offline ML, else rule)" },
+  { value: "api", label: "Groq API" },
+  { value: "offline", label: "Offline ML (local model)" },
+  { value: "rule", label: "Built-in rule engine" },
+];
 
 function registerForTone(tone: string | undefined): string {
   const value = (tone ?? "").trim().toLowerCase();
@@ -158,6 +164,37 @@ export async function renderSettings(root: HTMLElement): Promise<void> {
       : "No API key provided. Paste one to use Groq; without a key, everything stays on this machine. Env var GROQ_API_KEY overrides the saved key.",
   ));
 
+  // 8b. Engine selector and offline ML endpoint (Ollama / LM Studio / llama.cpp)
+  const engineSel = select(ENGINE_OPTIONS);
+  engineSel.value = settings.engine_mode ?? "auto";
+  grid.append(fieldWrap(
+    "Engine",
+    engineSel,
+    "Auto uses Groq when an API key is set, otherwise offline ML when enabled, otherwise the local rule engine.",
+  ));
+  const offlineRow = el("label", "flex items-center gap-3 min-h-[42px] cursor-pointer");
+  const offlineToggle = toggle(settings.offline_ml_enabled ?? false, "Enable offline ML");
+  offlineRow.append(offlineToggle, el("span", "text-sm font-medium text-[var(--color-text)]", "Enable offline ML"));
+  grid.append(fieldWrap(
+    "Offline ML",
+    offlineRow,
+    "Turns on a local OpenAI-compatible model server. Nothing is sent to a cloud provider.",
+  ));
+  const offlineUrlInput = input("url", "http://127.0.0.1:11434/v1");
+  offlineUrlInput.value = settings.offline_ml_url ?? "http://127.0.0.1:11434/v1";
+  grid.append(fieldWrap(
+    "Offline ML URL",
+    offlineUrlInput,
+    "Local/private address only, for example http://127.0.0.1:11434/v1 (Ollama) or http://127.0.0.1:1234/v1 (LM Studio).",
+  ));
+  const offlineModelInput = input("text", "qwen2.5:3b");
+  offlineModelInput.value = settings.offline_ml_model ?? "qwen2.5:3b";
+  grid.append(fieldWrap(
+    "Offline ML model",
+    offlineModelInput,
+    "Model name as installed in your local runtime, for example qwen2.5:3b.",
+  ));
+
   // 9. Locked keywords
   const locked = textarea("One word or phrase per line, or comma-separated.", 4);
   locked.value = (settings.locked_keywords ?? []).join(", ");
@@ -175,6 +212,7 @@ export async function renderSettings(root: HTMLElement): Promise<void> {
   removeGroqBtn.disabled = !settings.groq_key_set;
   actions.append(saveBtn, clearHistoryBtn, clearCacheBtn, removeGroqBtn);
   void groqStatusPill().then((pill) => { statusPill = pill; actions.append(pill); });
+  void offlineStatusPill().then((pill) => actions.append(pill));
   cardEl.append(actions);
   host.append(cardEl);
 
@@ -183,7 +221,7 @@ export async function renderSettings(root: HTMLElement): Promise<void> {
   note.append(el(
     "p",
     "mt-2 text-sm text-[var(--color-text-muted)]",
-    "Optional AI mode: Groq. Add your Groq API key above (or set GROQ_API_KEY in the server environment); when it is set, Humanize sends your text to Groq for rewriting and checks the result locally before acceptance. Without a key, Humanize uses the local deterministic engine only and processing stays on this machine. Results are a writing aid; third-party detectors are probabilistic and may still flag output. No outcome is guaranteed.",
+    "Phrasia is free for everyone with no word quota. Engine options: Auto (Groq when an API key is set, otherwise offline ML when enabled, otherwise the built-in rule engine), Groq API, Offline ML (your own local Ollama/LM Studio/llama.cpp endpoint; nothing is sent to a cloud provider), or the built-in rule engine. Every AI candidate is checked locally before acceptance. Results are a writing aid; third-party detectors are probabilistic and may still flag output. No outcome is guaranteed.",
   ));
   note.append(el("p", "mt-2 text-xs text-[var(--color-text-subtle)]", `Settings file: ${settings.config_path}`));
   host.append(note);
@@ -302,6 +340,10 @@ export async function renderSettings(root: HTMLElement): Promise<void> {
         skip_extra_rounds_if_clean: getToggle(cleanToggle),
         keep_unchanged_percent: Number(keepInput.value) || 0,
         locked_keywords,
+        engine_mode: engineSel.value,
+        offline_ml_enabled: getToggle(offlineToggle),
+        offline_ml_url: offlineUrlInput.value.trim(),
+        offline_ml_model: offlineModelInput.value.trim(),
       };
       const typedKey = groqInput.value.trim();
       if (typedKey && typedKey !== MASKED_KEY) patch.groq_api_key = typedKey;

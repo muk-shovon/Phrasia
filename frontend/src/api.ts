@@ -211,7 +211,11 @@ export const api = {
   }) => request<{ id: number; saved_example: boolean }>("/api/feedback", json("POST", payload)),
 
   settings: () => request<AppSettings>("/api/settings"),
-  aiStatus: () => request<{ groq: { configured: boolean; working: boolean; state: string; model: string; detail: string } }>("/api/settings/ai-status"),
+  aiStatus: () => request<{
+    groq: { configured: boolean; working: boolean; state: string; model: string; detail: string };
+    offline_ml: { configured: boolean; working: boolean; state: string; model: string; detail: string };
+    engine_mode?: string;
+  }>("/api/settings/ai-status"),
   saveSettings: (patch: Record<string, unknown>) =>
     request<AppSettings>("/api/settings", { method: "PUT", body: JSON.stringify(patch) }),
   clearCache: () =>

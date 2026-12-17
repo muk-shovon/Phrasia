@@ -3,8 +3,8 @@ import type {
   DiffSegment, EditLevel, HumanizeMeta, HumanizeResult, SentenceAlternative, SkillReviewItem,
 } from "../types";
 import {
-  button, card, clear, el, fieldWrap, getToggle, groqStatusPill, pageHead, select, setButtonLoading,
-  setDraft, takeDraft, textarea, toast, toggle, wordCount,
+  button, card, clear, el, fieldWrap, getToggle, groqStatusPill, offlineStatusPill, pageHead, select,
+  setButtonLoading, setDraft, takeDraft, textarea, toast, toggle, wordCount,
 } from "../ui";
 
 const MAX_WORDS = 5000;
@@ -169,6 +169,12 @@ const HARD_FACT_CODES = new Set([
 ]);
 
 function modelLabel(meta: HumanizeMeta): string {
+  if (meta.ai_mode === "offline_ml") {
+    const models = meta.offline_models?.length
+      ? meta.offline_models
+      : meta.offline_model ? [meta.offline_model] : meta.engine_model ? [meta.engine_model] : [];
+    return models.filter(Boolean).join(", ");
+  }
   const models = meta.groq_models?.length ? meta.groq_models : meta.groq_model ? [meta.groq_model] : [];
   return models.filter(Boolean).join(", ");
 }
@@ -186,28 +192,51 @@ function providerLines(meta: HumanizeMeta): string[] {
     }
     return lines;
   }
+  if (meta.ai_mode === "offline_ml") {
+    const lines = [
+      "Rewritten with offline ML and checked locally.",
+      "Offline ML candidate accepted after fact and grammar checks.",
+      "This text stayed on your machine or local network for offline ML rewriting.",
+    ];
+    if (note.includes("rule engine handled")) {
+      lines.push("Local rule-engine fallback was used for some paragraphs; see the note above for the reason.");
+    }
+    return lines;
+  }
   if (meta.ai_mode === "rule" && note.startsWith("Groq could not rewrite")) {
     return ["Local fallback used because the Groq candidate failed validation."];
   }
-  if (meta.ai_mode === "rule") {
-    return ["Groq is not configured. The local deterministic engine was used."];
+  if (meta.ai_mode === "rule" && note.startsWith("Offline ML could not rewrite")) {
+    return ["Local fallback used because the offline ML candidate failed validation."];
   }
-  return ["Local pattern signal — not a commercial detector score."];
+  if (meta.ai_mode === "rule" && note.startsWith("Offline ML is not enabled")) {
+    return ["Offline ML is not enabled or no local model endpoint is set. The local deterministic engine was used."];
+  }
+  if (meta.ai_mode === "rule" && note.startsWith("Rule engine selected")) {
+    return ["Built-in rule engine selected. Everything stayed on this machine."];
+  }
+  if (meta.ai_mode === "rule") {
+    return ["No Groq API key is set and offline ML is not enabled. The local deterministic engine was used."];
+  }
+  return ["Local pattern signal - not a commercial detector score."];
 }
 
 function fallbackLine(meta: HumanizeMeta): string {
   const note = meta.ai_note ?? "";
   if (meta.fallback_used) {
-    return `Fallback: local engine used${meta.fallback_reason ? ` — ${meta.fallback_reason}` : ""}.`;
+    return `Fallback: local engine used${meta.fallback_reason ? ` - ${meta.fallback_reason}` : ""}.`;
   }
-  if (meta.ai_mode === "groq" && note.includes("rule engine handled")) {
+  if ((meta.ai_mode === "groq" || meta.ai_mode === "offline_ml") && note.includes("rule engine handled")) {
     return "Fallback: local engine handled some paragraphs.";
   }
   if (meta.ai_mode === "rule" && note.startsWith("Groq could not rewrite")) {
     return "Fallback: local engine used because the Groq candidate failed validation.";
   }
+  if (meta.ai_mode === "rule" && note.startsWith("Offline ML could not rewrite")) {
+    return "Fallback: local engine used because the offline ML candidate failed validation.";
+  }
   if (meta.ai_mode === "rule") {
-    return "Fallback: not applicable — Groq is not configured, so the local engine ran directly.";
+    return "Fallback: not applicable - no AI engine was active, so the local engine ran directly.";
   }
   return "Fallback: not used.";
 }
@@ -243,18 +272,20 @@ function describeMeta(meta: HumanizeMeta): string {
 export async function renderHumanize(root: HTMLElement): Promise<void> {
   root.replaceChildren(pageHead(
     "Humanizer",
-    "Natural, meaning-safe rewriting with an honest style signal. Rewritten with Groq when configured, otherwise by the local deterministic engine. Every result is checked locally.",
+    "Natural, meaning-safe rewriting with an honest style signal. Choose Groq API, offline ML, or automatic. Every result is checked locally.",
   ));
 
   let initialPurpose = "general";
   let initialRegister = "neutral";
   let initialLevel = 5;
+  let initialEngineMode = "auto";
   let levelCatalogue: EditLevel[] = FALLBACK_LEVELS;
   try {
     const settings = await api.settings();
     initialPurpose = purposeFor(settings.purpose);
     initialRegister = registerForTone(settings.tone);
     initialLevel = levelForMode(settings.mode);
+    initialEngineMode = settings.engine_mode ?? "auto";
   } catch {
     // Offline or settings unavailable: use neutral defaults.
   }
@@ -316,7 +347,43 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
       levelCatalogue.find((item) => String(item.level) === levelSel.value),
     );
   });
-  controls.append(grid, more);
+  let engineMode = initialEngineMode;
+  const engineButtons = el("div", "flex flex-wrap gap-2");
+  const engineRow = el("div", "mb-3 flex flex-wrap items-center gap-2");
+  engineRow.append(el("span", "text-sm font-semibold text-[var(--color-text)]", "Engine:"), engineButtons);
+  function renderEngineButtons(): void {
+    clear(engineButtons);
+    const choices = [
+      { value: "auto", label: "Auto" },
+      { value: "api", label: "Groq API" },
+      { value: "offline", label: "Offline ML" },
+    ];
+    for (const choice of choices) {
+      engineButtons.append(button(
+        choice.label,
+        engineMode === choice.value ? "primary" : "secondary",
+        () => void setEngineMode(choice.value),
+        { size: "sm" },
+      ));
+    }
+  }
+  async function setEngineMode(value: string): Promise<void> {
+    engineMode = value;
+    renderEngineButtons();
+    try {
+      await api.saveSettings({ engine_mode: value });
+      const messages: Record<string, string> = {
+        auto: "Auto selected: Groq when an API key is set, otherwise offline ML when enabled, otherwise the local rule engine.",
+        api: "Groq API selected. Add a Groq API key in Settings if you have not yet.",
+        offline: "Offline ML selected. Enable it and start Ollama or LM Studio in Settings if you have not yet.",
+      };
+      toast(messages[value] ?? "Engine updated.", "success");
+    } catch (err) {
+      toast(errorMessage(err), "error");
+    }
+  }
+  renderEngineButtons();
+  controls.append(engineRow, grid, more);
   root.append(controls);
 
   const workspace = el("div", "grid gap-4 xl:grid-cols-2");
@@ -357,6 +424,7 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
   // Simple primary screen: Humanize + Copy (output) + Regenerate only.
   row.append(humanizeBtn, copyBtn, regenerateBtn);
   void groqStatusPill().then((pill) => row.append(pill));
+  void offlineStatusPill().then((pill) => row.append(pill));
 
   const progress = el("div", "mt-3 hidden");
   const progressLabel = el("p", "text-xs font-medium text-[var(--color-text-muted)]", "Starting");
@@ -370,7 +438,7 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
   const aidNote = el(
     "p",
     "mt-2 text-xs text-[var(--color-text-subtle)]",
-    "Results are a writing aid. They cannot guarantee anything about third-party detectors. If a Groq API key is set, Humanize sends your text to Groq for AI rewriting; otherwise everything stays on this machine.",
+    "Results are a writing aid. They cannot guarantee anything about third-party detectors. With Groq selected and an API key set, Humanize sends your text to Groq; with offline ML selected, it goes only to your local model endpoint. Otherwise everything stays on this machine.",
   );
   actions.append(row, progress, notice, aiNote, aidNote);
   root.append(actions);
@@ -696,7 +764,7 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
 
     styleHost.append(el("p", "text-sm font-semibold text-[var(--color-text)]", describeMeta(meta)));
     const model = modelLabel(meta);
-    if (meta.ai_mode === "groq" && model) {
+    if ((meta.ai_mode === "groq" || meta.ai_mode === "offline_ml") && model) {
       styleHost.append(el("p", "mt-1 text-xs text-[var(--color-text-muted)]", `Model used: ${model}.`));
     }
     styleHost.append(el("p", "mt-1 text-xs text-[var(--color-text-muted)]", fallbackLine(meta)));

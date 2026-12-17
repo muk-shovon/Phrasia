@@ -225,10 +225,14 @@ export interface HumanizeMeta {
   few_edits_safe?: boolean;
   warning?: string;
   noop_reasons?: string[];
-  ai_mode?: "groq" | "rule" | string;
+  ai_mode?: "groq" | "offline_ml" | "rule" | string;
+  engine_mode?: string;
   ai_note?: string;
+  engine_model?: string;
   groq_model?: string;
   groq_models?: string[];
+  offline_model?: string;
+  offline_models?: string[];
   purpose?: string;
   register?: string;
   strength?: string;
@@ -259,6 +263,10 @@ export interface AppSettings {
   keep_unchanged_percent: number;
   locked_keywords: string[];
   groq_key_set: boolean;
+  engine_mode?: "auto" | "api" | "offline" | "rule" | string;
+  offline_ml_enabled?: boolean;
+  offline_ml_url?: string;
+  offline_ml_model?: string;
   modes: string[];
   tones: string[];
   config_path: string;
