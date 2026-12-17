@@ -85,6 +85,86 @@ BOOKS: list[dict[str, Any]] = [
     },
 ]
 
+# Additional US public-domain books used only to build the local offline
+# training corpus (see scripts/fetch_training_corpus.py and
+# backend/engine/train.py). Kept separate from BOOKS so rebuilding the frozen
+# v1 eval dataset stays reproducible; public-domain v2 eval material would be
+# a separate, explicitly approved dataset version.
+TRAINING_BOOKS: list[dict[str, Any]] = BOOKS + [
+    {
+        "key": "huckfinn",
+        "gutenberg": 76,
+        "url": "https://www.gutenberg.org/files/76/76-0.txt",
+        "title": "Adventures of Huckleberry Finn",
+        "author": "Mark Twain",
+        "domain": "fiction",
+    },
+    {
+        "key": "callwild",
+        "gutenberg": 215,
+        "url": "https://www.gutenberg.org/files/215/215-0.txt",
+        "title": "The Call of the Wild",
+        "author": "Jack London",
+        "domain": "fiction",
+    },
+    {
+        "key": "greengables",
+        "gutenberg": 45,
+        "url": "https://www.gutenberg.org/files/45/45-0.txt",
+        "title": "Anne of Green Gables",
+        "author": "L. M. Montgomery",
+        "domain": "fiction",
+    },
+    {
+        "key": "douglass",
+        "gutenberg": 23,
+        "url": "https://www.gutenberg.org/files/23/23-0.txt",
+        "title": "Narrative of the Life of Frederick Douglass",
+        "author": "Frederick Douglass",
+        "domain": "memoir",
+    },
+    {
+        "key": "walden",
+        "gutenberg": 205,
+        "url": "https://www.gutenberg.org/files/205/205-0.txt",
+        "title": "Walden",
+        "author": "Henry David Thoreau",
+        "domain": "essays",
+    },
+    {
+        "key": "jungle",
+        "gutenberg": 140,
+        "url": "https://www.gutenberg.org/files/140/140-0.txt",
+        "title": "The Jungle",
+        "author": "Upton Sinclair",
+        "domain": "fiction",
+    },
+    {
+        "key": "tom_sawyer",
+        "gutenberg": 74,
+        "url": "https://www.gutenberg.org/files/74/74-0.txt",
+        "title": "The Adventures of Tom Sawyer",
+        "author": "Mark Twain",
+        "domain": "fiction",
+    },
+    {
+        "key": "emma",
+        "gutenberg": 158,
+        "url": "https://www.gutenberg.org/files/158/158-0.txt",
+        "title": "Emma",
+        "author": "Jane Austen",
+        "domain": "fiction",
+    },
+    {
+        "key": "frankenstein",
+        "gutenberg": 84,
+        "url": "https://www.gutenberg.org/files/84/84-0.txt",
+        "title": "Frankenstein",
+        "author": "Mary Shelley",
+        "domain": "fiction",
+    },
+]
+
 _HUMAN_FIXTURES = {
     "academic.txt": ("academic", "academic"),
     "bullets.txt": ("technical", "dev"),
