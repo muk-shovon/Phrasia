@@ -263,6 +263,29 @@ _VERB_STEMS = {
     "spread", "range", "vary", "differ", "matter", "count", "weigh",
     "measure", "wear", "dress", "inhabit", "flourish", "thrive",
 }
+# Broader base-form verbs used by structural split/fragment checks.
+_VERB_STEMS |= {
+    "consume", "graze", "chew", "digest", "roam", "migrate", "hunt", "gather",
+    "protect", "defend", "raise", "survive", "adapt", "evolve", "develop",
+    "move", "stay", "seem", "sound", "feel", "smell", "taste", "consist",
+    "comprise", "hold", "house", "shelter", "warm", "cool", "nourish", "yield",
+    "supply", "deliver", "carry", "transport", "aid", "assist", "serve",
+    "operate", "perform", "cause", "result", "precede", "surround", "fill",
+    "occupy", "span", "extend", "stretch", "border", "connect", "link", "join",
+    "combine", "mix", "separate", "divide", "share", "bring", "send", "get",
+    "obtain", "gain", "earn", "lose", "discover", "explore", "study", "learn",
+    "teach", "train", "exercise", "rest", "sleep", "wake", "breathe", "see",
+    "hear", "watch", "observe", "notice", "recognize", "know", "think",
+    "believe", "understand", "remember", "forget", "choose", "select", "pick",
+    "wish", "hope", "demand", "reply", "respond", "write", "draw", "paint",
+    "sing", "love", "hate", "fear", "enjoy", "dislike", "prefer", "become",
+    "turn", "continue", "stop", "complete", "try", "attempt", "succeed",
+    "fail", "win", "fight", "argue", "agree", "disagree", "compare", "contrast",
+    "differ", "match", "fit", "suit", "belong", "rely", "trust", "doubt",
+    "wonder", "imagine", "plan", "prepare", "organize", "arrange", "manage",
+    "control", "direct", "guide", "obey", "allow", "permit", "forbid",
+    "prohibit", "prevent", "attack", "chase", "catch", "kill", "die",
+}
 _IRREGULAR_VERBS = {
     "fell", "ate", "gave", "took", "made", "sold", "bought", "brought",
     "wrote", "spoke", "broke", "chose", "grew", "rose", "sank", "drank",

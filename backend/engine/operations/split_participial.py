@@ -47,6 +47,36 @@ _IRREGULAR = {
 }
 
 
+_BAD_CLAUSE_START = {
+    "because", "since", "although", "though", "while", "when", "where",
+    "if", "unless", "until", "before", "after", "as", "which", "who",
+    "whom", "whose", "that",
+}
+
+
+def _clause_can_stand(value: str) -> bool:
+    words = re.findall(r"[A-Za-z][A-Za-z'-]*", value)
+    if not words or words[0].lower() in _BAD_CLAUSE_START:
+        return False
+    return _independent_clause(value)
+
+
+def _subject_phrase_ok(value: str) -> bool:
+    """True for a plain subject NP such as "The policy" or "The policies"."""
+    if "," in value or not _independent_clause(value + " is here"):
+        return False
+    words = re.findall(r"[A-Za-z][A-Za-z'-]*", value)
+    if not 1 <= len(words) <= 8:
+        return False
+    if words[0].lower() in _BAD_CLAUSE_START:
+        return False
+    if any(word.lower() in _FINITE for word in words):
+        return False
+    if any(len(word) > 4 and word.lower().endswith("ed") for word in words):
+        return False
+    return True
+
+
 def _independent_clause(part: str) -> bool:
     words = re.findall(r"[A-Za-z][A-Za-z'-]*", part)
     if len(words) < 3:
@@ -165,8 +195,21 @@ def apply(text: str, context: Context | None = None) -> list[Candidate]:
         after = (match.group("after") or "").strip()
         # `, that` is restrictive/complemental after a comma; splitting changes
         # which noun the clause modifies, so it is rejected by this precondition.
+        # A comma inside the relative clause's own list ("make butter, cheese,
+        # yogurt, and ghee") is not the clause-closing comma: when an `after`
+        # part is present it must resume the main clause without list commas
+        # and the pre-relative part must be a plain subject phrase (not a
+        # subordinate clause or an object inside one).
         frame = f"{before} {after}".strip() if after else before
-        if marker == "which" and _independent_clause(frame) and len(rel.split()) >= 2:
+        if (
+            marker == "which"
+            and _independent_clause(frame)
+            and len(rel.split()) >= 2
+            and (
+                (not after and _clause_can_stand(before))
+                or (after and _subject_phrase_ok(before) and "," not in after)
+            )
+        ):
             subject = _relative_subject(rel)
             if subject and not _PROTECTED.search(before + rel + after):
                 if after:

@@ -80,6 +80,38 @@ def test_humanize_style_options(client) -> None:
     assert "\u201c" not in straight["rewritten"]
 
 
+def test_humanize_output_and_history_replay_are_dash_free(client) -> None:
+    from backend.db import repository
+
+    dashed = "The policy \u2014 announced today \u2014 starts Friday at 10\u201320 percent."
+    body = client.post("/api/humanize", json={"text": dashed}).json()
+    assert "\u2014" not in body["rewritten"] and "\u2013" not in body["rewritten"]
+    assert all(
+        "\u2014" not in sentence.get("text", "") and "\u2013" not in sentence.get("text", "")
+        for sentence in body["sentences"]
+    )
+    assert all(
+        "\u2014" not in str(segment.get("rewritten", ""))
+        and "\u2014" not in str(segment.get("text", ""))
+        for segment in body["diff"]["segments"]
+    )
+
+    # An older saved humanized version may still contain a dash. Replaying it
+    # from History sanitizes the humanized side but keeps the source exact.
+    document_id = repository.create_document("Old draft")
+    repository.add_version(document_id, "source", dashed)
+    repository.add_version(document_id, "humanized", "The policy \u2014 old output \u2014 starts Friday.")
+    listed = next(
+        doc for doc in client.get("/api/documents").json()["documents"]
+        if doc["id"] == document_id
+    )
+    assert "\u2014" not in listed["latest_excerpt"]
+    detail = client.get(f"/api/documents/{document_id}").json()
+    assert "\u2014" in detail["versions"][0]["content"]  # source stays untouched
+    assert "\u2014" not in detail["versions"][1]["content"]
+    assert "\u2014" not in detail["content"]
+
+
 def test_export_is_plain_utf8_and_docx(client) -> None:
     txt = client.post("/api/export", json={"text": "Cafe naive resume", "title": "Cafe"})
     assert txt.status_code == 200

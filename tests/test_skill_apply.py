@@ -118,6 +118,36 @@ def test_informal_and_protected_text_stay_unchanged() -> None:
     assert "```py\nx  =  1  # keep — spacing\n```" in rewritten
 
 
+def test_every_humanized_output_is_free_of_em_and_en_dashes() -> None:
+    from backend.core import humanizer
+
+    cases = (
+        "Wait \u2014 really?",
+        "It costs 10\u201320 dollars.",
+        "The policy \u2014 announced today \u2014 starts Friday.",
+        "The changes -- long overdue -- will take effect immediately.",
+        "The plan \u2014 which was announced today \u2014 starts Friday.",
+    )
+    for source in cases:
+        for strength in ("light", "medium", "heavy"):
+            output = humanize.rewrite(source, strength=strength)["text"]
+            assert "\u2014" not in output and "\u2013" not in output, (source, output)
+        result = humanizer.humanize(source, engine_mode="ml")
+        assert "\u2014" not in result["text"] and "\u2013" not in result["text"], result["text"]
+    # Replay/stream partials come from the same sanitized sentence output.
+    partials: list[str] = []
+    long_text = " ".join(["Wait \u2014 really? The plan \u2014 announced today \u2014 starts Friday."] * 10)
+    result = humanizer.humanize(long_text, chunk_words=50, on_partial=partials.append, engine_mode="ml")
+    assert partials
+    assert all("\u2014" not in part and "\u2013" not in part for part in partials)
+    assert "\u2014" not in result["text"] and "\u2013" not in result["text"]
+    # Protected code spans keep their bytes; prose around them is still cleaned.
+    code = "Run `a \u2014 b` now \u2014 then stop."
+    cleaned = humanize.rewrite(code, strength="heavy")["text"]
+    assert "`a \u2014 b`" in cleaned
+    assert cleaned.count("\u2014") == 1
+
+
 def test_options_and_determinism() -> None:
     source = "The policy \u2014 announced today \u2014 starts Friday."
     held = humanize.rewrite(source, replace_dashes=False, strength="heavy")

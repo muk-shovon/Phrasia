@@ -4,15 +4,18 @@ from __future__ import annotations
 from backend.engine.operations.base import Candidate, Context
 from backend.engine.operations import (
     appositive, clause_reorder, cut_empty_filler, dash_appositive, drop_initial_adverbial,
-    generic, keep, list_reshaping, opener, participial, plain_writing, repeated_opening,
-    shallow_ing, split_merge, split_participial, synonym, triad_reshape,
+    front_phrase, generic, keep, list_reshaping, opener, participial, plain_writing,
+    repeated_opening, shallow_ing, split_merge, split_participial, split_restrictive,
+    synonym, triad_reshape,
 )
 
 OPERATIONS = (
     "generic", "synonym", "clause", "appositive", "participial",
-    "split", "split_participial", "merge", "list", "opening", "plain_writing", "keep",
+    "split", "split_participial", "split_restrictive", "merge", "list", "opening",
+    "plain_writing", "keep",
     "cut_empty_filler", "drop_initial_adverbial", "move_initial_adverbial",
     "dash_appositive", "triad_reshape", "repeated_opening", "shallow_ing",
+    "front_phrase",
 )
 
 # Legacy names map onto the current operation set.
@@ -64,6 +67,10 @@ def apply_operation(name: str, text: str, context: Context | None = None) -> lis
         return split_merge.split(text, ctx)
     if op == "split_participial":
         return split_participial.apply(text, ctx)
+    if op == "split_restrictive":
+        return split_restrictive.apply(text, ctx)
+    if op == "front_phrase":
+        return front_phrase.apply(text, ctx)
     if op == "merge":
         return split_merge.merge(text, ctx)
     if op == "list":
@@ -92,8 +99,9 @@ def candidates(text: str, context: Context | None = None) -> list[Candidate]:
     ctx = context or Context()
     out: list[Candidate] = []
     for op in ("generic", "synonym", "clause", "appositive", "participial",
-               "split", "split_participial", "merge", "list", "opening", "plain_writing",
-               "cut_empty_filler", "drop_initial_adverbial", "move_initial_adverbial",
-               "dash_appositive", "triad_reshape", "repeated_opening", "shallow_ing"):
+               "split", "split_participial", "split_restrictive", "merge", "list", "opening",
+               "plain_writing", "cut_empty_filler", "drop_initial_adverbial",
+               "move_initial_adverbial", "dash_appositive", "triad_reshape",
+               "repeated_opening", "shallow_ing", "front_phrase"):
         out.extend(apply_operation(op, text, ctx))
     return out

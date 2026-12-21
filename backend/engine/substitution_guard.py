@@ -19,8 +19,10 @@ _ADJ_TO_VERB = re.compile(
     r"\b(?:main|key|important|essential|vital|crucial|effective|indispensable)\s+to\s+\w+",
     re.IGNORECASE,
 )
+# `is key.` / `is main.` are not predicative adjectives for the grammar gate,
+# but `key to <noun>` ("Cows are key to humans") is a valid frame.
 _BAD_PREDICATIVE = re.compile(
-    r"\b(?:is|are|was|were|seems|appears)\s+(?:main|key)\s+(?:to\s+\w+)?",
+    r"\b(?:is|are|was|were|seems|appears)\s+(?:main|key)\s*(?=[.,;!?]|$)",
     re.IGNORECASE,
 )
 _A_BEFORE_VOWEL = re.compile(r"\ba\s+(?!(?:use|uni|eu|one))[aeiou]", re.IGNORECASE)
@@ -60,9 +62,18 @@ def frame_ok(entry: dict, source_word: str, before: str, after: str) -> bool:
     p = prev[-1] if prev else ""
     n = nxt[0] if nxt else ""
 
-    # `important to note`, `key to note`, `main to note` etc. have no safe adjective swap.
+    # `important to note` / `key to note` have no safe adjective swap, but
+    # `important to humans` / `vital to the process` are ordinary adjective
+    # frames and must stay substitutable.
+    _TO_VERBS = {
+        "note", "noting", "know", "consider", "remember", "emphasize",
+        "highlight", "mention", "observe", "state", "say", "see", "understand",
+        "recognize",
+    }
     if source_word.lower() in {"important", "key", "main", "vital", "crucial", "essential", "significant"} and n == "to":
-        return False
+        after_to = nxt[1] if len(nxt) > 1 else ""
+        if after_to in _TO_VERBS:
+            return False
     if source_word.lower() in {"important", "key", "main"} and n in {"note", "noting"}:
         return False
 

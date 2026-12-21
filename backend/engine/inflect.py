@@ -56,6 +56,8 @@ def ing(word: str) -> str:
 
 def plural(word: str) -> str:
     value = _clean(word)
+    if value in _NOUN_IRREGULAR.values():
+        return value
     if value in _NOUN_IRREGULAR:
         return _NOUN_IRREGULAR[value]
     if value.endswith(("s", "x", "ch", "sh")):
@@ -92,9 +94,24 @@ def base(word: str) -> str:
     return value
 
 
-def form_of(target: str, source_word: str) -> str:
+_PLURAL_SOURCES = {
+    "people", "children", "men", "women", "feet", "teeth", "mice", "geese",
+    "analyses", "decisions",
+}
+
+
+def form_of(target: str, source_word: str, pos: str = "") -> str:
     """Inflect ``target`` to match the surface form of ``source_word``."""
     lowered = (source_word or "").lower()
+    kind = (pos or "").lower()
+    if kind == "noun":
+        if lowered in _PLURAL_SOURCES or (
+            lowered.endswith("s") and not lowered.endswith(("ss", "us", "is"))
+        ):
+            return plural(target)
+        return target
+    if kind in {"adjective", "adverb"}:
+        return target
     if lowered.endswith("ing"):
         return ing(target)
     if lowered.endswith("ed"):

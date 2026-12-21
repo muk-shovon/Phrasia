@@ -161,6 +161,8 @@ levels:
       - split_participial
       - shallow_ing
       - dash_appositive
+      - split_restrictive
+      - front_phrase
     forbidden:
       - sentence_merge
       - wholesale_rewrite
@@ -204,6 +206,8 @@ levels:
       - list
       - drop_initial_adverbial
       - move_initial_adverbial
+      - split_restrictive
+      - front_phrase
     forbidden:
       - sentence_merge
       - wholesale_rewrite
@@ -250,6 +254,8 @@ levels:
       - move_initial_adverbial
       - clause
       - split
+      - split_restrictive
+      - front_phrase
     forbidden:
       - wholesale_rewrite
     meaning_damage_threshold: 0.03
@@ -297,6 +303,8 @@ levels:
       - clause
       - split
       - merge
+      - split_restrictive
+      - front_phrase
     forbidden: []
     meaning_damage_threshold: 0.03
     min_fact_recall: 0.96
@@ -343,6 +351,8 @@ levels:
       - clause
       - split
       - merge
+      - split_restrictive
+      - front_phrase
     forbidden: []
     meaning_damage_threshold: 0.03
     min_fact_recall: 0.96
@@ -390,6 +400,8 @@ levels:
       - clause
       - split
       - merge
+      - split_restrictive
+      - front_phrase
     forbidden: []
     meaning_damage_threshold: 0.03
     min_fact_recall: 0.96

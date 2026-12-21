@@ -69,6 +69,10 @@ class Job:
         self.owner_id = str(row.get("owner_id") or "")
         self.created_at = float(row.get("created_at") or 0)
         self.updated_at = float(row.get("updated_at") or 0)
+        try:
+            self.payload = json.loads(row.get("payload") or "{}")
+        except (TypeError, json.JSONDecodeError):
+            self.payload = {}
         result = row.get("result")
         self.result: dict[str, Any] | None = json.loads(result) if result else None
 

@@ -38,7 +38,16 @@ def apply(text: str, context: Context | None = None) -> list[Candidate]:
         lead = match.group("lead").strip()
         main = match.group("main").strip()
         stop = match.group(4) or "."
-        if len(lead.split()) >= 2 and len(main.split()) >= 2 and "[PHRASIA_PROTECT_" not in lead:
+        if (
+            len(lead.split()) >= 2
+            and len(main.split()) >= 2
+            and "[PHRASIA_PROTECT_" not in lead
+            and main.split()[0].lower() not in {
+                "which", "who", "whom", "whose", "that", "where", "when",
+                "because", "since", "although", "though", "while", "if",
+                "unless", "until", "before", "after",
+            }
+        ):
             # `because` moves to the main clause; `while/although/though` keeps a contrast marker.
             if marker in {"because", "since"}:
                 candidate = f"{main} {marker} {lead}{stop}"

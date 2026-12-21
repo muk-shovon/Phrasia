@@ -22,9 +22,31 @@ _MARKERS = (
     "if", "unless", "until", "before", "after",
 )
 _CONTRAST = {"although", "while", "though"}
+# Restrictive `where/when` after a noun ("an environment where employees...")
+# is not a frontable adverbial clause: fronting changes the proposition.
+_INTERNAL_COMMA_MARKERS = {"because", "since", "although", "though", "while"}
 _PROTECTED = re.compile(r"\[PHRASIA_[A-Z_]+\d*\]|(?:https?://|www\.)|[\"“”`]")
 _OPTIONS: dict[str, Any] = {"replace_dashes": True, "straight_quotes": True}
 RISK = 1
+
+
+def _top_comma_count(value: str) -> int:
+    depth = 0
+    in_quote = False
+    count = 0
+    for char in value:
+        if char in "\"“":
+            in_quote = True
+        elif char in "\"”":
+            in_quote = False
+        elif not in_quote:
+            if char in "([":
+                depth += 1
+            elif char in ")]":
+                depth = max(0, depth - 1)
+            elif char == "," and depth == 0:
+                count += 1
+    return count
 
 
 def _split_top_comma(value: str) -> int | None:
@@ -64,11 +86,11 @@ def _marker_at_start(value: str) -> str | None:
     return next((marker for marker in _MARKERS if lowered.startswith(marker + " ")), None)
 
 
-def _marker_in_tail(value: str) -> tuple[str, str] | None:
+def _marker_in_tail(value: str) -> tuple[str, str, int] | None:
     match = re.match(r"^(?P<main>.+?)\s+(?P<marker>because|since|although|though|while|when|where|if)\s+(?P<lead>.+)$", value, re.I)
     if not match:
         return None
-    return match.group("marker").lower(), match.group("lead").strip()
+    return match.group("marker").lower(), match.group("lead").strip(), match.start("marker")
 
 
 def guard_reasons(text: str, context: Context | None = None) -> list[str]:
@@ -85,8 +107,13 @@ def guard_reasons(text: str, context: Context | None = None) -> list[str]:
         lead = body[body.lower().find(" ") + 1:comma].strip()
         main = body[comma + 1:].strip()
     elif comma is not None:
-        main = body[:comma].strip()
-        lead = body[comma + 1:].strip()
+        found = _marker_in_tail(body)
+        if found and found[2] < comma:
+            main = body[:found[2]].strip()
+            lead = found[1]
+        else:
+            main = body[:comma].strip()
+            lead = body[comma + 1:].strip()
     elif _marker_in_tail(body):
         main, _marker = body, ""
         lead = body
@@ -120,9 +147,10 @@ def apply(text: str, context: Context | None = None) -> list[Candidate]:
 
     raw: list[tuple[str, str]] = []
 
-    # Fronted: `Because A while B, C`
+    # Fronted: `Because A while B, C` / `Because A, B`
     marker = _marker_at_start(body)
-    if marker and _split_top_comma(body) is not None:
+    top_commas = _top_comma_count(body)
+    if marker and top_commas == 1:
         rest = body[len(marker):].lstrip()
         comma = _split_top_comma(rest)
         if comma is not None:
@@ -135,7 +163,22 @@ def apply(text: str, context: Context | None = None) -> list[Candidate]:
 
     # Tail with comma: `B, because A` / `B, while A` / `B, though A`
     comma = _split_top_comma(body)
-    if comma is not None:
+    found = _marker_in_tail(body)
+    if comma is not None and found and found[2] < comma and found[0] in _INTERNAL_COMMA_MARKERS:
+        # The marker comes before the first comma, and the subordinate clause
+        # itself contains a relative clause / list comma:
+        #   `B because A, which ..., and C.`  -> `Because A, which ..., and C, B.`
+        tmark, lead, marker_index = found
+        main = body[:marker_index].strip()
+        if len(main.split()) >= 2 and len(lead.split()) >= 2:
+            if tmark in _CONTRAST:
+                front = "Although" if tmark == "although" else "While"
+                raw.append((f"{front} {lead}, {_lower_first(main)}{stop}", f"internal-comma tail {tmark} -> fronted"))
+                raw.append((f"Though {lead}, {_lower_first(main)}{stop}", f"internal-comma tail {tmark} -> though fronted"))
+            else:
+                front = "Because" if tmark in {"because", "since"} else _capitalise(tmark)
+                raw.append((f"{front} {lead}, {_lower_first(main)}{stop}", f"internal-comma tail {tmark} -> fronted"))
+    elif comma is not None:
         main = _capitalise(body[:comma].strip())
         tail = body[comma + 1:].strip()
         tmark = _marker_at_start(tail)
@@ -153,10 +196,9 @@ def apply(text: str, context: Context | None = None) -> list[Candidate]:
                 raw.append((f"{front} {lead}, {_lower_first(main)}{stop}", f"tail {tmark} -> fronted"))
     else:
         # no-comma `B because A` / `B while A` / `B though A`
-        found = _marker_in_tail(body)
         if found:
-            tmark, lead = found
-            main = body[:body.rfind(" " + tmark + " ")].strip()
+            tmark, lead, marker_index = found
+            main = body[:marker_index].strip()
             if len(main.split()) >= 2 and len(lead.split()) >= 2:
                 if tmark in _CONTRAST:
                     front = "Although" if tmark == "although" else "While"

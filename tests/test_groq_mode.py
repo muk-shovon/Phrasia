@@ -139,6 +139,19 @@ def test_groq_retry_once_then_fallback(monkeypatch: pytest.MonkeyPatch) -> None:
     assert len(calls) == 4  # batch + two repair rounds + final coverage regeneration
 
 
+def test_groq_em_dash_never_survives_into_displayed_output(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    answer = "In one 2024 survey, library loans for first-year students fell \u2014 by 18%."
+    _install_fake(monkeypatch, {PARA_B: answer})
+    result = humanizer.humanize(PARA_B)
+    assert result["meta"]["ai_mode"] == "groq"
+    assert "\u2014" not in result["text"] and "\u2013" not in result["text"]
+    assert "\u2014" not in result["audit"].get("final", "")
+    for sentence in result["sentences"]:
+        assert "\u2014" not in str(sentence.get("text", ""))
+
+
 def test_groq_retry_can_succeed(monkeypatch: pytest.MonkeyPatch) -> None:
     bad = "Library loans fell by 44% in one survey of first-year students in 2024."
     _install_fake(monkeypatch, {PARA_B: [bad, PARA_B_AI]})

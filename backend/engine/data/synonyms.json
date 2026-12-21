@@ -77,8 +77,9 @@
     "important": {
       "pos": "adjective",
       "replacements": [
-        "key",
-        "major"
+        "vital",
+        "essential",
+        "key"
       ],
       "frame_precondition": "adjective",
       "risk": 1
@@ -303,6 +304,2768 @@
       "pos": "verb",
       "replacements": [
         "speak"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "notable": {
+      "pos": "adjective",
+      "replacements": [
+        "remarkable",
+        "noteworthy"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "remarkable": {
+      "pos": "adjective",
+      "replacements": [
+        "notable",
+        "striking"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "significant": {
+      "pos": "adjective",
+      "replacements": [
+        "notable",
+        "major"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "major": {
+      "pos": "adjective",
+      "replacements": [
+        "main",
+        "primary"
+      ],
+      "frame_precondition": "attributive_adjective",
+      "risk": 1
+    },
+    "minor": {
+      "pos": "adjective",
+      "replacements": [
+        "small",
+        "slight"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "useful": {
+      "pos": "adjective",
+      "replacements": [
+        "helpful",
+        "handy"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "helpful": {
+      "pos": "adjective",
+      "replacements": [
+        "useful",
+        "beneficial"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "beneficial": {
+      "pos": "adjective",
+      "replacements": [
+        "helpful",
+        "useful"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "harmful": {
+      "pos": "adjective",
+      "replacements": [
+        "damaging",
+        "dangerous"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "dangerous": {
+      "pos": "adjective",
+      "replacements": [
+        "risky",
+        "hazardous"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "effective": {
+      "pos": "adjective",
+      "replacements": [
+        "successful"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "rare": {
+      "pos": "adjective",
+      "replacements": [
+        "uncommon",
+        "scarce"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "usual": {
+      "pos": "adjective",
+      "replacements": [
+        "common",
+        "typical"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "typical": {
+      "pos": "adjective",
+      "replacements": [
+        "usual",
+        "common"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "normal": {
+      "pos": "adjective",
+      "replacements": [
+        "usual",
+        "standard"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "ordinary": {
+      "pos": "adjective",
+      "replacements": [
+        "common",
+        "routine"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "unusual": {
+      "pos": "adjective",
+      "replacements": [
+        "rare",
+        "odd"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "strange": {
+      "pos": "adjective",
+      "replacements": [
+        "odd",
+        "peculiar"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "basic": {
+      "pos": "adjective",
+      "replacements": [
+        "simple",
+        "fundamental"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "complex": {
+      "pos": "adjective",
+      "replacements": [
+        "complicated",
+        "intricate"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "difficult": {
+      "pos": "adjective",
+      "replacements": [
+        "hard",
+        "tough"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "huge": {
+      "pos": "adjective",
+      "replacements": [
+        "enormous",
+        "massive"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "enormous": {
+      "pos": "adjective",
+      "replacements": [
+        "huge",
+        "massive"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "tiny": {
+      "pos": "adjective",
+      "replacements": [
+        "small"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "broad": {
+      "pos": "adjective",
+      "replacements": [
+        "wide",
+        "extensive"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "wide": {
+      "pos": "adjective",
+      "replacements": [
+        "broad"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "short": {
+      "pos": "adjective",
+      "replacements": [
+        "brief"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "brief": {
+      "pos": "adjective",
+      "replacements": [
+        "short"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "deep": {
+      "pos": "adjective",
+      "replacements": [
+        "profound"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "weak": {
+      "pos": "adjective",
+      "replacements": [
+        "fragile",
+        "feeble"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "healthy": {
+      "pos": "adjective",
+      "replacements": [
+        "fit"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "sick": {
+      "pos": "adjective",
+      "replacements": [
+        "ill"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "old": {
+      "pos": "adjective",
+      "replacements": [
+        "aged"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "new": {
+      "pos": "adjective",
+      "replacements": [
+        "fresh"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "modern": {
+      "pos": "adjective",
+      "replacements": [
+        "current",
+        "contemporary"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "ancient": {
+      "pos": "adjective",
+      "replacements": [
+        "old",
+        "historic"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "early": {
+      "pos": "adjective",
+      "replacements": [
+        "initial"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "sure": {
+      "pos": "adjective",
+      "replacements": [
+        "certain"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "certain": {
+      "pos": "adjective",
+      "replacements": [
+        "sure"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "possible": {
+      "pos": "adjective",
+      "replacements": [
+        "feasible"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "probable": {
+      "pos": "adjective",
+      "replacements": [
+        "likely"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "likely": {
+      "pos": "adjective",
+      "replacements": [
+        "probable"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "primary": {
+      "pos": "adjective",
+      "replacements": [
+        "main",
+        "chief"
+      ],
+      "frame_precondition": "attributive_adjective",
+      "risk": 1
+    },
+    "complete": {
+      "pos": "adjective",
+      "replacements": [
+        "full",
+        "total"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "full": {
+      "pos": "adjective",
+      "replacements": [
+        "complete",
+        "total"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "whole": {
+      "pos": "adjective",
+      "replacements": [
+        "entire"
+      ],
+      "frame_precondition": "attributive_adjective",
+      "risk": 1
+    },
+    "entire": {
+      "pos": "adjective",
+      "replacements": [
+        "whole"
+      ],
+      "frame_precondition": "attributive_adjective",
+      "risk": 1
+    },
+    "empty": {
+      "pos": "adjective",
+      "replacements": [
+        "vacant",
+        "blank"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "dirty": {
+      "pos": "adjective",
+      "replacements": [
+        "messy",
+        "filthy"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "soft": {
+      "pos": "adjective",
+      "replacements": [
+        "gentle",
+        "mild"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "quiet": {
+      "pos": "adjective",
+      "replacements": [
+        "calm",
+        "silent"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "loud": {
+      "pos": "adjective",
+      "replacements": [
+        "noisy"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "noisy": {
+      "pos": "adjective",
+      "replacements": [
+        "loud"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "cold": {
+      "pos": "adjective",
+      "replacements": [
+        "chilly",
+        "cool"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "wet": {
+      "pos": "adjective",
+      "replacements": [
+        "damp",
+        "moist"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "dry": {
+      "pos": "adjective",
+      "replacements": [
+        "arid"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "smooth": {
+      "pos": "adjective",
+      "replacements": [
+        "sleek",
+        "even"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "correct": {
+      "pos": "adjective",
+      "replacements": [
+        "right",
+        "accurate"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "wrong": {
+      "pos": "adjective",
+      "replacements": [
+        "incorrect"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "accurate": {
+      "pos": "adjective",
+      "replacements": [
+        "precise",
+        "correct"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "tired": {
+      "pos": "adjective",
+      "replacements": [
+        "weary"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "afraid": {
+      "pos": "adjective",
+      "replacements": [
+        "scared"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "scared": {
+      "pos": "adjective",
+      "replacements": [
+        "afraid"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "glad": {
+      "pos": "adjective",
+      "replacements": [
+        "happy"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "peaceful": {
+      "pos": "adjective",
+      "replacements": [
+        "calm",
+        "serene"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "famous": {
+      "pos": "adjective",
+      "replacements": [
+        "notable",
+        "renowned"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "valuable": {
+      "pos": "adjective",
+      "replacements": [
+        "useful",
+        "precious"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "precious": {
+      "pos": "adjective",
+      "replacements": [
+        "valuable"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "rapid": {
+      "pos": "adjective",
+      "replacements": [
+        "fast",
+        "quick"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "slow": {
+      "pos": "adjective",
+      "replacements": [
+        "sluggish"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "sudden": {
+      "pos": "adjective",
+      "replacements": [
+        "abrupt"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "distant": {
+      "pos": "adjective",
+      "replacements": [
+        "remote"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "local": {
+      "pos": "adjective",
+      "replacements": [
+        "nearby"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "wild": {
+      "pos": "adjective",
+      "replacements": [
+        "untamed"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "domestic": {
+      "pos": "adjective",
+      "replacements": [
+        "tame"
+      ],
+      "frame_precondition": "adjective",
+      "risk": 1
+    },
+    "animal": {
+      "pos": "noun",
+      "replacements": [
+        "creature"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "creature": {
+      "pos": "noun",
+      "replacements": [
+        "animal"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "farming": {
+      "pos": "noun",
+      "replacements": [
+        "agriculture"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "world": {
+      "pos": "noun",
+      "replacements": [
+        "globe"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "globe": {
+      "pos": "noun",
+      "replacements": [
+        "world"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "planet": {
+      "pos": "noun",
+      "replacements": [
+        "world"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "nature": {
+      "pos": "noun",
+      "replacements": [
+        "character"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "advantage": {
+      "pos": "noun",
+      "replacements": [
+        "benefit"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "region": {
+      "pos": "noun",
+      "replacements": [
+        "area",
+        "zone"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "zone": {
+      "pos": "noun",
+      "replacements": [
+        "area",
+        "region"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "district": {
+      "pos": "noun",
+      "replacements": [
+        "area",
+        "region"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "place": {
+      "pos": "noun",
+      "replacements": [
+        "location",
+        "spot"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "location": {
+      "pos": "noun",
+      "replacements": [
+        "place",
+        "site"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "site": {
+      "pos": "noun",
+      "replacements": [
+        "place",
+        "location"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "country": {
+      "pos": "noun",
+      "replacements": [
+        "nation"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "nation": {
+      "pos": "noun",
+      "replacements": [
+        "country"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "city": {
+      "pos": "noun",
+      "replacements": [
+        "town"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "method": {
+      "pos": "noun",
+      "replacements": [
+        "approach",
+        "technique"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "technique": {
+      "pos": "noun",
+      "replacements": [
+        "method"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "process": {
+      "pos": "noun",
+      "replacements": [
+        "procedure"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "procedure": {
+      "pos": "noun",
+      "replacements": [
+        "process"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "result": {
+      "pos": "noun",
+      "replacements": [
+        "outcome"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "outcome": {
+      "pos": "noun",
+      "replacements": [
+        "result"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "effect": {
+      "pos": "noun",
+      "replacements": [
+        "impact",
+        "result"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "impact": {
+      "pos": "noun",
+      "replacements": [
+        "effect"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "solution": {
+      "pos": "noun",
+      "replacements": [
+        "answer"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "question": {
+      "pos": "noun",
+      "replacements": [
+        "query"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "issue": {
+      "pos": "noun",
+      "replacements": [
+        "problem",
+        "matter"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "topic": {
+      "pos": "noun",
+      "replacements": [
+        "subject",
+        "theme"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "theme": {
+      "pos": "noun",
+      "replacements": [
+        "topic"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "thought": {
+      "pos": "noun",
+      "replacements": [
+        "idea"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "concept": {
+      "pos": "noun",
+      "replacements": [
+        "idea",
+        "notion"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "notion": {
+      "pos": "noun",
+      "replacements": [
+        "idea"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "reason": {
+      "pos": "noun",
+      "replacements": [
+        "cause"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "purpose": {
+      "pos": "noun",
+      "replacements": [
+        "goal",
+        "aim"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "goal": {
+      "pos": "noun",
+      "replacements": [
+        "aim",
+        "target"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "aim": {
+      "pos": "noun",
+      "replacements": [
+        "goal"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "target": {
+      "pos": "noun",
+      "replacements": [
+        "goal"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "strategy": {
+      "pos": "noun",
+      "replacements": [
+        "plan",
+        "approach"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "project": {
+      "pos": "noun",
+      "replacements": [
+        "initiative",
+        "program"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "effort": {
+      "pos": "noun",
+      "replacements": [
+        "attempt"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "attempt": {
+      "pos": "noun",
+      "replacements": [
+        "effort"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "growth": {
+      "pos": "noun",
+      "replacements": [
+        "increase",
+        "expansion"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "amount": {
+      "pos": "noun",
+      "replacements": [
+        "quantity"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "part": {
+      "pos": "noun",
+      "replacements": [
+        "portion",
+        "section"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "portion": {
+      "pos": "noun",
+      "replacements": [
+        "part",
+        "share"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "section": {
+      "pos": "noun",
+      "replacements": [
+        "part",
+        "segment"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "piece": {
+      "pos": "noun",
+      "replacements": [
+        "part",
+        "fragment"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "team": {
+      "pos": "noun",
+      "replacements": [
+        "group"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "person": {
+      "pos": "noun",
+      "replacements": [
+        "individual"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "human": {
+      "pos": "noun",
+      "replacements": [
+        "person"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "worker": {
+      "pos": "noun",
+      "replacements": [
+        "employee",
+        "laborer"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "company": {
+      "pos": "noun",
+      "replacements": [
+        "firm",
+        "business"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "business": {
+      "pos": "noun",
+      "replacements": [
+        "company",
+        "firm"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "industry": {
+      "pos": "noun",
+      "replacements": [
+        "sector"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "market": {
+      "pos": "noun",
+      "replacements": [
+        "marketplace"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "price": {
+      "pos": "noun",
+      "replacements": [
+        "cost"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "cost": {
+      "pos": "noun",
+      "replacements": [
+        "price",
+        "expense"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "value": {
+      "pos": "noun",
+      "replacements": [
+        "worth"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "worth": {
+      "pos": "noun",
+      "replacements": [
+        "value"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "size": {
+      "pos": "noun",
+      "replacements": [
+        "scale",
+        "dimension"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "shape": {
+      "pos": "noun",
+      "replacements": [
+        "form"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "color": {
+      "pos": "noun",
+      "replacements": [
+        "hue",
+        "shade"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "food": {
+      "pos": "noun",
+      "replacements": [
+        "nourishment"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "energy": {
+      "pos": "noun",
+      "replacements": [
+        "power"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "health": {
+      "pos": "noun",
+      "replacements": [
+        "wellness"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "disease": {
+      "pos": "noun",
+      "replacements": [
+        "illness"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "illness": {
+      "pos": "noun",
+      "replacements": [
+        "disease",
+        "sickness"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "medicine": {
+      "pos": "noun",
+      "replacements": [
+        "medication"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "treatment": {
+      "pos": "noun",
+      "replacements": [
+        "therapy"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "doctor": {
+      "pos": "noun",
+      "replacements": [
+        "physician"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "education": {
+      "pos": "noun",
+      "replacements": [
+        "learning",
+        "schooling"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "knowledge": {
+      "pos": "noun",
+      "replacements": [
+        "understanding",
+        "expertise"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "information": {
+      "pos": "noun",
+      "replacements": [
+        "data"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "data": {
+      "pos": "noun",
+      "replacements": [
+        "information"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "research": {
+      "pos": "noun",
+      "replacements": [
+        "study",
+        "investigation"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "evidence": {
+      "pos": "noun",
+      "replacements": [
+        "proof"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "proof": {
+      "pos": "noun",
+      "replacements": [
+        "evidence"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "example": {
+      "pos": "noun",
+      "replacements": [
+        "instance",
+        "sample"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "instance": {
+      "pos": "noun",
+      "replacements": [
+        "example"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "sample": {
+      "pos": "noun",
+      "replacements": [
+        "example"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "risk": {
+      "pos": "noun",
+      "replacements": [
+        "danger",
+        "hazard"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "danger": {
+      "pos": "noun",
+      "replacements": [
+        "risk",
+        "hazard"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "hazard": {
+      "pos": "noun",
+      "replacements": [
+        "risk",
+        "danger"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "safety": {
+      "pos": "noun",
+      "replacements": [
+        "security"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "security": {
+      "pos": "noun",
+      "replacements": [
+        "safety"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "protection": {
+      "pos": "noun",
+      "replacements": [
+        "defense"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "defense": {
+      "pos": "noun",
+      "replacements": [
+        "protection"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "development": {
+      "pos": "noun",
+      "replacements": [
+        "progress",
+        "expansion"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "progress": {
+      "pos": "noun",
+      "replacements": [
+        "advance",
+        "development"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "success": {
+      "pos": "noun",
+      "replacements": [
+        "achievement"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "achievement": {
+      "pos": "noun",
+      "replacements": [
+        "accomplishment"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "disadvantage": {
+      "pos": "noun",
+      "replacements": [
+        "drawback"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "weakness": {
+      "pos": "noun",
+      "replacements": [
+        "flaw",
+        "shortcoming"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "flaw": {
+      "pos": "noun",
+      "replacements": [
+        "weakness"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "difference": {
+      "pos": "noun",
+      "replacements": [
+        "distinction",
+        "gap"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "similarity": {
+      "pos": "noun",
+      "replacements": [
+        "resemblance"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "connection": {
+      "pos": "noun",
+      "replacements": [
+        "link",
+        "relationship"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "relationship": {
+      "pos": "noun",
+      "replacements": [
+        "connection",
+        "bond"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "opportunity": {
+      "pos": "noun",
+      "replacements": [
+        "chance"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "chance": {
+      "pos": "noun",
+      "replacements": [
+        "opportunity"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "choice": {
+      "pos": "noun",
+      "replacements": [
+        "option"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "option": {
+      "pos": "noun",
+      "replacements": [
+        "choice"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "decision": {
+      "pos": "noun",
+      "replacements": [
+        "choice"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "action": {
+      "pos": "noun",
+      "replacements": [
+        "step"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "skill": {
+      "pos": "noun",
+      "replacements": [
+        "ability",
+        "expertise"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "ability": {
+      "pos": "noun",
+      "replacements": [
+        "skill",
+        "capacity"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "feature": {
+      "pos": "noun",
+      "replacements": [
+        "characteristic",
+        "trait"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "characteristic": {
+      "pos": "noun",
+      "replacements": [
+        "feature",
+        "trait"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "trait": {
+      "pos": "noun",
+      "replacements": [
+        "feature",
+        "characteristic"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "behavior": {
+      "pos": "noun",
+      "replacements": [
+        "conduct"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "habit": {
+      "pos": "noun",
+      "replacements": [
+        "custom",
+        "practice"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "custom": {
+      "pos": "noun",
+      "replacements": [
+        "tradition",
+        "habit"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "tradition": {
+      "pos": "noun",
+      "replacements": [
+        "custom"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "society": {
+      "pos": "noun",
+      "replacements": [
+        "community"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "community": {
+      "pos": "noun",
+      "replacements": [
+        "society"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "government": {
+      "pos": "noun",
+      "replacements": [
+        "administration"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "administration": {
+      "pos": "noun",
+      "replacements": [
+        "government"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "organization": {
+      "pos": "noun",
+      "replacements": [
+        "institution",
+        "group"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "institution": {
+      "pos": "noun",
+      "replacements": [
+        "organization"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "trade": {
+      "pos": "noun",
+      "replacements": [
+        "commerce"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "commerce": {
+      "pos": "noun",
+      "replacements": [
+        "trade"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "product": {
+      "pos": "noun",
+      "replacements": [
+        "item"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "item": {
+      "pos": "noun",
+      "replacements": [
+        "product"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "tool": {
+      "pos": "noun",
+      "replacements": [
+        "instrument",
+        "device"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "device": {
+      "pos": "noun",
+      "replacements": [
+        "tool",
+        "gadget"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "instrument": {
+      "pos": "noun",
+      "replacements": [
+        "tool",
+        "device"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "machine": {
+      "pos": "noun",
+      "replacements": [
+        "device",
+        "apparatus"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "equipment": {
+      "pos": "noun",
+      "replacements": [
+        "gear",
+        "apparatus"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "material": {
+      "pos": "noun",
+      "replacements": [
+        "substance"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "substance": {
+      "pos": "noun",
+      "replacements": [
+        "material"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "component": {
+      "pos": "noun",
+      "replacements": [
+        "part",
+        "element"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "element": {
+      "pos": "noun",
+      "replacements": [
+        "component"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "factor": {
+      "pos": "noun",
+      "replacements": [
+        "element"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "aspect": {
+      "pos": "noun",
+      "replacements": [
+        "feature",
+        "element"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "law": {
+      "pos": "noun",
+      "replacements": [
+        "rule",
+        "statute"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "rule": {
+      "pos": "noun",
+      "replacements": [
+        "regulation",
+        "guideline"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "regulation": {
+      "pos": "noun",
+      "replacements": [
+        "rule"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "guideline": {
+      "pos": "noun",
+      "replacements": [
+        "rule"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "requirement": {
+      "pos": "noun",
+      "replacements": [
+        "necessity"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "objective": {
+      "pos": "noun",
+      "replacements": [
+        "goal",
+        "aim"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "consequence": {
+      "pos": "noun",
+      "replacements": [
+        "result",
+        "effect"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "role": {
+      "pos": "noun",
+      "replacements": [
+        "part"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "story": {
+      "pos": "noun",
+      "replacements": [
+        "tale",
+        "account"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "author": {
+      "pos": "noun",
+      "replacements": [
+        "writer"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "writer": {
+      "pos": "noun",
+      "replacements": [
+        "author"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "customer": {
+      "pos": "noun",
+      "replacements": [
+        "client",
+        "buyer"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "client": {
+      "pos": "noun",
+      "replacements": [
+        "customer"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "buyer": {
+      "pos": "noun",
+      "replacements": [
+        "customer"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "seller": {
+      "pos": "noun",
+      "replacements": [
+        "vendor"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "vendor": {
+      "pos": "noun",
+      "replacements": [
+        "seller",
+        "supplier"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "supplier": {
+      "pos": "noun",
+      "replacements": [
+        "vendor",
+        "provider"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "provider": {
+      "pos": "noun",
+      "replacements": [
+        "supplier"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "manager": {
+      "pos": "noun",
+      "replacements": [
+        "supervisor",
+        "leader"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "expert": {
+      "pos": "noun",
+      "replacements": [
+        "specialist"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "specialist": {
+      "pos": "noun",
+      "replacements": [
+        "expert"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "teacher": {
+      "pos": "noun",
+      "replacements": [
+        "instructor",
+        "educator"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "instructor": {
+      "pos": "noun",
+      "replacements": [
+        "teacher"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "friend": {
+      "pos": "noun",
+      "replacements": [
+        "companion",
+        "ally"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "enemy": {
+      "pos": "noun",
+      "replacements": [
+        "opponent",
+        "foe"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "citizen": {
+      "pos": "noun",
+      "replacements": [
+        "resident"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "resident": {
+      "pos": "noun",
+      "replacements": [
+        "citizen",
+        "inhabitant"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "inhabitant": {
+      "pos": "noun",
+      "replacements": [
+        "resident"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "visitor": {
+      "pos": "noun",
+      "replacements": [
+        "guest"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "guest": {
+      "pos": "noun",
+      "replacements": [
+        "visitor"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "tourist": {
+      "pos": "noun",
+      "replacements": [
+        "traveler",
+        "visitor"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "environment": {
+      "pos": "noun",
+      "replacements": [
+        "surroundings",
+        "setting"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "context": {
+      "pos": "noun",
+      "replacements": [
+        "setting",
+        "background"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "background": {
+      "pos": "noun",
+      "replacements": [
+        "context"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "situation": {
+      "pos": "noun",
+      "replacements": [
+        "circumstance",
+        "condition"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "circumstance": {
+      "pos": "noun",
+      "replacements": [
+        "situation",
+        "condition"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "condition": {
+      "pos": "noun",
+      "replacements": [
+        "state",
+        "situation"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "neighborhood": {
+      "pos": "noun",
+      "replacements": [
+        "community",
+        "district"
+      ],
+      "frame_precondition": "noun",
+      "risk": 1
+    },
+    "provide": {
+      "pos": "verb",
+      "replacements": [
+        "offer",
+        "supply"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "offer": {
+      "pos": "verb",
+      "replacements": [
+        "provide"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "create": {
+      "pos": "verb",
+      "replacements": [
+        "build"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "build": {
+      "pos": "verb",
+      "replacements": [
+        "construct",
+        "create"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "want": {
+      "pos": "verb",
+      "replacements": [
+        "desire"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "know": {
+      "pos": "verb",
+      "replacements": [
+        "understand",
+        "recognize"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "think": {
+      "pos": "verb",
+      "replacements": [
+        "believe"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "believe": {
+      "pos": "verb",
+      "replacements": [
+        "think"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "find": {
+      "pos": "verb",
+      "replacements": [
+        "discover",
+        "locate"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "discover": {
+      "pos": "verb",
+      "replacements": [
+        "find",
+        "uncover"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "seem": {
+      "pos": "verb",
+      "replacements": [
+        "appear"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "appear": {
+      "pos": "verb",
+      "replacements": [
+        "seem"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "remain": {
+      "pos": "verb",
+      "replacements": [
+        "stay"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "stay": {
+      "pos": "verb",
+      "replacements": [
+        "remain"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "allow": {
+      "pos": "verb",
+      "replacements": [
+        "permit"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "permit": {
+      "pos": "verb",
+      "replacements": [
+        "allow"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "require": {
+      "pos": "verb",
+      "replacements": [
+        "need"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "include": {
+      "pos": "verb",
+      "replacements": [
+        "contain"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "contain": {
+      "pos": "verb",
+      "replacements": [
+        "include"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "protect": {
+      "pos": "verb",
+      "replacements": [
+        "shield",
+        "defend"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "defend": {
+      "pos": "verb",
+      "replacements": [
+        "protect",
+        "guard"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "support": {
+      "pos": "verb",
+      "replacements": [
+        "help",
+        "back"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "assist": {
+      "pos": "verb",
+      "replacements": [
+        "help",
+        "aid"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "develop": {
+      "pos": "verb",
+      "replacements": [
+        "build"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "expand": {
+      "pos": "verb",
+      "replacements": [
+        "extend"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "extend": {
+      "pos": "verb",
+      "replacements": [
+        "expand"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "reduce": {
+      "pos": "verb",
+      "replacements": [
+        "lower",
+        "cut"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "improve": {
+      "pos": "verb",
+      "replacements": [
+        "strengthen"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "strengthen": {
+      "pos": "verb",
+      "replacements": [
+        "reinforce"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "organize": {
+      "pos": "verb",
+      "replacements": [
+        "arrange"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "arrange": {
+      "pos": "verb",
+      "replacements": [
+        "organize"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "manage": {
+      "pos": "verb",
+      "replacements": [
+        "handle",
+        "oversee"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "choose": {
+      "pos": "verb",
+      "replacements": [
+        "select",
+        "pick"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "select": {
+      "pos": "verb",
+      "replacements": [
+        "choose",
+        "pick"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "decide": {
+      "pos": "verb",
+      "replacements": [
+        "choose",
+        "determine"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "determine": {
+      "pos": "verb",
+      "replacements": [
+        "establish"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "prevent": {
+      "pos": "verb",
+      "replacements": [
+        "block"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "achieve": {
+      "pos": "verb",
+      "replacements": [
+        "accomplish",
+        "reach"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "exist": {
+      "pos": "verb",
+      "replacements": [
+        "occur"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "occur": {
+      "pos": "verb",
+      "replacements": [
+        "happen"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "happen": {
+      "pos": "verb",
+      "replacements": [
+        "occur"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "survive": {
+      "pos": "verb",
+      "replacements": [
+        "endure"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "explain": {
+      "pos": "verb",
+      "replacements": [
+        "clarify"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "clarify": {
+      "pos": "verb",
+      "replacements": [
+        "explain"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "emphasize": {
+      "pos": "verb",
+      "replacements": [
+        "stress"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "suggest": {
+      "pos": "verb",
+      "replacements": [
+        "propose",
+        "indicate"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "indicate": {
+      "pos": "verb",
+      "replacements": [
+        "signal"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "prove": {
+      "pos": "verb",
+      "replacements": [
+        "confirm"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "confirm": {
+      "pos": "verb",
+      "replacements": [
+        "verify"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "verify": {
+      "pos": "verb",
+      "replacements": [
+        "confirm"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "focus": {
+      "pos": "verb",
+      "replacements": [
+        "concentrate"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "connect": {
+      "pos": "verb",
+      "replacements": [
+        "link"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "assess": {
+      "pos": "verb",
+      "replacements": [
+        "evaluate"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "evaluate": {
+      "pos": "verb",
+      "replacements": [
+        "assess"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "examine": {
+      "pos": "verb",
+      "replacements": [
+        "inspect"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "explore": {
+      "pos": "verb",
+      "replacements": [
+        "investigate"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "investigate": {
+      "pos": "verb",
+      "replacements": [
+        "explore"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "identify": {
+      "pos": "verb",
+      "replacements": [
+        "recognize",
+        "detect"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "recognize": {
+      "pos": "verb",
+      "replacements": [
+        "identify"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "detect": {
+      "pos": "verb",
+      "replacements": [
+        "identify"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "announce": {
+      "pos": "verb",
+      "replacements": [
+        "declare"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "reveal": {
+      "pos": "verb",
+      "replacements": [
+        "show"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "demonstrate": {
+      "pos": "verb",
+      "replacements": [
+        "show"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "establish": {
+      "pos": "verb",
+      "replacements": [
+        "create"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "preserve": {
+      "pos": "verb",
+      "replacements": [
+        "protect",
+        "maintain"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "maintain": {
+      "pos": "verb",
+      "replacements": [
+        "preserve",
+        "keep"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "obtain": {
+      "pos": "verb",
+      "replacements": [
+        "get",
+        "acquire"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "acquire": {
+      "pos": "verb",
+      "replacements": [
+        "obtain"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "deliver": {
+      "pos": "verb",
+      "replacements": [
+        "supply"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "supply": {
+      "pos": "verb",
+      "replacements": [
+        "provide"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "share": {
+      "pos": "verb",
+      "replacements": [
+        "distribute"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "distribute": {
+      "pos": "verb",
+      "replacements": [
+        "share"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "combine": {
+      "pos": "verb",
+      "replacements": [
+        "merge",
+        "unite"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "unite": {
+      "pos": "verb",
+      "replacements": [
+        "combine"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "separate": {
+      "pos": "verb",
+      "replacements": [
+        "divide"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "divide": {
+      "pos": "verb",
+      "replacements": [
+        "separate"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "gather": {
+      "pos": "verb",
+      "replacements": [
+        "collect"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "collect": {
+      "pos": "verb",
+      "replacements": [
+        "gather"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "notice": {
+      "pos": "verb",
+      "replacements": [
+        "observe"
+      ],
+      "frame_precondition": "verb",
+      "risk": 1
+    },
+    "observe": {
+      "pos": "verb",
+      "replacements": [
+        "notice"
       ],
       "frame_precondition": "verb",
       "risk": 1

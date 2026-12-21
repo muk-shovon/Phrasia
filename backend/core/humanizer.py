@@ -13,6 +13,7 @@ from backend.core import groq as groq_client
 from backend.core import fact_ledger
 from backend.core.rewrite_diff import meaning_flags
 from backend.engine import humanize as engine
+from backend.engine import dash_clean
 from backend.engine import ml as ml_model
 from backend.engine import sentences as engine_sentences
 from backend.engine.skill import scan as skill_scan
@@ -619,6 +620,12 @@ def humanize(
         )
         ai_stats = ai_engine.last_stats()
         ai_stats.update(client.usage())
+        # Prose dashes from the model are never shown in a humanized result.
+        # Protected spans (quotes, code, URLs) stay byte-exact; when the user
+        # deliberately turns replacement off, their dashes are respected.
+        if replace_dashes and ai_done > 0:
+            ai_text = dash_clean.sanitize_dashes(ai_text)
+        ai_stats["dash_clean"] = bool(replace_dashes)
         ai_stats["attempted"] = True
         meta["ai_stats"] = ai_stats
         limit_reason = next(

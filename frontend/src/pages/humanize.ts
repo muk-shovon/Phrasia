@@ -240,7 +240,7 @@ function meaningSafetyText(result: HumanizeResult): string {
   if (validation) {
     if (!validation.meaning_preserved) {
       const codes = validation.hard_issue_codes.join(", ") || "hard fact violation";
-      return `Meaning-safety: hard violations found (${codes}) — review before use.`;
+      return `Meaning-safety: hard violations found (${codes}); review before use.`;
     }
     return `Meaning-safety: no hard fact violations found by local checks (${validation.warning_count} soft warning${validation.warning_count === 1 ? "" : "s"} to review).`;
   }
@@ -253,7 +253,7 @@ function meaningSafetyText(result: HumanizeResult): string {
     }
   }
   if (hardCodes.size) {
-    return `Meaning-safety: hard violations found (${[...hardCodes].join(", ")}) — review before use.`;
+    return `Meaning-safety: hard violations found (${[...hardCodes].join(", ")}); review before use.`;
   }
   return `Meaning-safety: no hard fact violations found by local checks (${warningCount} soft warning${warningCount === 1 ? "" : "s"} to review).`;
 }
@@ -779,7 +779,7 @@ export async function renderHumanize(root: HTMLElement): Promise<void> {
       "mt-1 text-xs text-[var(--color-text-muted)]",
       `Words changed: ${s.words_changed_pct}%. Diff: ${result.diff.changed} changed fragment${result.diff.changed === 1 ? "" : "s"}, ${result.diff.review} needing review.`,
     ));
-    styleHost.append(el("p", "mt-1 text-xs text-[var(--color-text-subtle)]", "Local pattern signal — not a commercial detector score."));
+    styleHost.append(el("p", "mt-1 text-xs text-[var(--color-text-subtle)]", "Local pattern signal; not a commercial detector score."));
     if (meta.noop_alarm || meta.few_edits_safe) {
       const reasons = meta.noop_reasons?.slice(0, 6).join(", ") || "meaning guard / content retention / no safe precondition";
       styleHost.append(el("p", "mt-1 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800",

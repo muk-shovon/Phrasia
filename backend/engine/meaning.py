@@ -27,6 +27,7 @@ _FILLER = {
     "quite", "just", "also", "then", "thus", "hence", "plus",
     "because", "since", "although", "though", "while", "when", "where",
     "if", "unless", "until", "before", "after",
+    "they", "he", "she", "we", "you", "i",
 }
 _STOP = _FILLER | {"not", "no", "never", "none", "may", "might", "could", "can", "should", "must", "often", "usually", "sometimes", "perhaps", "probably"}
 _QUANTIFIERS = {"all", "always", "any", "both", "each", "every", "few", "many", "much", "never", "none", "often", "several", "some", "usually", "various", "very"}

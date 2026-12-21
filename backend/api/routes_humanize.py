@@ -32,11 +32,92 @@ from backend.api.routes_settings import load_settings, user_groq_key
 from backend.core.documents import export_docx, safe_filename
 from backend.core.rewrite_diff import diff_from_alignment
 from backend.db import repository
+from backend.engine import dash_clean
 
 router = APIRouter(prefix="/api", tags=["humanize"], dependencies=[Depends(require_owner)])
 _WORD = re.compile(r"\S+")
 
 Progress = Callable[[str, int, int, str], None]
+
+
+def _clean_humanize_result(result: Any) -> Any:
+    """Sanitize humanized text fields at the display boundary.
+
+    New rewrites are already dash-free; this also protects replay of older
+    stored results. Source fields are left byte-exact.
+    """
+    if not isinstance(result, dict):
+        return result
+    cleaned = dict(result)
+    for key in ("rewritten", "text"):
+        if isinstance(cleaned.get(key), str):
+            cleaned[key] = dash_clean.sanitize_dashes(cleaned[key])
+    if isinstance(cleaned.get("partial"), str):
+        cleaned["partial"] = dash_clean.sanitize_dashes(cleaned["partial"])
+    sentences = cleaned.get("sentences")
+    if isinstance(sentences, list):
+        rows = []
+        for item in sentences:
+            if isinstance(item, dict) and isinstance(item.get("text"), str):
+                row = dict(item)
+                row["text"] = dash_clean.sanitize_dashes(row["text"])
+                rows.append(row)
+            else:
+                rows.append(item)
+        cleaned["sentences"] = rows
+    alignment = cleaned.get("alignment")
+    if isinstance(alignment, list):
+        rows = []
+        for item in alignment:
+            if isinstance(item, dict) and isinstance(item.get("output_text"), str):
+                row = dict(item)
+                row["output_text"] = dash_clean.sanitize_dashes(row["output_text"])
+                rows.append(row)
+            else:
+                rows.append(item)
+        cleaned["alignment"] = rows
+    diff = cleaned.get("diff")
+    if isinstance(diff, dict):
+        diff = dict(diff)
+        segments = diff.get("segments")
+        if isinstance(segments, list):
+            rows = []
+            for item in segments:
+                if isinstance(item, dict):
+                    row = dict(item)
+                    # ``text`` / ``rewritten`` are displayed humanized output;
+                    # ``original`` is the source side and stays byte-exact.
+                    for key in ("text", "rewritten"):
+                        if isinstance(row.get(key), str):
+                            row[key] = dash_clean.sanitize_dashes(row[key])
+                    rows.append(row)
+                else:
+                    rows.append(item)
+            diff["segments"] = rows
+        cleaned["diff"] = diff
+    audit = cleaned.get("audit")
+    if isinstance(audit, dict):
+        audit = dict(audit)
+        for key in ("final", "first_rewrite"):
+            if isinstance(audit.get(key), str):
+                audit[key] = dash_clean.sanitize_dashes(audit[key])
+        if isinstance(audit.get("sentences"), list):
+            rows = []
+            for item in audit["sentences"]:
+                if isinstance(item, dict):
+                    row = dict(item)
+                    for key in ("final", "first"):
+                        if isinstance(row.get(key), str):
+                            row[key] = dash_clean.sanitize_dashes(row[key])
+                    rows.append(row)
+                else:
+                    rows.append(item)
+            audit["sentences"] = rows
+        cleaned["audit"] = audit
+    if isinstance(cleaned.get("result"), dict):
+        # Job GET/poll responses nest the rewrite result under ``result``.
+        cleaned["result"] = _clean_humanize_result(cleaned["result"])
+    return cleaned
 
 
 def _words_changed_pct(original: str, rewritten: str) -> int:
@@ -276,7 +357,11 @@ def _owned_job(job_id: str, user: UserContext) -> jobs.Job:
 def read_humanization_job(
     job_id: str, user: UserContext = Depends(get_current_user)
 ) -> dict[str, Any]:
-    return _owned_job(job_id, user).as_dict()
+    job = _owned_job(job_id, user)
+    body = job.as_dict()
+    if bool((job.payload or {}).get("replace_dashes", True)):
+        return _clean_humanize_result(body)
+    return body
 
 
 @router.delete("/humanize/jobs/{job_id}")
@@ -314,7 +399,8 @@ def stream_humanization_job(
     last_event_header: str | None = Header(default=None, alias="Last-Event-ID"),
     user: UserContext = Depends(get_current_user),
 ) -> StreamingResponse:
-    _owned_job(job_id, user)
+    job = _owned_job(job_id, user)
+    clean_events = bool((job.payload or {}).get("replace_dashes", True))
     try:
         cursor = int((last_event_id or last_event_header or "0").split(":", 1)[0] or 0)
     except ValueError:
@@ -329,7 +415,19 @@ def stream_humanization_job(
             batch = jobs.events(job_id, after=cursor)
             for event in batch:
                 cursor = int(event["id"])
-                yield _sse_event(event)
+                data = event.get("data") if isinstance(event.get("data"), dict) else {}
+                if clean_events and event["type"] == "partial":
+                    data = {
+                        **data,
+                        "text": dash_clean.sanitize_dashes(str(data.get("text", "") or "")),
+                    }
+                elif (
+                    clean_events
+                    and event["type"] == "done"
+                    and isinstance(data.get("result"), dict)
+                ):
+                    data = {**data, "result": _clean_humanize_result(data["result"])}
+                yield _sse_event({**event, "data": data})
                 if event["type"] in {"done", "error", "cancelled"}:
                     return
             now = time.time()

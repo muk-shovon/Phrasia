@@ -39,7 +39,7 @@ export async function renderSettings(root: HTMLElement): Promise<void> {
 
   const MASKED_KEY = "****";
   let statusPill: HTMLElement | null = null;
-  const groqInput = input("password", settings.groq_key_set ? "Saved key — type to replace" : "No API key provided");
+  const groqInput = input("password", settings.groq_key_set ? "Saved key - type to replace" : "No API key provided");
   if (settings.groq_key_set) {
     groqInput.type = "text";
     groqInput.value = MASKED_KEY;

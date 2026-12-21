@@ -15,7 +15,7 @@ from backend.core import ai as ai_engine
 from backend.core import fact_ledger
 from backend.core import groq as groq_client
 from backend.core import quality
-from backend.engine import humanize as engine
+from backend.engine import dash_clean, humanize as engine
 from backend.engine import meaning, operations, rules
 from backend.engine.operations.base import Context
 
@@ -214,9 +214,10 @@ def generate(
             pool.append((groq_text, "ai"))
 
     safe = [
-        (candidate, provider)
+        (cleaned, provider)
         for candidate, provider in pool
-        if _safe(source, candidate, locked_keywords)
+        if (cleaned := dash_clean.sanitize_dashes(candidate or ""))
+        and _safe(source, cleaned, locked_keywords)
     ]
     ranked = quality.rank(
         source,

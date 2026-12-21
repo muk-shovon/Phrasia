@@ -60,6 +60,26 @@ def test_negative_short_or_non_clause_or_protected() -> None:
     assert apply("The team works, playing a role by the river—today.", Context()) == []
 
 
+def test_relative_inside_fronted_clause_with_list_is_not_mangled() -> None:
+    source = (
+        "Cows are important to humans because they give us nutritious milk, "
+        "which is used to make butter, cheese, yogurt, and ghee."
+    )
+    assert apply(source, Context()) == []
+    result = humanize.rewrite(source, tone="casual", strength="heavy", variation=0)
+    assert "Ghee," not in result["text"]
+    assert "cheese, yogurt, and ghee" in result["text"]
+    assert result["text"].count(".") == 1
+    fronted = (
+        "Because they give us nutritious milk, which is used to make butter, "
+        "cheese, yogurt, and ghee, cows are important to humans."
+    )
+    assert apply(fronted, Context()) == []
+    rewritten = humanize.rewrite(fronted, tone="casual", strength="heavy", variation=0)
+    assert "Ghee," not in rewritten["text"]
+    assert "cheese, yogurt, and ghee" in rewritten["text"]
+
+
 def test_negative_restrictive_that_is_not_split() -> None:
     assert apply("Elephants are herbivores, that consume grass by grazing daily.", Context()) == []
     assert apply("Elephants are herbivores that consume grass by grazing daily.", Context()) == []

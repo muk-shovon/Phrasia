@@ -271,6 +271,41 @@ def test_sse_unknown_job_is_404(client) -> None:
     assert response.status_code == 404
 
 
+def test_replayed_job_and_sse_events_never_show_output_dashes(client) -> None:
+    def handler(payload, progress, partial, cancelled):
+        partial("partial \u2014 text")
+        return {
+            "rewritten": "final \u2014 output",
+            "sentences": [{"text": "final \u2014 output", "source": "final \u2014 source"}],
+            "diff": {"segments": [{
+                "type": "equal", "text": "final \u2014 output",
+                "original": "final \u2014 source", "rewritten": "final \u2014 output",
+            }]},
+            "audit": {"final": "final \u2014 output", "first_rewrite": "first \u2014 output"},
+        }
+
+    jobs.register("test-dash-replay", handler)
+    job_id = jobs.start(payload={"replace_dashes": True}, kind="test-dash-replay")
+    finished = _wait(job_id)
+    assert finished.status == "done"
+
+    job_body = client.get(f"/api/humanize/jobs/{job_id}").json()
+    assert "\u2014" not in job_body["partial"]
+    assert "\u2014" not in job_body["result"]["rewritten"]
+    assert "\u2014" not in job_body["result"]["sentences"][0]["text"]
+    assert "\u2014" not in job_body["result"]["diff"]["segments"][0]["text"]
+    assert "\u2014" not in job_body["result"]["diff"]["segments"][0]["rewritten"]
+    assert "\u2014" in job_body["result"]["diff"]["segments"][0]["original"]
+    assert "\u2014" not in job_body["result"]["audit"]["final"]
+
+    events = _read_sse(client, job_id)
+    partial_event = next(e for e in events if e["type"] == "partial")
+    done_event = next(e for e in events if e["type"] == "done")
+    assert "\u2014" not in partial_event["data"]["text"]
+    assert "\u2014" not in done_event["data"]["result"]["rewritten"]
+    assert "\u2014" not in done_event["data"]["result"]["diff"]["segments"][0]["text"]
+
+
 def test_cancel_endpoint_reports_status(client) -> None:
     job_id = uuid.uuid4().hex
     now = time.time()

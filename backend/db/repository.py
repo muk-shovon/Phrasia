@@ -430,7 +430,9 @@ def list_documents(limit: int = 100, owner_id: str | None = None) -> list[dict[s
             "SELECT d.id, d.title, d.source_type, d.created_at, d.updated_at,"
             " (SELECT COUNT(*) FROM versions v WHERE v.document_id = d.id) AS version_count,"
             " (SELECT substr(v.content, 1, 240) FROM versions v"
-            "   WHERE v.document_id = d.id ORDER BY v.id DESC LIMIT 1) AS latest_excerpt"
+            "   WHERE v.document_id = d.id ORDER BY v.id DESC LIMIT 1) AS latest_excerpt,"
+            " (SELECT v.version_type FROM versions v"
+            "   WHERE v.document_id = d.id ORDER BY v.id DESC LIMIT 1) AS latest_version_type"
             " FROM documents d WHERE d.owner_id = ?"
             " ORDER BY d.updated_at DESC, d.id DESC LIMIT ?",
             (owner_id, limit),

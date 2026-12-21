@@ -8,7 +8,7 @@ from collections import Counter
 from hashlib import sha256
 from typing import Any
 
-from backend.engine import assemble, blocks, clean, meaning, operations, plan, protect, proxy, ranker, rules, sentences, validators
+from backend.engine import assemble, blocks, clean, dash_clean, meaning, operations, plan, protect, proxy, ranker, rules, sentences, validators
 from backend.engine import ml as ml_model
 from backend.engine.operations.base import Context as OperationContext
 from backend.engine.skill import apply_skill
@@ -82,6 +82,28 @@ def _introduces_tell(source: str, candidate: str, options: dict[str, Any]) -> bo
     before = Counter(tell["id"] for tell in skill_scan.scan(source, options))
     after = Counter(tell["id"] for tell in skill_scan.scan(candidate, options))
     return any(count > before.get(tell_id, 0) for tell_id, count in after.items())
+
+
+def _removes_review_only_tell(source: str, candidate: str, options: dict[str, Any]) -> bool:
+    """True when a rewrite claims to fix a tier-C pattern that is review-only.
+
+    Tier-C tells (aphorisms, borrowed authority, vague links, ...) are flagged
+    for a human, never auto-fixed. A synonym swap may happen to change the
+    wording that matched one, which must not silently "fix" the review item.
+    """
+    before = Counter(tell["id"] for tell in skill_scan.scan(source, options))
+    after = Counter(tell["id"] for tell in skill_scan.scan(candidate, options))
+    entries = skill_scan.entries()
+    for tell_id, count in before.items():
+        if after.get(tell_id, 0) >= count:
+            continue
+        entry = entries.get(tell_id, {})
+        if (
+            str(entry.get("handler", "")) == "review-only"
+            or int(entry.get("meaning_risk", 0) or 0) >= 3
+        ):
+            return True
+    return False
 
 
 def _validation_source(rule_id: str, source: str) -> str:
@@ -452,10 +474,10 @@ def _build_audit(
 
 
 _STRUCTURAL_OPS = {
-    "split_participial",
+    "split_participial", "split_restrictive",
     "clause", "appositive", "participial", "split", "merge", "list",
     "drop_initial_adverbial", "move_initial_adverbial", "dash_appositive", "triad_reshape",
-    "repeated_opening", "shallow_ing",
+    "repeated_opening", "shallow_ing", "front_phrase",
 }
 
 
@@ -485,9 +507,10 @@ def _apply_structural(
     # The targeted split runs before the generic splitter so a participial or
     # non-restrictive relative tail is never cut at an internal conjunction.
     for op in (
-        "split_participial", "shallow_ing", "repeated_opening", "clause", "drop_initial_adverbial",
-        "move_initial_adverbial", "appositive", "dash_appositive",
-        "participial", "list", "triad_reshape", "split", "merge",
+        "split_participial", "split_restrictive", "shallow_ing", "repeated_opening",
+        "clause", "front_phrase", "drop_initial_adverbial", "move_initial_adverbial",
+        "appositive", "dash_appositive", "participial", "list", "triad_reshape",
+        "split", "merge",
     ):
         if permitted is not None and op not in permitted:
             continue
@@ -518,6 +541,8 @@ def _apply_structural(
             if not meaning_ok:
                 continue
             if _introduces_tell(validation_source, candidate, options):
+                continue
+            if _removes_review_only_tell(validation_source, candidate, options):
                 continue
             return candidate, op
     return current, ""
@@ -685,9 +710,15 @@ def _rewrite_offline(
             previous_word = records[-1]["text"].split()[:1] if records else []
             previous = previous_word[0].lower() if previous_word else ""
             target = targets[min(index, len(targets) - 1)] if targets else 11
+            # When the user turns off dash replacement, dashes are a deliberate
+            # style choice: leave prose that contains them untouched.
+            freeze_dash = (
+                not options.get("replace_dashes", True)
+                and ("\u2014" in core or "\u2013" in core)
+            )
 
             candidates: list[tuple[str, str, str, str]] = []
-            for rule in available:
+            for rule in ([] if freeze_dash else available):
                 for candidate in rules.apply(
                     rule,
                     masked,
@@ -721,6 +752,7 @@ def _rewrite_offline(
                         not ok
                         or _locked_lost(validation_source, restored, locked)
                         or _introduces_tell(validation_source, restored, options)
+                        or _removes_review_only_tell(validation_source, restored, options)
                     ):
                         continue
                     status = _status(str(rule["safety"]), str(rule["id"]))
@@ -795,10 +827,13 @@ def _rewrite_offline(
 
             final_text = best_text
             applied_rules = [] if best_rule == "unchanged" else [best_rule]
-            structural, structural_op = _apply_structural(
-                core, final_text, options, next_core=next_core, context=op_ctx,
-                allowed_ops=level_spec.allowed_structural_ops if level_spec else None,
-            )
+            if freeze_dash:
+                structural, structural_op = final_text, ""
+            else:
+                structural, structural_op = _apply_structural(
+                    core, final_text, options, next_core=next_core, context=op_ctx,
+                    allowed_ops=level_spec.allowed_structural_ops if level_spec else None,
+                )
             cut_decisions.extend(op_ctx.cut_decisions)
             if structural != final_text:
                 final_text = structural
@@ -880,6 +915,8 @@ def _rewrite_offline(
             "snippet": str(decision.get("snippet", "")),
         })
     first_text = assemble.assemble(parsed, block_texts)
+    if options.get("replace_dashes", True):
+        first_text = dash_clean.sanitize_dashes(first_text)
     first_tells = skill_scan.survivors(first_text, found, options)
     if level_spec is not None:
         # The level budget owns the final shape; a second pass would rewrite
@@ -894,6 +931,8 @@ def _rewrite_offline(
             tone=tone,
             seed=seed,
         )
+    if options.get("replace_dashes", True):
+        final_text = dash_clean.sanitize_dashes(final_text)
     remaining = skill_scan.survivors(final_text, found, options)
     proxy_before = proxy.score(source_text, options)
     proxy_after = proxy.score(final_text, options)

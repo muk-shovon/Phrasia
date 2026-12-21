@@ -52,9 +52,23 @@ def _verb_initial(word: str) -> bool:
     return word.endswith("s") and (word[:-1] in _BASE_VERBS or word[:-2] in _BASE_VERBS)
 
 
+_SUBORDINATE_START = {
+    "because", "since", "although", "though", "while", "when", "where",
+    "if", "unless", "until", "before", "after", "as", "which", "who",
+    "whom", "whose", "that", "whereas",
+}
+
+
 def _is_clause(value: str, *, head_only: bool = False) -> bool:
     words = _words(value[:160] if head_only else value)
     if len(words) < (2 if head_only else 3):
+        return False
+    if words[0] in _SUBORDINATE_START:
+        # A subordinate/relative fragment is not an independent clause.
+        return False
+    if head_only and re.match(r"^\s*[A-Za-z][\w'-]*\s*,", value):
+        # A lone list item followed by a comma ("ghee, cows are ...") is not
+        # a clause head.
         return False
     window = words[:5] if head_only else words
     finite = next(
@@ -82,9 +96,14 @@ def split(text: str, context: Context | None = None) -> list[Candidate]:
     match = _SPLIT.match(text.strip())
     if not match:
         return []
-    a = match.group("a").strip().rstrip(",")
+    a = match.group("a").strip()
+    a = a.rstrip(",")
     b = match.group("b").strip()
     stop = match.group(3) or "."
+    # An Oxford-comma list ("milk, cheese, yogurt, and ghee, cows ...") is not
+    # a clause boundary even when both sides contain finite-looking words.
+    if match.group("a").rstrip().endswith(",") and match.group("a").rstrip().count(",") >= 2:
+        return []
     if len(a.split()) < 4 or len(b.split()) < 4:
         return []
     if not _is_clause(a) or not _is_clause(b, head_only=True):

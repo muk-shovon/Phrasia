@@ -20,9 +20,10 @@ LEVELS_PATH = ROOT / "configs" / "levels.yaml"
 RULES_PATH = ROOT / "backend" / "engine" / "data" / "rules.json"
 
 _KNOWN_OPS = {
-    "cut_empty_filler", "split_participial", "shallow_ing", "repeated_opening",
-    "clause", "drop_initial_adverbial", "move_initial_adverbial", "appositive",
-    "dash_appositive", "participial", "list", "triad_reshape", "split", "merge",
+    "cut_empty_filler", "split_participial", "split_restrictive", "shallow_ing",
+    "repeated_opening", "clause", "drop_initial_adverbial", "move_initial_adverbial",
+    "appositive", "dash_appositive", "participial", "list", "triad_reshape", "split",
+    "merge", "front_phrase",
 }
 _KNOWN_CLAUSE = {"none", "limited", "allowed"}
 

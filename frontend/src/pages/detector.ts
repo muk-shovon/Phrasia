@@ -20,7 +20,7 @@ function mergeSpans(groups: DetectorPatternGroup[]): Array<{ start: number; end:
 }
 
 function percent(value: number | null, digits = 0): string {
-  return value === null ? "—" : `${(value * 100).toFixed(digits)}%`;
+  return value === null ? "n/a" : `${(value * 100).toFixed(digits)}%`;
 }
 
 function renderStyleSignal(signal: StyleSignal): HTMLElement {
